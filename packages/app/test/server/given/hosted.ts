@@ -18,12 +18,10 @@ import { SignalEnvelopes } from "@spine-event-engine/core";
 import { TenantIdSchema, UserIdSchema } from "@spine-event-engine/proto";
 import {
   type BoundedContext,
-  PersistentTenantIndex,
   Server,
   SignalMetadata,
   type TenantIndex,
 } from "@spine-event-engine/server";
-import { StorageGroup } from "@spine-event-engine/storage";
 import { TestStorages } from "@access-desk/testing/storage";
 import { type OrganizationId } from "@access-desk/identity-model/generated/accessdesk/identity/identifiers_pb.js";
 import {
@@ -35,6 +33,8 @@ import {
   OrganizationViewSchema,
   type OrganizationView,
 } from "@access-desk/resources-model/generated/accessdesk/resources/organization/organization_pb.js";
+
+import { closeAfterTest } from "./closing.js";
 
 // Imported from compiled output, like the contexts it assembles: vitest cannot
 // execute the handler classes' standard decorators from raw TypeScript source.
@@ -49,17 +49,14 @@ type ServerDatabases = import("../../../dist/src/index.js").ServerDatabases;
  */
 const ORGANIZATIONS = ["acme", "globex"] as const;
 
-/** The storage group the server keeps the register of organizations in. */
-const REGISTER = new StorageGroup("organizations");
-
 /** A running application server and its contexts, owned by a test. */
 export interface Hosted {
   /** The HTTP address the server listens at. */
   readonly url: string;
   /** The storage the server keeps its data in. */
   readonly storage: ServerStorage;
-  /** The register of the organizations the server keeps. */
-  readonly organizations: TenantIndex;
+  /** The tenant index of the server, with a tenant for each organization. */
+  readonly tenantIndex: TenantIndex;
   /** The global, single-tenant Identity context. */
   readonly identity: BoundedContext;
   /** The organization-scoped Resources context. */
@@ -100,13 +97,13 @@ export async function givenServerStorage(): Promise<ServerStorage> {
 }
 
 /**
- * Creates the database of an organization, as an administrator does, unless it
- * is there already.
+ * Creates the database of an organization, as an application administrator
+ * does, unless it is there already.
  *
  * @param storage The storage of the server.
  * @param organization The organization's identifier.
  */
-async function givenDatabaseOf(storage: ServerStorage, organization: string): Promise<void> {
+export async function givenDatabaseOf(storage: ServerStorage, organization: string): Promise<void> {
   const app: AppModule = await import("../../../dist/src/index.js");
   const url = new URL(app.Storage.organizationDatabase(storage.settings, organization));
   await TestStorages.createDatabases([url.pathname.slice(1)]);
@@ -114,15 +111,14 @@ async function givenDatabaseOf(storage: ServerStorage, organization: string): Pr
 
 /**
  * Registers an organization with a running application server: creates the
- * organization's database, and adds the organization to the server's
- * register.
+ * organization's database, and adds its tenant to the server's tenant index.
  *
  * @param hosted The running server.
  * @param organization The organization's identifier.
  */
-export async function givenRegistered(hosted: Hosted, organization: string): Promise<void> {
+export async function givenTenantRegistered(hosted: Hosted, organization: string): Promise<void> {
   await givenDatabaseOf(hosted.storage, organization);
-  await hosted.organizations.keep(
+  await hosted.tenantIndex.keep(
     create(TenantIdSchema, { kind: { case: "value", value: organization } }),
   );
 }
@@ -133,32 +129,27 @@ export async function givenRegistered(hosted: Hosted, organization: string): Pro
  * @param organization The organization that owns the tenant-scoped state.
  */
 export function tenant(organization: OrganizationId) {
-  return create(TenantIdSchema, { kind: { case: "value", value: organization.uuid } });
+  return create(TenantIdSchema, { kind: { case: "value", value: organization.value } });
 }
 
 /**
- * Creates the databases of the test organizations and registers them before
- * the server starts.
+ * Creates the databases of the test organizations and registers their tenants
+ * before the server starts.
  *
  * @param storage The storage of the server.
  */
-async function givenOrganizationsRegistered(storage: ServerStorage): Promise<void> {
+async function givenTenantsRegistered(storage: ServerStorage): Promise<void> {
   const app: AppModule = await import("../../../dist/src/index.js");
   const factory = await app.Storage.openServer(storage.settings);
   try {
-    const register = await PersistentTenantIndex.create({
-      storageFactory: factory,
-      group: REGISTER,
-    });
+    const index = await app.AccessDeskTenantIndex.open(factory);
     try {
       for (const organization of ORGANIZATIONS) {
         await givenDatabaseOf(storage, organization);
-        await register.keep(
-          create(TenantIdSchema, { kind: { case: "value", value: organization } }),
-        );
+        await index.keep(create(TenantIdSchema, { kind: { case: "value", value: organization } }));
       }
     } finally {
-      await register.close();
+      await index.close();
     }
   } finally {
     await factory.close();
@@ -167,11 +158,11 @@ async function givenOrganizationsRegistered(storage: ServerStorage): Promise<voi
 
 /**
  * Creates the storage of an application server, with the databases of the
- * organizations the tests work in, and registers those organizations.
+ * organizations the tests work in, and registers their tenants.
  */
-export async function givenRegisteredStorage(): Promise<ServerStorage> {
+export async function givenStorageWithTenants(): Promise<ServerStorage> {
   const storage = await givenServerStorage();
-  await givenOrganizationsRegistered(storage);
+  await givenTenantsRegistered(storage);
   return storage;
 }
 
@@ -187,15 +178,16 @@ export async function givenRegisteredStorage(): Promise<ServerStorage> {
 export async function givenServer(storage?: ServerStorage): Promise<Hosted> {
   const app: AppModule = await import("../../../dist/src/index.js");
   const kept = storage ?? (await givenServerStorage());
-  await givenOrganizationsRegistered(kept);
+  await givenTenantsRegistered(kept);
   let url = "";
   const assembled = await app.AccessDesk.assemble({
     server: () => url,
     storage: await app.Storage.openServer(kept.settings),
+    serving: true,
   });
   const server = await Server.atPort(0, {
     services: { readerAdmission: "trusted-network" },
-    resources: [assembled.members],
+    resources: [assembled.memberships],
   })
     .setApplication(assembled.application)
     .start();
@@ -207,7 +199,7 @@ export async function givenServer(storage?: ServerStorage): Promise<Hosted> {
   return {
     url,
     storage: kept,
-    organizations: assembled.organizations,
+    tenantIndex: assembled.tenantIndex,
     identity,
     resources,
     stop: async () => {
@@ -218,6 +210,17 @@ export async function givenServer(storage?: ServerStorage): Promise<Hosted> {
       }
     },
   };
+}
+
+/**
+ * Starts an application server over new storage, stopped after the test.
+ *
+ * @returns The running server.
+ */
+export async function givenRunningServer(): Promise<Hosted> {
+  const server = await givenServer();
+  closeAfterTest(() => server.stop());
+  return server;
 }
 
 /**
@@ -265,7 +268,7 @@ export async function givenOrganization(
   await give(
     hosted.resources,
     CreateOrganizationSchema,
-    create(CreateOrganizationSchema, { id: organization, name: organization.uuid }),
+    create(CreateOrganizationSchema, { id: organization, name: organization.value }),
     { organization },
   );
   const shown = await eventually(
@@ -273,7 +276,7 @@ export async function givenOrganization(
     (view) => view !== undefined,
   );
   if (shown === undefined) {
-    throw new Error(`Organization ${organization.uuid} does not show in its view.`);
+    throw new Error(`Organization ${organization.value} does not show in its view.`);
   }
 }
 

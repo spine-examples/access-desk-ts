@@ -57,7 +57,7 @@ export const ApplicationServer = {
    *   server the same way.
    * @returns In the coordinator, the application server once every worker is
    *   ready; in a worker, the worker once it is ready.
-   * @throws Error when the setup has fewer than two workers.
+   * @throws Error if the setup has fewer than two workers.
    */
   async run(
     setup: ApplicationServerSetup,
@@ -74,7 +74,7 @@ export const ApplicationServer = {
    *   server the same way.
    * @returns In the coordinator, the application server once every worker is
    *   ready; in a worker, the worker once it is ready.
-   * @throws Error when the setup has fewer than two workers.
+   * @throws Error if the setup has fewer than two workers.
    */
   async start(
     setup: ApplicationServerSetup,
@@ -87,16 +87,17 @@ export const ApplicationServer = {
 /**
  * The fewest workers the application server runs with.
  *
- * While the Identity bounded context adds a person to an organization, its
- * worker waits until the organization confirms. A worker takes one shard at a
- * time, so only another worker can handle the confirmation.
+ * While the Resources bounded context registers a member of an organization,
+ * its worker waits until the Identity bounded context claims the person as a
+ * member. A worker takes one shard at a time, so only another worker can
+ * handle the claim.
  */
 const FEWEST_WORKERS = 2;
 
 /**
  * Describes the coordinator and its workers to the framework.
  *
- * @throws Error when the setup has fewer than two workers.
+ * @throws Error if the setup has fewer than two workers.
  */
 function options(
   setup: ApplicationServerSetup,
@@ -105,7 +106,7 @@ function options(
   if (!Number.isInteger(setup.workers) || setup.workers < FEWEST_WORKERS) {
     throw new Error(
       `The application server needs a whole number of workers, at least ${FEWEST_WORKERS.toString()}, ` +
-        `and the setup has ${setup.workers.toString()}`,
+        `and the setup has ${setup.workers.toString()}.`,
     );
   }
   const { host, port } = setup.listening;
@@ -125,11 +126,12 @@ function options(
         server: () => coordinator,
         storage,
         delivery,
+        serving: true,
       });
       return Server.atPort(worker.port, {
         host: worker.host,
         services: { readerAdmission: "trusted-network" },
-        resources: [assembled.members],
+        resources: [assembled.memberships],
       })
         .setApplication(assembled.application)
         .start();

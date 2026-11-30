@@ -22,7 +22,7 @@ import {
 import { CreateOrganizationSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/commands_pb.js";
 import { OrganizationViewSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/organization_pb.js";
 
-import { eventually, givenRegisteredStorage } from "./hosted.js";
+import { eventually, givenStorageWithTenants } from "./hosted.js";
 
 type AppModule = typeof import("../../../dist/src/index.js");
 type ClientModule = typeof import("../../../dist/src/server/client.js");
@@ -34,7 +34,7 @@ export type Connection = InstanceType<ClientModule["ServerConnection"]>;
 /** The module each worker of the tests' application server runs. */
 const WORKER = new URL("./worker.ts", import.meta.url).href;
 
-/** What a test started, to stop once it ends, the last started first. */
+/** The programs a test started, to stop once it ends, the last started first. */
 const started: (() => Promise<void>)[] = [];
 
 /** Stops everything a test started, the last started first. For a suite's `afterEach`. */
@@ -45,7 +45,7 @@ export async function stopApplicationServer(): Promise<void> {
   delete process.env.ACCESS_DESK_TEST_SERVER_SETUP;
 }
 
-/** How many ports the coordinator tries before the test gives up. */
+/** The number of ports the coordinator tries before the test gives up. */
 const PORT_ATTEMPTS = 5;
 
 /**
@@ -110,7 +110,7 @@ function freePort(): Promise<number> {
 export async function givenApplicationServer(): Promise<Connection> {
   const app: AppModule = await import("../../../dist/src/index.js");
   const { ServerConnection }: ClientModule = await import("../../../dist/src/server/client.js");
-  const storage = await givenRegisteredStorage();
+  const storage = await givenStorageWithTenants();
   started.push(() => storage.drop());
   const delivery = await new DeliveryServer({ host: "127.0.0.1", port: 0 }).start();
   started.push(() => delivery.close());
