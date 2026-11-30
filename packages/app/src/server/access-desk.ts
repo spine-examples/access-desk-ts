@@ -28,7 +28,7 @@ import { typeRegistry } from "../../generated/model-registry.js";
 import { Closing } from "../closing.js";
 import { ReachedMemberships } from "./memberships.js";
 import { AccessDeskDeliveryStrategy } from "./delivery-strategy.js";
-import { AccessDeskTenantIndex } from "./tenants/tenant-index.js";
+import { AccessDeskTenantIndex } from "./tenant-index.js";
 
 /** The options the application is assembled with. */
 export interface AccessDeskOptions {
