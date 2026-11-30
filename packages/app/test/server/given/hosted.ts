@@ -183,7 +183,6 @@ export async function givenServer(storage?: ServerStorage): Promise<Hosted> {
   const assembled = await app.AccessDesk.assemble({
     server: () => url,
     storage: await app.Storage.openServer(kept.settings),
-    serving: true,
   });
   const server = await Server.atPort(0, {
     services: { readerAdmission: "trusted-network" },

@@ -16,33 +16,38 @@ import {
   Application,
   Environment,
   InMemorySubscriptionRegistry,
-  PersistentTenantIndex,
   ServerEnvironment,
+  type ApplicationBuildOptions,
   type ServerEnvironmentDelivery,
   type TenantIndex,
 } from "@spine-event-engine/server";
-import { StorageGroup, type StorageFactory } from "@spine-event-engine/storage";
+import type { StorageFactory } from "@spine-event-engine/storage";
 import { IdentityContext } from "@access-desk/identity-server";
-import { ResourcesContext } from "@access-desk/resources-server";
+import { ResourcesContext, type Memberships } from "@access-desk/resources-server";
 import { typeRegistry } from "../../generated/model-registry.js";
 import { Closing } from "../closing.js";
-import { ReachedOrganizationMembers } from "./organization-members.js";
+import { ReachedMemberships } from "./memberships.js";
 import { AccessDeskDeliveryStrategy } from "./delivery-strategy.js";
+import { AccessDeskTenantIndex } from "./tenants/tenant-index.js";
 
-/** How the application is assembled. */
+/** The options the application is assembled with. */
 export interface AccessDeskOptions {
+  /**
+   * The storage the application keeps its data in: each organization apart,
+   * and everything that belongs to no organization together.
+   */
+  readonly storage: StorageFactory;
+}
+
+/** The options the application is assembled with for the application server to serve. */
+export interface AccessDeskServerOptions extends AccessDeskOptions {
   /**
    * Returns the address of the application server, once it listens.
    *
-   * Identity uses it to add a person to an organization's members when an
-   * administrator adds them.
+   * Resources uses it to ask Identity for the person an organization adds to
+   * its members.
    */
   readonly server: () => string;
-  /**
-   * Where the application keeps its data: each organization apart, and
-   * everything that belongs to no organization together.
-   */
-  readonly storage: StorageFactory;
   /**
    * The delivery server the contexts take their messages from, shared with the
    * other workers of the application server.
@@ -58,85 +63,129 @@ export interface AccessDesk {
   /** The application, with both contexts, for a server to serve. */
   readonly application: Application;
   /**
-   * The service through which Identity adds people to organizations' members.
+   * The memberships, which the Resources bounded context claims for the
+   * people an organization registers.
    *
    * It holds a connection to the application server, which the server closes
    * when it stops.
    */
-  readonly members: ReachedOrganizationMembers;
-  /** The register of the organizations the application keeps. */
-  readonly organizations: TenantIndex;
+  readonly memberships: ReachedMemberships;
+  /** The tenant index of the application, with a tenant for each organization. */
+  readonly tenantIndex: TenantIndex;
 }
-
-/** The storage group the register of organizations is kept in. */
-const ORGANIZATIONS = new StorageGroup("organizations");
 
 /** Assembles the application. */
 export const AccessDesk = {
   /**
-   * Assembles Access Desk from its contexts.
+   * Assembles Access Desk from its contexts, for the application server to
+   * serve.
    *
-   * 1. Sets up the server environment over the storage. The messages go in
-   *    the shards of `AccessDeskDeliveryStrategy`.
-   * 2. Opens the register of the organizations the application keeps. The
-   *    register is kept in the shared database, which is the one list of the
-   *    organizations, so Resources takes only what is given in a registered
-   *    organization.
-   * 3. Builds the application with both contexts.
+   * As it builds the application, the framework creates the tables of every
+   * registered organization, and starts watching the subscriptions people
+   * hold.
    *
-   * When a step fails, closes what the steps before it opened.
-   *
-   * @param options How to assemble the application.
+   * @param options The options to assemble the application with.
    * @returns The application, ready to be served.
    */
-  async assemble(options: AccessDeskOptions): Promise<AccessDesk> {
-    let environment: ServerEnvironment;
+  async assemble(options: AccessDeskServerOptions): Promise<AccessDesk> {
+    const memberships = ReachedMemberships.through(options.server);
+    let application: Application;
     try {
-      environment = ServerEnvironment.newBuilder()
-        .under(Environment.instance().type, (settings) => {
-          settings.use({
-            storageFactory: options.storage,
-            typeRegistry,
-            deliveryStrategy: AccessDeskDeliveryStrategy,
-            ...(options.delivery === undefined ? {} : { delivery: options.delivery }),
-          });
-        })
-        .build();
+      application = await assembled(options, memberships);
     } catch (error) {
-      return abandon(error, [options.delivery, options.storage]);
+      return abandon(error, [memberships]);
     }
-    let organizations: TenantIndex;
-    try {
-      organizations = await PersistentTenantIndex.create({
-        storageFactory: options.storage,
-        group: ORGANIZATIONS,
-      });
-    } catch (error) {
-      return abandon(error, [environment]);
-    }
-    const members = ReachedOrganizationMembers.through(options.server);
-    const builder = Application.newBuilder();
-    try {
-      const application = await builder
-        .setServerEnvironment(environment)
-        .setTenantIndex(organizations)
-        .add(IdentityContext.create({ members, subscriptions: new InMemorySubscriptionRegistry() }))
-        .add(ResourcesContext.create({ subscriptions: new InMemorySubscriptionRegistry() }))
-        .build();
-      return { application, members, organizations: application.tenantIndex() };
-    } catch (error) {
-      return abandon(error, [builder, organizations, environment, members]);
-    }
+    return { application, memberships, tenantIndex: application.tenantIndex() };
+  },
+
+  /**
+   * Assembles Access Desk from its contexts for administrative work, such as
+   * preparing and registering a tenant.
+   *
+   * The application has the storage alone: no delivery, and no application
+   * server to claim members through. As it is built, it creates no tables and
+   * watches no subscriptions. Closing it closes the storage.
+   *
+   * @param options The options to assemble the application with.
+   * @returns The application.
+   */
+  async assembleForAdministration(options: AccessDeskOptions): Promise<Application> {
+    return await assembled({ storage: options.storage }, NO_MEMBERSHIPS, {
+      createStorageStructures: false,
+      startSubscriptionMonitoring: false,
+    });
   },
 };
+
+/** The memberships of an application assembled for administrative work, which claims no members. */
+const NO_MEMBERSHIPS: Memberships = {
+  claim: () =>
+    Promise.reject(
+      new Error("An application assembled for administrative work claims no members."),
+    ),
+};
+
+/**
+ * Assembles Access Desk from its contexts.
+ *
+ * 1. Sets up the server environment over the storage. The messages go in
+ *    the shards of `AccessDeskDeliveryStrategy`.
+ * 2. Opens the tenant index, the one list of the organizations, kept in the
+ *    shared database. Resources takes only what is given in a registered
+ *    organization.
+ * 3. Builds the application with both contexts.
+ */
+async function assembled(
+  options: AccessDeskOptions & { readonly delivery?: ServerEnvironmentDelivery },
+  memberships: Memberships,
+  build?: ApplicationBuildOptions,
+): Promise<Application> {
+  let environment: ServerEnvironment;
+  try {
+    environment = ServerEnvironment.newBuilder()
+      .under(Environment.instance().type, (settings) => {
+        settings.use({
+          storageFactory: options.storage,
+          typeRegistry,
+          deliveryStrategy: AccessDeskDeliveryStrategy,
+          ...(options.delivery === undefined ? {} : { delivery: options.delivery }),
+        });
+      })
+      .build();
+  } catch (error) {
+    return abandon(error, [options.delivery, options.storage]);
+  }
+  let tenantIndex: TenantIndex;
+  try {
+    tenantIndex = await AccessDeskTenantIndex.open(options.storage);
+  } catch (error) {
+    return abandon(error, [environment]);
+  }
+  const builder = Application.newBuilder();
+  try {
+    return await builder
+      .setServerEnvironment(environment)
+      .setTenantIndex(tenantIndex)
+      .add(IdentityContext.create({ subscriptions: new InMemorySubscriptionRegistry() }))
+      .add(
+        ResourcesContext.create({
+          memberships,
+          subscriptions: new InMemorySubscriptionRegistry(),
+        }),
+      )
+      .build(build);
+  } catch (error) {
+    return abandon(error, [builder, tenantIndex, environment]);
+  }
+}
 
 /**
  * Closes what was opened for an application that was not built, and throws
  * why it was not built.
  *
- * @param error Why the application was not built.
- * @param opened What was opened for it, in the order to close it; `undefined`
- *   stands for what was not given.
+ * @param error The cause of the failed build.
+ * @param opened The resources opened for it, in the order to close them;
+ *   `undefined` stands for one that was not given.
  */
 async function abandon(
   error: unknown,

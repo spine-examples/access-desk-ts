@@ -126,7 +126,6 @@ function options(
         server: () => coordinator,
         storage,
         delivery,
-        serving: true,
       });
       return Server.atPort(worker.port, {
         host: worker.host,
