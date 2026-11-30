@@ -89,6 +89,17 @@ message MemberRegistered {
     // administrator.
     //
     accessdesk.identity.PersonId registered_by = 5;
+
+    // Who asked for the registration.
+    //
+    // This field is empty when an organization administrator or the
+    // application administrator registers the person directly.
+    //
+    oneof invoker {
+
+        // The organization being imported, which brings the person in.
+        accessdesk.identity.OrganizationId organization_import = 6;
+    }
 }
 
 // The person under the email address could not be registered as a member of
@@ -108,4 +119,16 @@ message MemberRegistrationFailed {
     // administrator.
     //
     accessdesk.identity.PersonId registered_by = 3;
+
+    // Who asked for the registration.
+    //
+    // This field is empty when an organization administrator or the
+    // application administrator registers the person directly, outside any
+    // process.
+    //
+    oneof invoker {
+
+        // The organization being imported, which brings the person in.
+        accessdesk.identity.OrganizationId organization_import = 4;
+    }
 }

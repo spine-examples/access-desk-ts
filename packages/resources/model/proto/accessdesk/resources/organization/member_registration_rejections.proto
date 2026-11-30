@@ -32,6 +32,17 @@ message MemberAlreadyRegistered {
 
     // The person the address belongs to.
     accessdesk.identity.PersonId person = 3 [(required) = true];
+
+    // Who asked for the registration.
+    //
+    // This field is empty when an organization administrator or the
+    // application administrator registers the person directly.
+    //
+    oneof invoker {
+
+        // The organization being imported, which brings the person in.
+        accessdesk.identity.OrganizationId organization_import = 4;
+    }
 }
 
 // Another organization claimed the person under the email address already,

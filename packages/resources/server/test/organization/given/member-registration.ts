@@ -15,7 +15,10 @@
 import { create } from "@bufbuild/protobuf";
 import type { BlackBox, BlackBoxScope } from "@spine-event-engine/testing";
 import { OrganizationRole } from "@access-desk/identity-model/generated/accessdesk/identity/values_pb.js";
-import { RegisterMemberSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/member_registration_commands_pb.js";
+import {
+  RegisterMemberSchema,
+  type RegisterMember,
+} from "@access-desk/resources-model/generated/accessdesk/resources/organization/member_registration_commands_pb.js";
 import type { OrganizationView } from "@access-desk/resources-model/generated/accessdesk/resources/organization/organization_pb.js";
 
 import { organizationId } from "../../given/resources-context.js";
@@ -29,6 +32,7 @@ export function registerMember(
   email: string,
   role: OrganizationRole = OrganizationRole.MEMBER,
   registeredBy?: string,
+  invoker?: RegisterMember["invoker"],
 ) {
   return scope.post(
     RegisterMemberSchema,
@@ -37,6 +41,7 @@ export function registerMember(
       organization: { value: organizationId },
       role,
       ...(registeredBy === undefined ? {} : { registeredBy: { uuid: registeredBy } }),
+      ...(invoker === undefined ? {} : { invoker }),
     }),
   );
 }

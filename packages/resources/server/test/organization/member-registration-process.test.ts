@@ -14,6 +14,7 @@
 
 import { create } from "@bufbuild/protobuf";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { OrganizationIdSchema } from "@access-desk/identity-model/generated/accessdesk/identity/identifiers_pb.js";
 import { OrganizationRole } from "@access-desk/identity-model/generated/accessdesk/identity/values_pb.js";
 import {
   MemberRegisteredSchema,
@@ -108,6 +109,26 @@ describe("MemberRegistrationProcessManager should", () => {
       );
 
       expect(rejection.person?.uuid).toBe(memberships.personOf("noah@acme.example"));
+    });
+
+    it("name in 'MemberAlreadyRegistered' who asked for the registration again", async () => {
+      const box = await resourcesBlackBox();
+      const scope = box.onBehalfOf(actor);
+      await createOrganization(scope);
+      const registered = await recordEvents(scope, MemberRegisteredSchema);
+      await registerMember(scope, "noah@acme.example");
+      await registered.waitFor(box);
+      await registered.cancel();
+      const importing = {
+        case: "organizationImport",
+        value: create(OrganizationIdSchema, { value: organizationId }),
+      } as const;
+
+      const rejection = await expectRejection(box, scope, MemberAlreadyRegisteredSchema, () =>
+        registerMember(scope, "noah@acme.example", OrganizationRole.MEMBER, undefined, importing),
+      );
+
+      expect(rejection.invoker).toEqual(importing);
     });
   });
 
@@ -207,6 +228,28 @@ describe("MemberRegistrationProcessManager should", () => {
           registeredBy: { uuid: "person-olivia" },
         }),
       );
+      await registered.cancel();
+    });
+
+    it("emit 'MemberRegistered' with who asked for the registration", async () => {
+      const box = await resourcesBlackBox();
+      const scope = box.onBehalfOf(actor);
+      await createOrganization(scope);
+      const registered = await recordEvents(scope, MemberRegisteredSchema);
+      const importing = {
+        case: "organizationImport",
+        value: create(OrganizationIdSchema, { value: organizationId }),
+      } as const;
+
+      await registerMember(
+        scope,
+        "maya@acme.example",
+        OrganizationRole.MEMBER,
+        "person-olivia",
+        importing,
+      );
+
+      expect((await registered.waitFor(box)).invoker).toEqual(importing);
       await registered.cancel();
     });
   });

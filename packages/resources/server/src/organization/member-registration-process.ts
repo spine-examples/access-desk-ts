@@ -94,20 +94,31 @@ export class MemberRegistrationProcessManager extends ProcessManager<
   @Assign
   @Throws(MemberAlreadyRegistered)
   registerMember(command: RegisterMember): MemberRegistrationStarted {
-    const { organization, role, registeredBy } = command;
+    const { organization, role, registeredBy, invoker } = command;
     if (organization === undefined) {
       throw new Error("`RegisterMember` names no organization.");
     }
     const { person: registered } = this.state;
     if (registered !== undefined) {
-      throw MemberAlreadyRegistered.create({ id: this.id, organization, person: registered });
+      throw MemberAlreadyRegistered.create({
+        id: this.id,
+        organization,
+        person: registered,
+        invoker,
+      });
     }
     this.update((draft) => {
       draft.organization = organization;
       draft.role = role;
       draft.registeredBy = registeredBy;
+      draft.invoker = invoker;
     });
-    return create(MemberRegistrationStartedSchema, { id: this.id, organization, role, registeredBy });
+    return create(MemberRegistrationStartedSchema, {
+      id: this.id,
+      organization,
+      role,
+      registeredBy,
+    });
   }
 
   /** Resolves the member, as their registration started. */
@@ -162,6 +173,7 @@ export class MemberRegistrationProcessManager extends ProcessManager<
       id: this.id,
       organization: rejection.organization,
       registeredBy: this.state.registeredBy,
+      invoker: this.state.invoker,
     });
   }
 
@@ -181,6 +193,7 @@ export class MemberRegistrationProcessManager extends ProcessManager<
       person,
       role,
       registeredBy: addedBy,
+      invoker: this.state.invoker,
     });
   }
 
@@ -204,6 +217,7 @@ export class MemberRegistrationProcessManager extends ProcessManager<
       person,
       role,
       registeredBy,
+      invoker: this.state.invoker,
     });
   }
 }

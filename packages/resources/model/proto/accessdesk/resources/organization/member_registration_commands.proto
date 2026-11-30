@@ -40,6 +40,17 @@ message RegisterMember {
     // administrator.
     //
     accessdesk.identity.PersonId registered_by = 4;
+
+    // Who asked for the registration.
+    //
+    // This field is empty when an organization administrator or the
+    // application administrator registers the person directly.
+    //
+    oneof invoker {
+
+        // The organization being imported, which brings the person in.
+        accessdesk.identity.OrganizationId organization_import = 5;
+    }
 }
 
 // Resolves the email address of a registration to the person it belongs to, as
