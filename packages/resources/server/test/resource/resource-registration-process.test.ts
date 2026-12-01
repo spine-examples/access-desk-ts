@@ -82,6 +82,30 @@ describe("ResourceRegistrationProcessManager should", () => {
     });
   });
 
+  describe("handle 'RegisterResource' for a resource registered already, and", () => {
+    it("emit 'ResourceRegistrationFailed', as the resource exists already", async () => {
+      const box = await resourcesBlackBox();
+      const scope = box.onBehalfOf(actor);
+      expect((await createOrganization(scope)).kind).toBe("ok");
+      const registered = await recordEvents(scope, ResourceRegisteredSchema);
+      expect((await registerResource(scope, "payroll")).kind).toBe("ok");
+      await registered.waitFor(box);
+      await registered.cancel();
+
+      const failed = await recordEvents(scope, ResourceRegistrationFailedSchema);
+      try {
+        expect((await registerResource(scope, "payroll", "Payroll again")).kind).toBe("ok");
+        expect(await failed.waitFor(box)).toMatchObject({
+          id: { uuid: "payroll" },
+          organization: { value: organizationId },
+          reason: ResourceRegistrationFailure.RESOURCE_ALREADY_EXISTS,
+        });
+      } finally {
+        await failed.cancel();
+      }
+    });
+  });
+
   describe("react on 'ResourceRegistrationRequested', and", () => {
     it("create the requested resource with its initial policy", async () => {
       const box = await resourcesBlackBox();

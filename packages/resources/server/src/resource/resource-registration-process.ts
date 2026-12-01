@@ -53,8 +53,9 @@ import { ResourceRegistrationFailure } from "@access-desk/resources-model/genera
  *    organization rejects the recording when the name is already used.
  * 4. If recording is rejected because the name is taken, the created resource is
  *    deleted, undoing the half-completed registration.
- * 5. The process emits a registration result and deletes itself after recording
- *    or deletion.
+ * 5. The process emits a registration result after recording or deletion. A
+ *    resource registered again is rejected by the resource, as it exists
+ *    already, and the process records that as the reason.
  */
 export class ResourceRegistrationProcessManager extends ProcessManager<
   ResourceId,
@@ -78,6 +79,7 @@ export class ResourceRegistrationProcessManager extends ProcessManager<
           manager: command.manager,
           accessLevel: command.accessLevel,
           maximumDuration: command.maximumDuration,
+          invoker: command.invoker,
         }),
       );
     });
@@ -125,46 +127,43 @@ export class ResourceRegistrationProcessManager extends ProcessManager<
   }
 
   /**
-   * Announces failed registration and deletes the process when the resource already exists.
+   * Announces failed registration, as the resource exists already.
    */
   @React
   onResourceAlreadyExists(_rejection: ResourceAlreadyExists): ResourceRegistrationFailed {
-    if (!this.isDeleted) {
-      this.markDraftDeleted();
-    }
+    const { organization, invoker } = this.state;
     return create(ResourceRegistrationFailedSchema, {
       id: this.id,
-      organization: this.state.organization,
+      organization,
       reason: ResourceRegistrationFailure.RESOURCE_ALREADY_EXISTS,
+      invoker,
     });
   }
 
   /**
-   * Announces successful registration and deletes the process once the resource belongs to the organization.
+   * Announces successful registration once the resource belongs to the organization.
    */
   @React
   onResourceAdded(_event: ResourceAdded): ResourceRegistered {
-    if (!this.isDeleted) {
-      this.markDraftDeleted();
-    }
+    const { organization, invoker } = this.state;
     return create(ResourceRegisteredSchema, {
       id: this.id,
-      organization: this.state.organization,
+      organization,
+      invoker,
     });
   }
 
   /**
-   * Announces failed registration and deletes the process after the unrecorded resource is deleted.
+   * Announces failed registration after the unrecorded resource is deleted.
    */
   @React
   onResourceDeleted(_event: ResourceDeleted): ResourceRegistrationFailed {
-    if (!this.isDeleted) {
-      this.markDraftDeleted();
-    }
+    const { organization, invoker } = this.state;
     return create(ResourceRegistrationFailedSchema, {
       id: this.id,
-      organization: this.state.organization,
+      organization,
       reason: ResourceRegistrationFailure.NAME_ALREADY_USED,
+      invoker,
     });
   }
 }
