@@ -1,0 +1,212 @@
+/*
+ * Copyright 2026 CodeMatters, Lda.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file
+ * except in compliance with the License. You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+ * either express or implied. See the License for the specific language governing permissions
+ * and limitations under the License.
+ */
+
+
+syntax = "proto3";
+
+package accessdesk.resources;
+
+import "spine/net/email_address.proto";
+import "spine/options.proto";
+
+option (type_url_prefix) = "type.accessdesk";
+
+// An organization's Google Workspace as its import reads it.
+message GoogleWorkspace {
+
+    // The users.
+    repeated User user = 1;
+
+    // A user of the Workspace.
+    message User {
+
+        // The user's primary email address.
+        spine.net.EmailAddress email_address = 1 [(required) = true];
+
+        // The user's other email addresses.
+        repeated spine.net.EmailAddress alias = 2;
+
+        // Whether the user is suspended.
+        bool suspended = 3;
+
+        // Whether the user is archived.
+        bool archived = 4;
+
+        // Whether the user is a super admin of the Workspace.
+        bool super_admin = 5;
+    }
+
+    // The groups.
+    repeated Group group = 2;
+
+    // A group of the Workspace.
+    message Group {
+
+        // The group's email address.
+        spine.net.EmailAddress email_address = 1 [(required) = true];
+
+        // The group's name, empty when it has none.
+        string name = 2;
+
+        // The group's description, empty when it has none.
+        string description = 3;
+
+        // Whether the group is a security group.
+        bool security = 4;
+    }
+
+    // The members of every group, those of nested groups included.
+    repeated GroupMember group_member = 3;
+
+    // A member of a group of the Workspace.
+    message GroupMember {
+
+        // The email address of the group.
+        spine.net.EmailAddress group = 1 [(required) = true];
+
+        // The email address of a user or a group, empty for every user of the
+        // Workspace.
+        spine.net.EmailAddress email_address = 2;
+
+        // The kind of the member.
+        Type type = 3;
+
+        // A kind of member of a group.
+        enum Type {
+            T_UNSPECIFIED = 0;
+
+            // A user of the Workspace or from outside it.
+            USER = 1;
+
+            // A group.
+            GROUP = 2;
+
+            // Every user of the Workspace.
+            CUSTOMER = 3;
+        }
+
+        // The member's role in the group.
+        Role role = 4;
+
+        // A role of a member in a group.
+        enum Role {
+            R_UNSPECIFIED = 0;
+
+            // An ordinary member.
+            MEMBER = 1;
+
+            // A manager, who manages the members.
+            MANAGER = 2;
+
+            // An owner, who manages the members and the settings.
+            OWNER = 3;
+        }
+    }
+
+    // The shared drives.
+    repeated SharedDrive shared_drive = 4;
+
+    // A shared drive of the Workspace.
+    message SharedDrive {
+
+        // The drive's identifier.
+        Id id = 1 [(required) = true];
+
+        // The identifier Google gives a shared drive.
+        message Id {
+
+            string value = 1 [(required) = true];
+        }
+
+        // The drive's name.
+        string name = 2;
+    }
+
+    // The members of every shared drive.
+    repeated SharedDriveMember shared_drive_member = 5;
+
+    // A member of a shared drive of the Workspace.
+    message SharedDriveMember {
+
+        // The drive.
+        SharedDrive.Id drive = 1 [(required) = true];
+
+        // The email address of a user or a group, empty for a domain or anyone.
+        spine.net.EmailAddress email_address = 2;
+
+        // The kind of the member.
+        Type type = 3;
+
+        // A kind of member of a shared drive.
+        enum Type {
+            T_UNSPECIFIED = 0;
+
+            // A user of the Workspace or from outside it.
+            USER = 1;
+
+            // A group.
+            GROUP = 2;
+
+            // Every user of a domain.
+            DOMAIN = 3;
+
+            // Anyone with the link.
+            ANYONE = 4;
+        }
+
+        // The member's role on the drive.
+        Role role = 4;
+
+        // A role of a member on a shared drive, from the weakest.
+        enum Role {
+            R_UNSPECIFIED = 0;
+
+            // Sees the files.
+            READER = 1;
+
+            // Sees the files and comments on them.
+            COMMENTER = 2;
+
+            // Adds and edits files.
+            WRITER = 3;
+
+            // Adds, edits, moves, and deletes files.
+            FILE_ORGANIZER = 4;
+
+            // Manages the files, the members, and the settings.
+            ORGANIZER = 5;
+        }
+    }
+}
+
+// The reason an organization's import could not read its Google Workspace.
+enum GoogleWorkspaceReadingFailure {
+
+    // The unset reason.
+    GWRF_UNSPECIFIED = 0;
+
+    // Google did not let the account read the users, groups, or shared drives
+    // of the Workspace.
+    NOT_PERMITTED = 1;
+
+    // The access the organization administrator granted at Google expired or
+    // was revoked before the Workspace was read.
+    AUTHORIZATION_ENDED = 2;
+
+    // Reading the Workspace took longer than an import waits.
+    TOO_LONG = 3;
+
+    // Google kept failing to answer.
+    GOOGLE_UNAVAILABLE = 4;
+}
