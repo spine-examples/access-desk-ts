@@ -97,7 +97,7 @@ message MemberRegistered {
     //
     oneof invoker {
 
-        // The organization being imported, which brings the person in.
+        // The organization being imported, which imports the person.
         accessdesk.identity.OrganizationId organization_import = 6;
     }
 }
@@ -128,7 +128,7 @@ message MemberRegistrationFailed {
     //
     oneof invoker {
 
-        // The organization being imported, which brings the person in.
+        // The organization being imported, which imports the person.
         accessdesk.identity.OrganizationId organization_import = 4;
     }
 }

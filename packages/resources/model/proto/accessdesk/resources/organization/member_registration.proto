@@ -59,7 +59,7 @@ message MemberRegistration {
     //
     oneof invoker {
 
-        // The organization being imported, which brings the person in.
+        // The organization being imported, which imports the person.
         accessdesk.identity.OrganizationId organization_import = 6;
     }
 }
