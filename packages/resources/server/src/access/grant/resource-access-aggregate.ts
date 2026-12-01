@@ -99,7 +99,7 @@ export class ResourceAccessAggregate extends Aggregate<
       end === undefined ||
       maximumDuration === undefined
     ) {
-      throw new Error("Requested access must carry its level, period, and the maximum duration.");
+      throw new Error("The requested access names no level, period, or maximum duration.");
     }
     if (longerThan(between(start, end), maximumDuration)) {
       throw RequestedDurationTooLong.create({ id: request });
@@ -124,7 +124,7 @@ export class ResourceAccessAggregate extends Aggregate<
   checkRequestedExtension(command: CheckRequestedExtension): RequestedExtensionChecked {
     const { grant, request, duration, maximumDuration } = command;
     if (duration === undefined || maximumDuration === undefined) {
-      throw new Error("A requested extension must carry its duration and the maximum duration.");
+      throw new Error("The requested extension names no duration or maximum duration.");
     }
     const held = this.activeGrant(grant);
     const proposedEnd = plus(held.end, duration);
@@ -147,10 +147,10 @@ export class ResourceAccessAggregate extends Aggregate<
       end === undefined ||
       compare(start, end) >= 0
     ) {
-      throw new Error("An access grant must end after it starts.");
+      throw new Error("The access grant does not end after it starts.");
     }
     if (this.state.grant.some((kept) => equals(AccessGrantIdSchema, kept.id, grant))) {
-      throw new Error("An access grant is issued only once.");
+      throw new Error("The access grant was issued already.");
     }
     const created = create(ResourceAccess_GrantSchema, { id: grant, accessLevel, start, end });
     this.update((draft) => {
@@ -176,10 +176,10 @@ export class ResourceAccessAggregate extends Aggregate<
     const held = this.activeGrant(grant);
     const previousEnd = held.end;
     if (end === undefined) {
-      throw new Error("An extension must carry the end it proposes.");
+      throw new Error("The extension proposes no end.");
     }
     if (compare(end, previousEnd) <= 0) {
-      throw new Error("An approved extension moves the end of access later.");
+      throw new Error("The approved extension does not move the end of access later.");
     }
     this.update((draft) => {
       draft.grant = this.grantsNotEnded().map((kept) =>
