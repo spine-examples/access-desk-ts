@@ -230,10 +230,10 @@ message ImportedOrganization {
         string name = 2 [(required) = true];
     }
 
-    // The people to bring in.
+    // The people to import.
     repeated Member member = 2 [(validate) = true];
 
-    // A person to bring in.
+    // A person to import.
     message Member {
 
         // The person's email address.
@@ -243,7 +243,7 @@ message ImportedOrganization {
         accessdesk.identity.OrganizationRole role = 2 [(required) = true];
     }
 
-    // The types of the resources, each with the setting the import suggests.
+    // The types of the resources.
     repeated ResourceType resource_type = 3 [(validate) = true];
 
     // A type of resource, such as a group or a shared drive.
@@ -262,7 +262,7 @@ message ImportedOrganization {
         ResourceSetting setting = 2 [(required) = true, (validate) = true];
     }
 
-    // The setting a resource comes into its organization with.
+    // The setting a resource is imported with.
     message ResourceSetting {
 
         // The catalog category the resource goes to.
@@ -315,7 +315,7 @@ enum ImportService {
     GOOGLE_WORKSPACE = 1;
 }
 
-// The reason a person could not come into an organization by its import.
+// The reason a person could not be imported into an organization.
 enum MemberImportSkippingReason {
     MISR_UNSPECIFIED = 0;
 
@@ -323,7 +323,7 @@ enum MemberImportSkippingReason {
     MEMBER_OF_OTHER_ORGANIZATION = 1;
 }
 
-// The reason a resource could not come into an organization by its import.
+// The reason a resource could not be imported into an organization.
 enum ResourceImportSkippingReason {
     RISR_UNSPECIFIED = 0;
 
