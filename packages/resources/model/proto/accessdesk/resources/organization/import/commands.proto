@@ -1,0 +1,94 @@
+/*
+ * Copyright 2026 CodeMatters, Lda.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file
+ * except in compliance with the License. You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+ * either express or implied. See the License for the specific language governing permissions
+ * and limitations under the License.
+ */
+
+syntax = "proto3";
+
+package accessdesk.resources.organization.import;
+
+import "accessdesk/resources/identifiers.proto";
+import "accessdesk/resources/values.proto";
+import "accessdesk/identity/identifiers.proto";
+import "spine/net/email_address.proto";
+import "spine/options.proto";
+
+option (type_url_prefix) = "type.accessdesk";
+
+// Prepares the import of an organization from its Google Workspace, to look
+// over before confirming it.
+//
+// Preparing the import again before it is confirmed replaces what was prepared.
+//
+message PrepareImportFromGoogleWorkspace {
+
+    // The ID of the organization to import.
+    accessdesk.identity.OrganizationId id = 1 [(validate) = true];
+
+    // The access the organization administrator granted at Google.
+    string access_token = 2 [(required) = true];
+
+    // The organization administrator who prepares the import.
+    accessdesk.identity.PersonId prepared_by = 3 [(required) = true];
+}
+
+// Prepares the import of an organization, as translated from its source.
+message PrepareOrganizationImport {
+
+    // The ID of the organization to import.
+    accessdesk.identity.OrganizationId id = 1 [(validate) = true];
+
+    // The organization's people and resources.
+    accessdesk.resources.ImportedOrganization organization = 2 [(required) = true, (validate) = true];
+
+    // The organization administrator who prepares the import.
+    accessdesk.identity.PersonId prepared_by = 3 [(required) = true];
+}
+
+// Confirms the import of an organization as it was prepared, with what comes
+// in.
+message ConfirmOrganizationImport {
+
+    // The ID of the organization to import.
+    accessdesk.identity.OrganizationId id = 1 [(validate) = true];
+
+    // The people to import.
+    repeated spine.net.EmailAddress member = 2;
+
+    // The types of resources, with the setting the organization administrator
+    // gives each.
+    repeated accessdesk.resources.ImportedOrganization.ResourceType resource_type = 3 [(validate) = true];
+
+    // The resources to import.
+    repeated Resource resource = 4 [(validate) = true];
+
+    // A resource to import.
+    message Resource {
+
+        // The resource's ID.
+        accessdesk.resources.ResourceId id = 1 [(required) = true];
+
+        // The type the resource is imported as.
+        oneof type {
+            option (choice).required = true;
+
+            // A type the import brought, by its name.
+            accessdesk.resources.ImportedOrganization.ResourceType.Name imported = 2;
+
+            // A type of the resource's own, given by its setting.
+            accessdesk.resources.ImportedOrganization.ResourceSetting own = 3 [(validate) = true];
+        }
+    }
+
+    // The organization administrator who confirms the import.
+    accessdesk.identity.PersonId confirmed_by = 5 [(required) = true];
+}
