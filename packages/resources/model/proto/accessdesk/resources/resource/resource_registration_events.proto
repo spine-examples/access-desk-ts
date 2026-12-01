@@ -38,6 +38,17 @@ message ResourceRegistered {
 
     // The organization that registered the resource.
     accessdesk.identity.OrganizationId organization = 2 [(required) = true, (validate) = true];
+
+    // Who asked for the registration.
+    //
+    // This field is empty when an organization administrator registered the
+    // resource directly.
+    //
+    oneof invoker {
+
+        // The organization being imported, which imports the resource.
+        accessdesk.identity.OrganizationId organization_import = 3;
+    }
 }
 
 // A resource could not be entered into its organization's registry.
@@ -51,4 +62,15 @@ message ResourceRegistrationFailed {
 
     // The reason the resource could not be registered.
     accessdesk.resources.ResourceRegistrationFailure reason = 3 [(required) = true];
+
+    // Who asked for the registration.
+    //
+    // This field is empty when an organization administrator registered the
+    // resource directly.
+    //
+    oneof invoker {
+
+        // The organization being imported, which imports the resource.
+        accessdesk.identity.OrganizationId organization_import = 4;
+    }
 }

@@ -54,4 +54,15 @@ message RegisterResource {
 
     // The maximum permitted access duration, at one-minute granularity.
     google.protobuf.Duration maximum_duration = 9 [(required) = true];
+
+    // Who asked for the registration.
+    //
+    // This field is empty when an organization administrator registers the
+    // resource directly.
+    //
+    oneof invoker {
+
+        // The organization being imported, which imports the resource.
+        accessdesk.identity.OrganizationId organization_import = 10;
+    }
 }
