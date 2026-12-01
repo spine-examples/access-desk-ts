@@ -42,6 +42,7 @@ import {
 import { type ResourceId } from "@access-desk/resources-model/generated/accessdesk/resources/identifiers_pb.js";
 import { ResourceRegistrationSchema } from "@access-desk/resources-model/generated/accessdesk/resources/resource/resource_registration_pb.js";
 import { type ResourceAlreadyExists } from "@access-desk/resources-model/generated/accessdesk/resources/resource/rejections_pb.js";
+import { ResourceRegistrationFailure } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 
 /**
  * The registration of a new resource in an organization, step by step:
@@ -134,6 +135,7 @@ export class ResourceRegistrationProcessManager extends ProcessManager<
     return create(ResourceRegistrationFailedSchema, {
       id: this.id,
       organization: this.state.organization,
+      reason: ResourceRegistrationFailure.RESOURCE_ALREADY_EXISTS,
     });
   }
 
@@ -162,6 +164,7 @@ export class ResourceRegistrationProcessManager extends ProcessManager<
     return create(ResourceRegistrationFailedSchema, {
       id: this.id,
       organization: this.state.organization,
+      reason: ResourceRegistrationFailure.NAME_ALREADY_USED,
     });
   }
 }

@@ -59,7 +59,7 @@ message AccessLevel {
     // The level's strength within its resource.
     uint32 rank = 2 [(min).value = "1"];
 
-    // What the level permits.
+    // The permissions the level gives, in words.
     string description = 3;
 }
 
@@ -212,4 +212,15 @@ message AccessRequestSnapshot {
         // A request to extend access already granted.
         AccessExtension extension = 4 [(validate) = true];
     }
+}
+
+// The reason a resource could not be entered into its organization's registry.
+enum ResourceRegistrationFailure {
+    RRF_UNSPECIFIED = 0;
+
+    // Another resource of the organization has the name.
+    NAME_ALREADY_USED = 1;
+
+    // A resource with the identifier exists already.
+    RESOURCE_ALREADY_EXISTS = 2;
 }

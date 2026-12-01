@@ -17,6 +17,7 @@ syntax = "proto3";
 package accessdesk.resources.resource;
 
 import "accessdesk/resources/identifiers.proto";
+import "accessdesk/resources/values.proto";
 import "accessdesk/identity/identifiers.proto";
 import "spine/options.proto";
 
@@ -47,4 +48,7 @@ message ResourceRegistrationFailed {
 
     // The organization that tried to register the resource.
     accessdesk.identity.OrganizationId organization = 2 [(required) = true, (validate) = true];
+
+    // The reason the resource could not be registered.
+    accessdesk.resources.ResourceRegistrationFailure reason = 3 [(required) = true];
 }

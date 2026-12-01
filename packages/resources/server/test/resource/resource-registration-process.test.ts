@@ -22,6 +22,7 @@ import {
   ResourceRegistrationFailedSchema,
   ResourceRegistrationRequestedSchema,
 } from "@access-desk/resources-model/generated/accessdesk/resources/resource/resource_registration_events_pb.js";
+import { ResourceRegistrationFailure } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 import { OrganizationResourceNameAlreadyUsedSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/rejections_pb.js";
 
 import {
@@ -71,7 +72,10 @@ describe("ResourceRegistrationProcessManager should", () => {
         await expectRejection(box, scope, OrganizationResourceNameAlreadyUsedSchema, () =>
           registerResource(scope, "payroll-2", "payroll"),
         );
-        expect((await failed.waitFor(box)).id?.uuid).toBe("payroll-2");
+        expect(await failed.waitFor(box)).toMatchObject({
+          id: { uuid: "payroll-2" },
+          reason: ResourceRegistrationFailure.NAME_ALREADY_USED,
+        });
       } finally {
         await failed.cancel();
       }
