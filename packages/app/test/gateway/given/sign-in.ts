@@ -15,10 +15,17 @@
 import { createHash } from "node:crypto";
 import { expect } from "vitest";
 
-import { call, CALLBACK, type Answered, type Running } from "./gateway.js";
+import {
+  APPLICATION_ADMINISTRATOR,
+  call,
+  CALLBACK,
+  type Answered,
+  type Running,
+} from "./gateway.js";
 
 /** The people of the tests, by the key each is chosen with. */
 export const PEOPLE = {
+  ada: { email: APPLICATION_ADMINISTRATOR, name: "Ada Quinn" },
   maya: { email: "maya@acme.example", name: "Maya Chen" },
   noah: { email: "noah@acme.example", name: "Noah Reyes" },
   olivia: { email: "olivia@acme.example", name: "Olivia Park" },
@@ -41,13 +48,7 @@ export interface Signed {
   readonly name: string;
 }
 
-/**
- * Starts a sign-in through an identity provider.
- *
- * @param running The running application.
- * @param provider The key of the provider. The fake one when left out.
- * @returns The state the provider sends back with its answer.
- */
+/** Starts a sign-in through an identity provider. */
 export async function start(running: Running, provider = "fake"): Promise<string> {
   const started = await call(running, "/auth/external/start", {
     provider,
@@ -63,12 +64,6 @@ export async function start(running: Running, provider = "fake"): Promise<string
 /**
  * Finishes a sign-in with the provider's answer, as the page the provider
  * sent the person back to does.
- *
- * @param running The running application.
- * @param answer The state the sign-in was started with and the code the
- *   provider answered with. The fake provider and the secret
- *   the sign-in was started with, when those are left out.
- * @returns The gateway's answer, which carries the session when it accepted the sign-in.
  */
 export function complete(
   running: Running,
@@ -86,15 +81,7 @@ export function complete(
   });
 }
 
-/**
- * Signs in whoever an identity provider confirms under a code, as a browser does.
- *
- * @param running The running application.
- * @param provider The key of the provider.
- * @param code What the provider confirms: `<subject>:<email>:<name>`, where the
- *   name may be left out.
- * @returns The signed-in person, with their session.
- */
+/** Signs in whoever an identity provider confirms under a code, as a browser does. */
 export async function signInWith(
   running: Running,
   provider: string,
@@ -110,36 +97,18 @@ export async function signInWith(
   return { token: body.token as string, person: signed.id, email: signed.email, name: signed.name };
 }
 
-/**
- * Signs one of the people of the tests in. Their account is named by their key.
- *
- * @param running The running application.
- * @param person The person's key.
- * @returns The signed-in person, with their session.
- */
+/** Signs one of the people of the tests in. Their account is named by their key. */
 export function signIn(running: Running, person: keyof typeof PEOPLE): Promise<Signed> {
   const { email, name } = PEOPLE[person];
   return signInWith(running, "fake", `${person}:${email}:${name}`);
 }
 
-/**
- * Asks the gateway who is signed in and which organization they belong to.
- *
- * @param running The running application.
- * @param token The session's token, when the call carries one.
- * @returns The gateway's answer.
- */
+/** Asks the gateway for the signed-in person and the organization they belong to. */
 export function session(running: Running, token?: string): Promise<Answered> {
   return call(running, "/auth/session", {}, token);
 }
 
-/**
- * Signs out.
- *
- * @param running The running application.
- * @param token The token of the session to end, when the call carries one.
- * @returns The gateway's answer.
- */
+/** Signs out. */
 export function signOut(running: Running, token?: string): Promise<Answered> {
   return call(running, "/auth/sign-out", {}, token);
 }

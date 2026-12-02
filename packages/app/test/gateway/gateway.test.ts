@@ -13,26 +13,28 @@
  */
 
 import { afterEach, describe, expect, it } from "vitest";
-import type { MembershipView } from "@access-desk/identity-model/generated/accessdesk/identity/membership/membership_pb.js";
 import { OrganizationRole } from "@access-desk/identity-model/generated/accessdesk/identity/values_pb.js";
 
+import { givenTenantRegistered, organizationView } from "../server/given/hosted.js";
+import { createOrganization, registerOrganizationAdministrator } from "./given/organization.js";
 import {
   call,
   eventually,
   givenGateway,
+  organizationId,
   request,
   restartGateway,
   stopGateways,
 } from "./given/gateway.js";
 import {
+  registerMember,
   addMember,
-  addOrganizationMember,
   givenAdded,
   givenMaya,
   givenMember,
   member,
   membership,
-  readMemberships,
+  readOrganization,
 } from "./given/membership.js";
 import {
   accessRequest,
@@ -336,7 +338,7 @@ describe("The gateway should", () => {
       const noah = await signIn(running, "noah");
       const olivia = await signIn(running, "olivia");
 
-      expect(await addMember(running, olivia, "globex", "noah@acme.example")).toBe("ok");
+      expect(await registerMember(running, olivia, "globex", "noah@acme.example")).toBe("ok");
 
       expect((await membership(running, "noah@acme.example"))?.organization?.value).toBe("acme");
       expect(await member(running, "globex", noah.person)).toBeUndefined();
@@ -398,14 +400,14 @@ describe("The gateway should", () => {
       expect(await readRequests(running, maya, { resource: "payroll" })).toBe("refused");
     });
 
-    it("show an administrator the audit trail of the whole organization", async () => {
+    it("show an organization administrator the audit trail of the whole organization", async () => {
       const running = await givenGateway();
       const noah = await givenOpenResource(running);
       const maya = await givenMaya(running, noah);
 
       const trail = await eventually(
         () => readAuditTrail(running, noah),
-        (entries) => entries !== "refused" && entries.length >= 4,
+        (entries) => entries !== "refused" && entries.length >= 11,
       );
 
       expect(trail).not.toBe("refused");
@@ -416,22 +418,37 @@ describe("The gateway should", () => {
         resource: entry.resource?.uuid,
       }));
       const empty = undefined;
-      expect(seen).toHaveLength(4);
+      expect(seen).toHaveLength(11);
       expect(seen).toEqual(
         expect.arrayContaining([
-          // Nobody added Noah, the first administrator, so he added himself. Noah added Maya.
+          // The application administrator created Acme.
+          { event: "OrganizationCreated", actor: empty, person: empty, resource: empty },
+          // No organization administrator registered Noah, the first one.
           {
-            event: "OrganizationMemberAdded",
-            actor: noah.person,
-            person: noah.person,
+            event: "MemberRegistrationStarted",
+            actor: empty,
+            person: empty,
             resource: empty,
           },
+          ...["MemberResolved", "MemberAdded", "MemberRegistered"].map((event) => ({
+            event,
+            actor: empty,
+            person: noah.person,
+            resource: empty,
+          })),
+          // Noah registered Maya.
           {
-            event: "OrganizationMemberAdded",
+            event: "MemberRegistrationStarted",
+            actor: noah.person,
+            person: empty,
+            resource: empty,
+          },
+          ...["MemberResolved", "MemberAdded", "MemberRegistered"].map((event) => ({
+            event,
             actor: noah.person,
             person: maya.person,
             resource: empty,
-          },
+          })),
           // The session says who registered and opened the resource.
           {
             event: "ResourceRegistered",
@@ -449,7 +466,7 @@ describe("The gateway should", () => {
       );
     });
 
-    it("show an administrator what one person did, the latest first", async () => {
+    it("show an organization administrator what one person did, the latest first", async () => {
       const running = await givenGateway();
       const noah = await givenOpenResource(running);
       const maya = await givenMaya(running, noah);
@@ -458,16 +475,19 @@ describe("The gateway should", () => {
 
       const byNoah = await eventually(
         () => readAuditTrailOfActor(running, noah, noah.person),
-        (entries) => entries !== "refused" && entries.length >= 5,
+        (entries) => entries !== "refused" && entries.length >= 7,
       );
 
       expect(byNoah).not.toBe("refused");
       const entries = byNoah === "refused" ? [] : byNoah;
       expect(entries.every((entry) => entry.actor?.uuid === noah.person)).toBe(true);
-      // He added himself, as the first administrator, and then Maya.
+      // He registered Maya, not himself, as the first organization
+      // administrator.
       expect(entries.map((entry) => AuditTrail.eventOf(entry)).sort()).toEqual([
-        "OrganizationMemberAdded",
-        "OrganizationMemberAdded",
+        "MemberAdded",
+        "MemberRegistered",
+        "MemberRegistrationStarted",
+        "MemberResolved",
         "ResourceOpenedForRequests",
         "ResourceRegistered",
         "ResourceRegistered",
@@ -503,7 +523,7 @@ describe("The gateway should", () => {
       expect(await readAuditTrail(running, maya)).toBe("refused");
     });
 
-    it("keep an organization's audit trail from the administrators of another", async () => {
+    it("keep an organization's audit trail from the organization administrators of another", async () => {
       const running = await givenGateway();
       const noah = await givenOpenResource(running);
       await eventually(
@@ -512,20 +532,31 @@ describe("The gateway should", () => {
       );
       const olivia = await givenMember(running, "olivia", "globex");
 
-      // Globex's administrator sees only that she joined Globex.
+      // Globex's organization administrator sees only the registration of
+      // Globex, with her in it.
       const globex = await eventually(
         () => readAuditTrail(running, olivia, undefined, "globex"),
-        (entries) => entries !== "refused" && entries.length >= 1,
+        (entries) => entries !== "refused" && entries.length >= 5,
       );
-      expect(globex === "refused" ? [] : globex.map((entry) => AuditTrail.memberIn(entry))).toEqual(
-        [olivia.person],
-      );
+      const seen = globex === "refused" ? [] : globex;
+      expect(seen.map((entry) => AuditTrail.eventOf(entry)).sort()).toEqual([
+        "MemberAdded",
+        "MemberRegistered",
+        "MemberRegistrationStarted",
+        "MemberResolved",
+        "OrganizationCreated",
+      ]);
+      expect(seen.flatMap((entry) => AuditTrail.memberIn(entry) ?? [])).toEqual([
+        olivia.person,
+        olivia.person,
+        olivia.person,
+      ]);
       // Acme's resource is not in Globex's audit trail, and Acme's audit trail is closed to her.
       expect(await readAuditTrail(running, olivia, "payroll", "globex")).toEqual([]);
       expect(await readAuditTrail(running, olivia)).toBe("refused");
     });
 
-    it("refuse an administrator a resource registered for another organization", async () => {
+    it("refuse an organization administrator a resource registered for another organization", async () => {
       const running = await givenGateway();
       const noah = await givenMember(running, "noah", "acme");
 
@@ -589,7 +620,7 @@ describe("The gateway should", () => {
       const running = await givenGateway();
       const noah = await givenMember(running, "noah", "acme");
 
-      const outcome = await addOrganizationMember(
+      const outcome = await addMember(
         running,
         { ...noah, organization: "acme" },
         "acme",
@@ -604,7 +635,7 @@ describe("The gateway should", () => {
       const running = await givenGateway();
       const noah = await givenMember(running, "noah", "acme");
 
-      const outcome = await addMember(
+      const outcome = await registerMember(
         running,
         noah,
         "globex",
@@ -620,7 +651,7 @@ describe("The gateway should", () => {
       const running = await givenGateway();
       const noah = await givenMember(running, "noah", "acme");
 
-      const outcome = await addMember(
+      const outcome = await registerMember(
         running,
         noah,
         "acme",
@@ -633,47 +664,44 @@ describe("The gateway should", () => {
       expect(await membership(running, "somebody@acme.example")).toBeUndefined();
     });
 
-    it("refuse a member what only an administrator may do", async () => {
+    it("refuse a member what only an organization administrator may do", async () => {
       const running = await givenGateway();
       const noah = await givenOpenResource(running);
       const maya = await givenMaya(running, noah);
 
-      const added = await addMember(running, maya, "acme", "somebody@acme.example");
-      const listed = await readMemberships(running, maya, "acme");
+      const added = await registerMember(running, maya, "acme", "somebody@acme.example");
 
       expect(added).not.toBe("ok");
-      expect(listed).toBe("refused");
       expect(await membership(running, "somebody@acme.example")).toBeUndefined();
     });
 
-    it("refuse an administrator the memberships of another organization", async () => {
+    it("refuse an organization administrator another organization", async () => {
       const running = await givenGateway();
       const noah = await givenMember(running, "noah", "acme");
 
-      const added = await addMember(running, noah, "globex", "maya@acme.example");
-      const listed = await readMemberships(running, noah, "globex");
+      const added = await registerMember(running, noah, "globex", "maya@acme.example");
+      const listed = await readOrganization(running, noah, "globex");
 
       expect(added).not.toBe("ok");
       expect(listed).toBe("refused");
       expect(await membership(running, "maya@acme.example")).toBeUndefined();
     });
 
-    it("let an administrator add a person and see who was added", async () => {
+    it("let an organization administrator add a person and see who was added", async () => {
       const running = await givenGateway();
       const noah = await givenMember(running, "noah", "acme");
 
       await givenAdded(running, noah, "acme", "maya@acme.example");
 
-      const listed = await readMemberships(running, noah, "acme");
-      expect(listed).not.toBe("refused");
+      const [organization] = await eventually(
+        () => readOrganization(running, noah, "acme"),
+        (listed) => listed !== "refused" && (listed[0]?.member.length ?? 0) === 2,
+      ).then((listed) => (listed === "refused" ? [] : listed));
       const byAddress = new Map(
-        (listed as MembershipView[]).map((view) => [view.id?.emailAddress?.value, view] as const),
+        (organization?.member ?? []).map((member) => [member.emailAddress?.value, member] as const),
       );
       expect([...byAddress.keys()].sort()).toEqual(["maya@acme.example", "noah@acme.example"]);
-      expect(byAddress.get("noah@acme.example")).toMatchObject({
-        organization: { value: "acme" },
-        person: { uuid: noah.person },
-      });
+      expect(byAddress.get("noah@acme.example")?.person?.uuid).toBe(noah.person);
       // Maya has not signed in yet, but she already is a person.
       expect(byAddress.get("maya@acme.example")?.person?.uuid).toMatch(/^[0-9a-f-]{36}$/);
     });
@@ -685,6 +713,43 @@ describe("The gateway should", () => {
 
       expect(await submitRequest(running, { person: noah.person }, "req-anonymous")).not.toBe("ok");
       expect(await submitRequest(running, maya, "req-nowhere")).not.toBe("ok");
+    });
+  });
+
+  describe("let an application administrator set an organization up, and", () => {
+    it("let a person whose email address is listed create an organization and register its first organization administrator", async () => {
+      const running = await givenGateway();
+      await givenTenantRegistered(running.hosted, "initech");
+      const ada = await signIn(running, "ada");
+
+      expect(await createOrganization(running, ada, "initech")).toBe("ok");
+      await eventually(
+        () => organizationView(running.hosted, organizationId("initech")),
+        (view) => view !== undefined,
+      );
+      expect(
+        await registerOrganizationAdministrator(running, ada, "initech", "olena@initech.example"),
+      ).toBe("ok");
+
+      const view = await eventually(
+        () => organizationView(running.hosted, organizationId("initech")),
+        (found) =>
+          found?.member.some((one) => one.emailAddress?.value === "olena@initech.example") ?? false,
+      );
+      expect(
+        view?.member.find((one) => one.emailAddress?.value === "olena@initech.example")?.role,
+      ).toBe(OrganizationRole.ADMINISTRATOR);
+    });
+
+    it("refuse setting an organization up to a person whose email address is not listed", async () => {
+      const running = await givenGateway();
+      await givenTenantRegistered(running.hosted, "initech");
+      const noah = await signIn(running, "noah");
+
+      expect(await createOrganization(running, noah, "initech")).not.toBe("ok");
+      expect(
+        await registerOrganizationAdministrator(running, noah, "initech", "olena@initech.example"),
+      ).not.toBe("ok");
     });
   });
 });

@@ -33,10 +33,14 @@ import {
   AccessRequestIdSchema,
   ResourceIdSchema,
 } from "@access-desk/resources-model/generated/accessdesk/resources/identifiers_pb.js";
-import { OrganizationMemberAddedSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/events_pb.js";
+import { MemberAddedSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/events_pb.js";
+import {
+  MemberRegisteredSchema,
+  MemberResolvedSchema,
+} from "@access-desk/resources-model/generated/accessdesk/resources/organization/member_registration_events_pb.js";
 import { OpenResourceForRequestsSchema } from "@access-desk/resources-model/generated/accessdesk/resources/resource/commands_pb.js";
-import { ResourceCatalogItemSchema } from "@access-desk/resources-model/generated/accessdesk/resources/resource/resource_pb.js";
 import { RegisterResourceSchema } from "@access-desk/resources-model/generated/accessdesk/resources/resource/resource_registration_commands_pb.js";
+import { ResourceCatalogItemSchema } from "@access-desk/resources-model/generated/accessdesk/resources/resource/resource_pb.js";
 import { Sensitivity } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 
 import {
@@ -54,19 +58,7 @@ import {
 import { givenMember } from "./membership.js";
 import type { Signed } from "./sign-in.js";
 
-/**
- * Has an administrator of Acme register a resource.
- *
- * @param running The running application.
- * @param administrator An administrator of Acme who works in it.
- * @param resource The identifier of the resource, which is also its name.
- * @param organization The organization the command names. Acme when left
- *   out. The administrator acts in Acme either way, so any other organization
- *   here is one the gateway must refuse.
- * @param manager The identifier of the person who is to manage the resource.
- *   The administrator themselves when left out.
- * @returns `"ok"` when the gateway let the command through, and why not otherwise.
- */
+/** Has an organization administrator of Acme register a resource. */
 export function registerResource(
   running: Running,
   administrator: Signed,
@@ -80,7 +72,7 @@ export function registerResource(
     RegisterResourceSchema,
     create(RegisterResourceSchema, {
       id: { uuid: resource },
-      organizationId: organizationId(organization),
+      organization: organizationId(organization),
       name: resource,
       description: `${resource} production`,
       category: "application",
@@ -95,14 +87,6 @@ export function registerResource(
 /**
  * Reads the audit trail of an organization through the gateway as the browser
  * client does.
- *
- * @param running The running application.
- * @param as The signed-in person who reads.
- * @param of The identifier of the resource whose audit trail is asked for. The
- *   audit trail of the whole organization when left out.
- * @param organization The organization the request names.
- * @returns The entries of the audit trail, or `"refused"` when the gateway or the
- *   application server did not answer the request.
  */
 export function readAuditTrail(
   running: Running,
@@ -125,15 +109,7 @@ export function readAuditTrail(
   );
 }
 
-/**
- * Reads what one person did in Acme through the gateway, the latest first.
- *
- * @param running The running application.
- * @param as The signed-in person who reads.
- * @param actor The identifier of the person whose actions are asked for.
- * @returns The entries of the audit trail, or `"refused"` when the gateway or the
- *   application server did not answer the request.
- */
+/** Reads what one person did in Acme through the gateway, the latest first. */
 export function readAuditTrailOfActor(
   running: Running,
   as: Signed,
@@ -159,22 +135,24 @@ export const AuditTrail = {
     return url.slice(url.lastIndexOf(".") + 1);
   },
 
-  /** Finds the person who became a member, in an entry of the organization's audit trail. */
+  /**
+   * Finds the person whose registration as a member an entry of the
+   * organization's audit trail records, once the registration knows them.
+   */
   memberIn(entry: { readonly event?: Any | undefined }): string | undefined {
-    return entry.event === undefined
-      ? undefined
-      : AnyPacker.tryUnpack(entry.event, OrganizationMemberAddedSchema)?.person?.uuid;
+    const { event } = entry;
+    if (event === undefined) {
+      return undefined;
+    }
+    const member =
+      AnyPacker.tryUnpack(event, MemberResolvedSchema) ??
+      AnyPacker.tryUnpack(event, MemberAddedSchema) ??
+      AnyPacker.tryUnpack(event, MemberRegisteredSchema);
+    return member?.person?.uuid;
   },
 };
 
-/**
- * Reads a resource of an organization's catalog, as the application server holds it.
- *
- * @param running The running application.
- * @param organization The organization's name.
- * @param resource The identifier of the resource.
- * @returns The catalog item, or `undefined` when the catalog has no such resource.
- */
+/** Reads a resource of an organization's catalog, as the application server holds it. */
 export function catalogItem(running: Running, organization: string, resource: string) {
   return running.resources
     .stand()
@@ -186,9 +164,6 @@ export function catalogItem(running: Running, organization: string, resource: st
 /**
  * Has `noah` administer Acme, register the payroll resource he manages, and
  * open it for requests.
- *
- * @param running The running application.
- * @returns `noah`, with a session in Acme.
  */
 export async function givenOpenResource(running: Running): Promise<Signed> {
   const noah = await givenMember(running, "noah", "acme");
@@ -207,18 +182,7 @@ export async function givenOpenResource(running: Running): Promise<Signed> {
   return noah;
 }
 
-/**
- * Has somebody ask for an hour of read access to payroll.
- *
- * @param running The running application.
- * @param as Who the browser acts as: the session it holds, when it holds one,
- *   and the person it says it acts for.
- * @param id The identifier of the request.
- * @param claimed What the command claims instead of the usual: the person
- *   who requests, who is the one acted for when left out, and the
- *   organization the request names.
- * @returns `"ok"` when the gateway let the command through, and why not otherwise.
- */
+/** Has somebody ask for an hour of read access to payroll. */
 export function submitRequest(
   running: Running,
   as: { readonly token?: string; readonly person: string },
@@ -240,14 +204,7 @@ export function submitRequest(
   );
 }
 
-/**
- * Reads a request of an organization, as the application server holds it.
- *
- * @param running The running application.
- * @param organization The organization's name.
- * @param id The identifier of the request.
- * @returns The request, or `undefined` when there is none.
- */
+/** Reads a request of an organization, as the application server holds it. */
 export function accessRequest(running: Running, organization: string, id: string) {
   return running.resources
     .stand()
@@ -257,22 +214,13 @@ export function accessRequest(running: Running, organization: string, id: string
 }
 
 /**
- * Which requests a browser asks for: the person's requests, everything of the
+ * The requests a browser asks for: the person's requests, everything of the
  * organization, those a given person made, or those for a given resource.
  */
 export type RequestsAsked =
   "own" | "all" | { readonly requester: string } | { readonly resource: string };
 
-/**
- * Reads requests through the gateway as the browser client does.
- *
- * @param running The running application.
- * @param as The signed-in person who reads.
- * @param asked Which requests to ask for. The person's requests when left out.
- * @param organization The organization the request names.
- * @returns The requests, or `"refused"` when the gateway or the application
- *   server did not answer the request.
- */
+/** Reads requests through the gateway as the browser client does. */
 export function readRequests(
   running: Running,
   as: Signed,
@@ -299,34 +247,19 @@ export function readRequests(
   return read(running, acting, AccessRequestViewSchema, asking);
 }
 
-/** What a browser has received while it watches the catalog of an organization. */
+/** The updates a browser has received while it watches the catalog of an organization. */
 export interface Watched {
   /** The resources it received news of, in the order they came. */
   readonly received: string[];
-  /**
-   * Waits until the browser receives news of a resource.
-   *
-   * @param resource The identifier of the resource.
-   * @param patienceMs How long to wait. Fifteen seconds when left out.
-   * @returns Whether the news came in time.
-   */
+  /** Waits until the browser receives news of a resource. */
   hears(resource: string, patienceMs?: number): Promise<boolean>;
-  /**
-   * Waits until the browser receives nothing more, because its stream has ended.
-   *
-   * @returns Whether the stream ended in time.
-   */
+  /** Waits until the browser receives nothing more, because its stream has ended. */
   stops(): Promise<boolean>;
 }
 
 /**
  * Watches the catalog of an organization through the gateway as the browser
  * client does. The watching is closed when the test is over.
- *
- * @param running The running application.
- * @param as The signed-in person who watches.
- * @param organization The organization whose catalog it is.
- * @returns What the browser has received since, once its subscription is opened.
  */
 export async function watchCatalog(
   running: Running,
@@ -392,11 +325,8 @@ export async function watchCatalog(
  *
  * A subscription reports only what happens after it has opened all the way to
  * the application server, which is a moment after the browser's call returns.
- * So an administrator registers resources until the browser hears of one.
- *
- * @param running The running application.
- * @param administrator An administrator of Acme who works in it, to register the resources.
- * @param watched What the browser has received, as {@link watchCatalog} returned it.
+ * So an organization administrator registers resources until the browser hears
+ * of one.
  */
 export async function givenTold(
   running: Running,
