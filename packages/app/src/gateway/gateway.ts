@@ -18,10 +18,11 @@ import {
   SignedSessions,
   type AuthenticatedPrincipal,
   type AuthorizedRequestContext,
+  type IncomingRequest,
 } from "@spine-event-engine/auth";
 import type { TypeRegistryLookup } from "@spine-event-engine/core";
 import { Time } from "@spine-event-engine/core/time";
-import { TenantIdSchema, UserIdSchema } from "@spine-event-engine/proto";
+import { TenantIdSchema, UserIdSchema, type EmailAddress } from "@spine-event-engine/proto";
 import { BrowserServer, DurableSubscriptionBindings } from "@spine-event-engine/server/browser";
 import { StorageGroup, type StorageFactory } from "@spine-event-engine/storage";
 import { Closing } from "../closing.js";
@@ -29,29 +30,33 @@ import { ServerConnection } from "../server/client.js";
 import { AccessDesk } from "./access-desk.js";
 import { Policy } from "./policy.js";
 import { routing } from "./routes/route.js";
+import {
+  googleAccessRoutes,
+  type GoogleWorkspaceAuthorization,
+} from "./routes/google-access-routes.js";
 import { sessionRoutes } from "./routes/session-routes.js";
 import { signInRoutes, type ExternalSignIn } from "./routes/sign-in-routes.js";
 import type { SessionKey } from "./session-key.js";
 
-/** How long a session lasts. */
+/** The lifetime of a session. */
 const SESSION_SECONDS = 8 * 60 * 60; // 8 hours.
 
 /**
- * How long after it expires a token is still taken,
- * as clocks may differ a little.
+ * The time after its expiry a token is still taken for, as clocks may differ
+ * a little.
  */
 const CLOCK_SKEW_SECONDS = 60;
 
-/** Who signs the sessions, as written in every token. */
+/** The issuer of the sessions, as written in every token. */
 const ISSUER = "access-desk-gateway";
 
-/** Who the sessions are for, as written in every token. */
+/** The audience of the sessions, as written in every token. */
 const AUDIENCE = "access-desk";
 
 /** The storage group the sessions people ended are kept in. */
 const ENDED = new StorageGroup("ended-sessions");
 
-/** How the gateway is set up. */
+/** The setup of the gateway. */
 export interface GatewayOptions {
   /** The address of the application server. */
   readonly backend: string;
@@ -67,8 +72,18 @@ export interface GatewayOptions {
   readonly external: Readonly<Record<string, ExternalSignIn>>;
   /** The P-256 private key the gateway signs sessions with. */
   readonly sessionKey: SessionKey;
-  /** Where the gateway keeps its data, so it outlasts a restart. */
+  /** The storage the gateway keeps its data in, so it outlasts a restart. */
   readonly storage: StorageFactory;
+  /**
+   * The email addresses of the application administrators, who create
+   * organizations and register their first organization administrators.
+   */
+  readonly applicationAdministrators: readonly EmailAddress[];
+  /**
+   * The authorization an organization administrator gives at Google for the
+   * import of their organization to read its Google Workspace.
+   */
+  readonly googleWorkspace?: GoogleWorkspaceAuthorization;
 }
 
 /** A running gateway. */
@@ -91,12 +106,18 @@ export const Gateway = {
    * refuses a request that names another person or another organization, and
    * every command only the application itself may give.
    *
-   * @param options How to set the gateway up.
+   * An application administrator signs in like anybody else, and names the
+   * organization they act in with each request.
+   *
+   * @param options The setup of the gateway.
    * @returns The running gateway.
    */
   async start(options: GatewayOptions): Promise<Gateway> {
     const server = new ServerConnection(() => options.backend);
     const desk = new AccessDesk(server);
+    const administrators = new Set(
+      options.applicationAdministrators.map((address) => address.value.toLowerCase()),
+    );
     const origins = [...options.origins];
     const subscriptions = new DurableSubscriptionBindings({
       storageFactory: options.storage,
@@ -121,7 +142,7 @@ export const Gateway = {
     });
     const route = routing(origins, sessions);
     const signIn = await signInRoutes(route, desk, sessions, options.external, options.storage);
-    const allows = Policy.authorization(desk);
+    const allows = Policy.authorization(desk, administrators);
 
     const running = await BrowserServer.open(undefined, {
       backend: { baseUrl: options.backend },
@@ -131,15 +152,21 @@ export const Gateway = {
       port: options.port,
       origins,
       registry: options.registry,
-      authRoutes: [...signIn.routes, ...sessionRoutes(route, desk, sessions, ended)],
+      authRoutes: [
+        ...signIn.routes,
+        ...sessionRoutes(route, desk, sessions, ended),
+        ...(options.googleWorkspace === undefined
+          ? []
+          : googleAccessRoutes(route, options.googleWorkspace)),
+      ],
       clock: { now: () => Time.currentTime() },
       sessions,
       authorize: allows,
       contexts: {
         resolve: (principal, request, clock) =>
-          Promise.resolve(trusted(principal, clock.now(), !Policy.concernsNoOrganization(request))),
+          Promise.resolve(trusted(administrators, principal, request, clock.now())),
         resolveContext: (principal, clock) =>
-          Promise.resolve(trusted(principal, clock.now(), true)),
+          Promise.resolve(trusted(administrators, principal, undefined, clock.now())),
       },
     });
     let closing: Promise<void> | undefined;
@@ -154,20 +181,28 @@ export const Gateway = {
  * Builds the context of a request from its session.
  *
  * The context names the signed-in person as the actor, and the organization
- * they belong to as the tenant.
+ * they belong to as the tenant. For an application administrator, it names
+ * the organization the request acts in, or else the one they belong to.
  *
+ * @param administrators The email addresses of the application
+ *   administrators, in lower case.
  * @param principal The person the session belongs to.
- * @param timestamp When the request was received.
- * @param inOrganization Whether to include the organization. A request for
- *   Identity is sent without one.
+ * @param request The request, or `undefined` when only the session is asked
+ *   about.
+ * @param timestamp The time the request was received.
  * @returns The actor, the tenant when there is one, and the timestamp.
  */
 function trusted(
+  administrators: ReadonlySet<string>,
   principal: AuthenticatedPrincipal,
+  request: IncomingRequest | undefined,
   timestamp: ReturnType<typeof Time.currentTime>,
-  inOrganization: boolean,
 ): AuthorizedRequestContext {
-  const organization = inOrganization ? principal.attributes?.organization : undefined;
+  const own = principal.attributes?.organization;
+  const organization =
+    request !== undefined && Policy.administersApplication(administrators, principal)
+      ? (Policy.organizationNamed(request)?.value ?? own)
+      : own;
   return {
     actor: create(UserIdSchema, { value: principal.id }),
     ...(organization === undefined
