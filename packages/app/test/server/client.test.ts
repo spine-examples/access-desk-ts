@@ -23,8 +23,20 @@ import { OrganizationIdSchema } from "@access-desk/identity-model/generated/acce
 import { OrganizationViewSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/organization_pb.js";
 import { OrganizationViewQuery } from "@access-desk/resources-model/generated/accessdesk/resources/organization/organization_query.js";
 
-import { creation, creationShown, firstGiven, organizationId } from "./given/client.js";
-import { givenOrganization, givenServer, organizationView, type Hosted } from "./given/hosted.js";
+import {
+  creation,
+  creationShown,
+  firstGiven,
+  givenConnection,
+  organizationId,
+} from "./given/client.js";
+import { closeOpened } from "./given/closing.js";
+import {
+  givenOrganization,
+  givenRunningServer,
+  givenServer,
+  organizationView,
+} from "./given/hosted.js";
 
 type ClientModule = typeof import("../../dist/src/server/client.js");
 let client: ClientModule;
@@ -32,29 +44,11 @@ beforeAll(async () => {
   client = await import("../../dist/src/server/client.js");
 });
 
-let closing: (() => Promise<void>)[] = [];
-afterEach(async () => {
-  for (const close of closing.reverse()) {
-    await close();
-  }
-  closing = [];
-});
-
-async function hosted(): Promise<Hosted> {
-  const server = await givenServer();
-  closing.push(() => server.stop());
-  return server;
-}
-
-function connectionTo(address: () => string) {
-  const connection = new client.ServerConnection(address);
-  closing.push(() => connection.close());
-  return connection;
-}
+afterEach(closeOpened);
 
 describe("ServerConnection should", () => {
-  it("give the same client for an organization each time, and another for another", () => {
-    const connection = connectionTo(() => "http://127.0.0.1:1");
+  it("give the same client for an organization each time, and another for another", async () => {
+    const connection = await givenConnection(() => "http://127.0.0.1:1");
     const acme = create(OrganizationIdSchema, { value: "acme" });
     const sameAcme = create(OrganizationIdSchema, { value: "acme" });
     const globex = create(OrganizationIdSchema, { value: "globex" });
@@ -64,14 +58,14 @@ describe("ServerConnection should", () => {
     expect(connection.in()).toBe(connection.in());
     expect(connection.in()).not.toBe(connection.in(acme));
     expect(() => connection.in(create(OrganizationIdSchema, { value: "" }))).toThrow(
-      "An organization identifier must not be empty.",
+      "The organization identifier is empty.",
     );
     expect(connection.in()).toBe(connection.in());
   });
 
-  it("ask where the server is only when something is first asked, and only once", () => {
+  it("ask where the server is only when something is first asked, and only once", async () => {
     let asked = 0;
-    const connection = connectionTo(() => {
+    const connection = await givenConnection(() => {
       asked += 1;
       return "http://127.0.0.1:1";
     });
@@ -85,8 +79,8 @@ describe("ServerConnection should", () => {
   });
 
   it("reach every organization of a server through the one connection", async () => {
-    const server = await hosted();
-    const connection = connectionTo(() => server.url);
+    const server = await givenRunningServer();
+    const connection = await givenConnection(() => server.url);
 
     for (const organization of ["acme", "globex"]) {
       const shown = await client.ServerRequests.postAndAwaitView(
@@ -103,8 +97,8 @@ describe("ServerConnection should", () => {
   });
 
   it("connect again after it was closed", async () => {
-    const server = await hosted();
-    const connection = connectionTo(() => server.url);
+    const server = await givenRunningServer();
+    const connection = await givenConnection(() => server.url);
     const acme = connection.in(create(OrganizationIdSchema, { value: "acme" }));
     await client.ServerRequests.postAndAwaitView(
       acme.onBehalfOf("access-desk"),
@@ -126,7 +120,7 @@ describe("ServerConnection, once its server stopped, should", () => {
   it("end, and tell that the server did not cancel the subscriptions", async () => {
     const stopped = await givenServer();
     let address = stopped.url;
-    const connection = connectionTo(() => address);
+    const connection = await givenConnection(() => address);
     const request = connection.in(organizationId("acme")).onBehalfOf("access-desk");
     await client.ServerRequests.subscribeTo(
       request,
@@ -140,7 +134,7 @@ describe("ServerConnection, once its server stopped, should", () => {
     await expect(connection.close()).rejects.toThrow();
 
     // The connection reaches the next server it is given.
-    const server = await hosted();
+    const server = await givenRunningServer();
     address = server.url;
     const shown = await client.ServerRequests.postAndAwaitView(
       connection.in(organizationId("globex")).onBehalfOf("access-desk"),
@@ -152,8 +146,8 @@ describe("ServerConnection, once its server stopped, should", () => {
 
 describe("postAndAwaitView should", () => {
   it("give the command and return what the read model shows once an update shows it", async () => {
-    const server = await hosted();
-    const connection = connectionTo(() => server.url);
+    const server = await givenRunningServer();
+    const connection = await givenConnection(() => server.url);
 
     const shown = await client.ServerRequests.postAndAwaitView(
       connection.in(organizationId("acme")).onBehalfOf("access-desk"),
@@ -164,9 +158,9 @@ describe("postAndAwaitView should", () => {
   });
 
   it("return nothing when an earlier command made the effect already", async () => {
-    const server = await hosted();
+    const server = await givenRunningServer();
     await givenOrganization(server, organizationId("acme"));
-    const connection = connectionTo(() => server.url);
+    const connection = await givenConnection(() => server.url);
 
     const shown = await client.ServerRequests.postAndAwaitView(
       connection.in(organizationId("acme")).onBehalfOf("access-desk"),
@@ -178,8 +172,8 @@ describe("postAndAwaitView should", () => {
   });
 
   it("return nothing when the read model does not show the effect in time", async () => {
-    const server = await hosted();
-    const connection = connectionTo(() => server.url);
+    const server = await givenRunningServer();
+    const connection = await givenConnection(() => server.url);
 
     const shown = await client.ServerRequests.postAndAwaitView(
       connection.in(organizationId("acme")).onBehalfOf("access-desk"),
@@ -192,8 +186,8 @@ describe("postAndAwaitView should", () => {
   });
 
   it("return nothing when the server does not take the command", async () => {
-    const server = await hosted();
-    const connection = connectionTo(() => server.url);
+    const server = await givenRunningServer();
+    const connection = await givenConnection(() => server.url);
 
     const shown = await client.ServerRequests.postAndAwaitView(
       connection.in(organizationId("acme")).onBehalfOf("access-desk"),
@@ -207,8 +201,8 @@ describe("postAndAwaitView should", () => {
 
 describe("subscribeTo should", () => {
   it("give the state of the entity once it changes", async () => {
-    const server = await hosted();
-    const request = connectionTo(() => server.url)
+    const server = await givenRunningServer();
+    const request = (await givenConnection(() => server.url))
       .in(organizationId("acme"))
       .onBehalfOf("access-desk");
     const name = firstGiven<string>(10_000);
@@ -229,9 +223,9 @@ describe("subscribeTo should", () => {
   });
 
   it("give nothing of what the entity held before the subscription", async () => {
-    const server = await hosted();
+    const server = await givenRunningServer();
     await givenOrganization(server, organizationId("acme"));
-    const request = connectionTo(() => server.url)
+    const request = (await givenConnection(() => server.url))
       .in(organizationId("acme"))
       .onBehalfOf("access-desk");
     const name = firstGiven<string>(300);
@@ -253,8 +247,8 @@ describe("subscribeTo should", () => {
 
 describe("postAndSubscribe should", () => {
   it("give the event the command's handler emits", async () => {
-    const server = await hosted();
-    const request = connectionTo(() => server.url)
+    const server = await givenRunningServer();
+    const request = (await givenConnection(() => server.url))
       .in(organizationId("acme"))
       .onBehalfOf("access-desk");
     const outcome = firstGiven<Any>(10_000);
@@ -275,9 +269,9 @@ describe("postAndSubscribe should", () => {
   });
 
   it("give the rejection the command's handler rejects the command with", async () => {
-    const server = await hosted();
+    const server = await givenRunningServer();
     await givenOrganization(server, organizationId("acme"));
-    const request = connectionTo(() => server.url)
+    const request = (await givenConnection(() => server.url))
       .in(organizationId("acme"))
       .onBehalfOf("access-desk");
     const outcome = firstGiven<Any>(10_000);
@@ -300,8 +294,8 @@ describe("postAndSubscribe should", () => {
   });
 
   it("give no subscription when the server does not take the command", async () => {
-    const server = await hosted();
-    const request = connectionTo(() => server.url)
+    const server = await givenRunningServer();
+    const request = (await givenConnection(() => server.url))
       .in(organizationId("acme"))
       .onBehalfOf("access-desk");
 
@@ -319,9 +313,9 @@ describe("postAndSubscribe should", () => {
 
 describe("readById should", () => {
   it("read a read model of an organization by its identifier", async () => {
-    const server = await hosted();
+    const server = await givenRunningServer();
     await givenOrganization(server, organizationId("acme"));
-    const acme = connectionTo(() => server.url)
+    const acme = (await givenConnection(() => server.url))
       .in(create(OrganizationIdSchema, { value: "acme" }))
       .onBehalfOf("access-desk");
 
@@ -336,9 +330,9 @@ describe("readById should", () => {
   });
 
   it("read nothing under an identifier nothing is kept under", async () => {
-    const server = await hosted();
+    const server = await givenRunningServer();
     await givenOrganization(server, organizationId("acme"));
-    const acme = connectionTo(() => server.url)
+    const acme = (await givenConnection(() => server.url))
       .in(create(OrganizationIdSchema, { value: "acme" }))
       .onBehalfOf("access-desk");
 
@@ -353,9 +347,9 @@ describe("readById should", () => {
   });
 
   it("read only inside the organization the client is for", async () => {
-    const server = await hosted();
+    const server = await givenRunningServer();
     await givenOrganization(server, organizationId("acme"));
-    const globex = connectionTo(() => server.url)
+    const globex = (await givenConnection(() => server.url))
       .in(create(OrganizationIdSchema, { value: "globex" }))
       .onBehalfOf("access-desk");
 
@@ -372,9 +366,9 @@ describe("readById should", () => {
 
 describe("find should", () => {
   it("find the read models a query describes, and none when nothing matches", async () => {
-    const server = await hosted();
+    const server = await givenRunningServer();
     await givenOrganization(server, organizationId("acme"));
-    const acme = connectionTo(() => server.url)
+    const acme = (await givenConnection(() => server.url))
       .in(create(OrganizationIdSchema, { value: "acme" }))
       .onBehalfOf("access-desk");
     const named = (name: string) => OrganizationViewQuery.create().name().is(name).build();

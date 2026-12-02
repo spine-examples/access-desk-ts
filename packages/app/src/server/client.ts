@@ -66,11 +66,11 @@ export class ServerConnection {
    * Returns the client for one organization, or for what belongs to none.
    *
    * @param organization The organization, or nothing for what belongs to none.
-   * @throws Error When an organization's identifier is empty, which cannot name a tenant.
+   * @throws Error If an organization's identifier is empty, which cannot name a tenant.
    */
   in(organization?: OrganizationId): ServerClient {
     if (organization?.value === "") {
-      throw new Error("An organization identifier must not be empty.");
+      throw new Error("The organization identifier is empty.");
     }
     const key = organization?.value;
     let client = this.#clients.get(key);
@@ -90,7 +90,7 @@ export class ServerConnection {
    * The connection ends even when the server does not cancel the
    * subscriptions of its clients, as when it stopped already.
    *
-   * @throws Error When the server did not cancel the subscriptions.
+   * @throws Error If the server did not cancel the subscriptions.
    */
   async close(): Promise<void> {
     const clients = [...this.#clients.values()];
@@ -142,7 +142,7 @@ export interface AwaitedView<
   /**
    * Picks out what the read model shows once the command has had its effect.
    *
-   * @returns What it shows, or `undefined` while it does not show it yet.
+   * @returns The part that shows the effect, or `undefined` while it does not show it yet.
    */
   readonly shows: (view: MessageShape<View>) => Shown | undefined;
 }
@@ -213,8 +213,8 @@ export const ServerRequests = {
    *
    * @param request The client that posts the command.
    * @param awaited The command, and the read model that shows its effect.
-   * @param patienceMs How long to wait for the update. Ten seconds by default.
-   * @returns What the read model shows, or `undefined` if the command was not
+   * @param patienceMs The time to wait for the update. Ten seconds by default.
+   * @returns The effect the read model shows, or `undefined` if the command was not
    *   accepted or the read model did not show its effect in time.
    */
   async postAndAwaitView<
@@ -358,7 +358,7 @@ export const ServerRequests = {
    *
    * @param request The client that reads.
    * @param schema The kind of read model.
-   * @param query What to look for, built from the read model's generated query.
+   * @param query The query, built from the read model's generated query.
    * @returns Those that match.
    */
   async find<Schema extends GenMessage<Message>>(
