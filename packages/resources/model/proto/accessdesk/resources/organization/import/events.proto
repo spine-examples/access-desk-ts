@@ -72,8 +72,8 @@ message OrganizationImportConfirmed {
     accessdesk.identity.PersonId confirmed_by = 4 [(required) = true];
 }
 
-// A person could not be imported.
-message OrganizationMemberSkipped {
+// A person was imported.
+message OrganizationMemberImported {
 
     // The ID of the organization being imported.
     accessdesk.identity.OrganizationId id = 1 [(required) = true, (validate) = true];
@@ -81,22 +81,45 @@ message OrganizationMemberSkipped {
     // The person's email address.
     spine.net.EmailAddress email_address = 2 [(required) = true];
 
-    // The reason the person was skipped.
-    accessdesk.resources.MemberImportSkippingReason reason = 3 [(required) = true];
+    // The ID of the person.
+    accessdesk.identity.PersonId person = 3 [(required) = true];
+}
+
+// A person was not imported.
+message OrganizationMemberNotImported {
+
+    // The ID of the organization being imported.
+    accessdesk.identity.OrganizationId id = 1 [(required) = true, (validate) = true];
+
+    // The person's email address.
+    spine.net.EmailAddress email_address = 2 [(required) = true];
+
+    // The reason the person was not imported.
+    accessdesk.resources.MemberImportFailure reason = 3 [(required) = true];
 
     // The chosen resources the person manages where they come from.
     repeated accessdesk.resources.ResourceId managed_resource = 4;
 }
 
-// Every person to import was imported or skipped.
-message OrganizationMembersImported {
+// The import of the organization's people was completed.
+message OrganizationMembersImportCompleted {
 
     // The ID of the organization being imported.
     accessdesk.identity.OrganizationId id = 1 [(required) = true, (validate) = true];
 }
 
-// A resource could not be imported.
-message OrganizationResourceSkipped {
+// A resource was imported.
+message OrganizationResourceImported {
+
+    // The ID of the organization being imported.
+    accessdesk.identity.OrganizationId id = 1 [(required) = true, (validate) = true];
+
+    // The ID of the resource.
+    accessdesk.resources.ResourceId resource = 2 [(required) = true];
+}
+
+// A resource was not imported.
+message OrganizationResourceNotImported {
 
     // The ID of the organization being imported.
     accessdesk.identity.OrganizationId id = 1 [(required) = true, (validate) = true];
@@ -107,12 +130,12 @@ message OrganizationResourceSkipped {
     // The resource's name.
     string name = 3 [(required) = true];
 
-    // The reason the resource was skipped.
-    accessdesk.resources.ResourceImportSkippingReason reason = 4 [(required) = true];
+    // The reason the resource was not imported.
+    accessdesk.resources.ResourceImportFailure reason = 4 [(required) = true];
 }
 
-// Every resource to import was imported or skipped.
-message OrganizationResourcesImported {
+// The import of the organization's resources was completed.
+message OrganizationResourcesImportCompleted {
 
     // The ID of the organization being imported.
     accessdesk.identity.OrganizationId id = 1 [(required) = true, (validate) = true];
@@ -124,6 +147,9 @@ message OrganizationImported {
     // The ID of the organization that was imported.
     accessdesk.identity.OrganizationId id = 1 [(required) = true, (validate) = true];
 
+    // The time the organization was imported.
+    google.protobuf.Timestamp when_imported = 2 [(required) = true];
+
     // The organization administrator who imported the organization.
-    accessdesk.identity.PersonId imported_by = 2 [(required) = true];
+    accessdesk.identity.PersonId imported_by = 3 [(required) = true];
 }

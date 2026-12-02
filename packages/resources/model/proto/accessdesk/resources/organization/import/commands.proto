@@ -29,7 +29,7 @@ option (type_url_prefix) = "type.accessdesk";
 //
 // Preparing the import again before it is confirmed replaces what was prepared.
 //
-message PrepareImportFromGoogleWorkspace {
+message PrepareOrganizationImportFromGoogleWorkspace {
 
     // The ID of the organization to import.
     accessdesk.identity.OrganizationId id = 1 [(validate) = true];
@@ -62,14 +62,14 @@ message ConfirmOrganizationImport {
     accessdesk.identity.OrganizationId id = 1 [(validate) = true];
 
     // The people to import.
-    repeated spine.net.EmailAddress member = 2;
+    repeated spine.net.EmailAddress member = 2 [(required) = true];
 
     // The types of resources, with the setting the organization administrator
     // gives each.
     repeated accessdesk.resources.ImportedOrganization.ResourceType resource_type = 3 [(validate) = true];
 
     // The resources to import.
-    repeated Resource resource = 4 [(validate) = true];
+    repeated Resource resource = 4 [(required) = true, (validate) = true];
 
     // A resource to import.
     message Resource {

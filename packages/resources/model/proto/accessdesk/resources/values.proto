@@ -316,16 +316,16 @@ enum ImportService {
 }
 
 // The reason a person could not be imported into an organization.
-enum MemberImportSkippingReason {
-    MISR_UNSPECIFIED = 0;
+enum MemberImportFailure {
+    MIF_UNSPECIFIED = 0;
 
     // The person belongs to another organization.
     MEMBER_OF_OTHER_ORGANIZATION = 1;
 }
 
 // The reason a resource could not be imported into an organization.
-enum ResourceImportSkippingReason {
-    RISR_UNSPECIFIED = 0;
+enum ResourceImportFailure {
+    RIF_UNSPECIFIED = 0;
 
     // Another resource of the organization has the name.
     RESOURCE_NAME_ALREADY_USED = 1;
