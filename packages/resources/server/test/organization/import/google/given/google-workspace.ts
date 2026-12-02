@@ -14,7 +14,7 @@
 
 import { create } from "@bufbuild/protobuf";
 import type { BlackBoxScope } from "@spine-event-engine/testing";
-import { PrepareImportFromGoogleWorkspaceSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/commands_pb.js";
+import { PrepareOrganizationImportFromGoogleWorkspaceSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/commands_pb.js";
 import {
   GoogleWorkspace_GroupMember_Role,
   GoogleWorkspace_GroupMember_Type,
@@ -146,34 +146,22 @@ export function googleWorkspace(): GoogleWorkspace {
   });
 }
 
-/**
- * Lists the managers of a resource the import offers.
- *
- * @param organization The organization as the Workspace describes it.
- * @param name The name of the resource.
- * @returns The addresses of the managers, or nothing when no resource has the name.
- */
+/** Lists the managers of a resource the import offers. */
 export function managersOf(organization: ImportedOrganization, name: string): string[] | undefined {
   return organization.resource
     .find((resource) => resource.name === name)
     ?.manager.map((manager) => manager.value);
 }
 
-/**
- * Posts `PrepareImportFromGoogleWorkspace` for the tenant organization.
- *
- * @param scope The scope to post the command in.
- * @param preparedBy The organization administrator who granted the access.
- * @param accessToken The access granted at Google.
- */
+/** Posts `PrepareOrganizationImportFromGoogleWorkspace` for the tenant organization. */
 export function prepareFromGoogleWorkspace(
   scope: BlackBoxScope,
   preparedBy: string,
   accessToken: string,
 ) {
   return scope.post(
-    PrepareImportFromGoogleWorkspaceSchema,
-    create(PrepareImportFromGoogleWorkspaceSchema, {
+    PrepareOrganizationImportFromGoogleWorkspaceSchema,
+    create(PrepareOrganizationImportFromGoogleWorkspaceSchema, {
       id: { value: organizationId },
       preparedBy: { uuid: preparedBy },
       accessToken,
