@@ -39,7 +39,7 @@ import {
   type MemberClaimedByOtherOrganization,
 } from "@access-desk/identity-model/generated/accessdesk/identity/membership/rejections_pb.js";
 import { PATIENCE_MS, ServerConnection, ServerRequests, type ServerRequest } from "./client.js";
-import { BackoffType, Retry } from "../retry.js";
+import pRetry, { type Options as RetryOptions } from "p-retry";
 
 /** The name under which the application itself acts. */
 const SYSTEM = "access-desk";
@@ -83,25 +83,37 @@ export const ReachedMemberships = {
    */
   through(server: () => string, patienceMs: number = PATIENCE_MS): ReachedMemberships {
     const connection = new ServerConnection(server);
+    const retrying: RetryOptions = {
+      retries: Number.POSITIVE_INFINITY,
+      factor: 2,
+      minTimeout: FIRST_DELAY_MS,
+      randomize: false,
+      maxRetryTime: patienceMs,
+    };
     return {
       async claim(command: ClaimMember): Promise<ClaimAnswer> {
         const { id, organization } = command;
         const address = id?.emailAddress?.value;
         if (id === undefined || address === undefined || organization === undefined) {
-          throw new Error("The claim command names no email address or no organization.");
+          throw new Error("`ClaimMember` names no email address or organization.");
         }
-        const retried = await Retry.execute(
-          { backoffType: BackoffType.EXPONENTIAL, delayMs: FIRST_DELAY_MS, timeoutMs: patienceMs },
-          (left) => claimOnce(connection.in().onBehalfOf(SYSTEM), command, id, left),
-        );
-        if (retried.kind === "succeeded") {
-          return retried.result;
+        const started = Date.now();
+        try {
+          return await pRetry(async () => {
+            const left = Math.max(0, patienceMs - (Date.now() - started));
+            const answer = await claimOnce(connection.in().onBehalfOf(SYSTEM), command, id, left);
+            if (answer === undefined) {
+              throw new Error(`Nothing answered the claim of ${address} in time.`);
+            }
+            return answer;
+          }, retrying);
+        } catch (error) {
+          throw new Error(
+            `The Identity bounded context did not claim the person under ${address} ` +
+              `as a member of ${organization.value} in time.`,
+            { cause: error },
+          );
         }
-        throw new Error(
-          `The Identity bounded context did not claim the person under ${address} as 
-          a member of ${organization.value} in time.`,
-          { cause: retried.lastError },
-        );
       },
       close: async () => {
         await connection.close().catch(() => undefined);
