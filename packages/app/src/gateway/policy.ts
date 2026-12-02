@@ -32,7 +32,21 @@ import {
   SubmitAccessRequestSchema,
 } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/commands_pb.js";
 import { AuditEntrySchema } from "@access-desk/resources-model/generated/accessdesk/resources/audit/audit_entry_pb.js";
+import { CreateOrganizationSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/commands_pb.js";
+import { OrganizationCreatedSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/events_pb.js";
 import { OrganizationViewSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/organization_pb.js";
+import { OrganizationAlreadyExistsSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/rejections_pb.js";
+import { RegisterMemberSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/member_registration_commands_pb.js";
+import {
+  MemberRegisteredSchema,
+  MemberRegistrationFailedSchema,
+} from "@access-desk/resources-model/generated/accessdesk/resources/organization/member_registration_events_pb.js";
+import { MemberAlreadyRegisteredSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/member_registration_rejections_pb.js";
+import {
+  ConfirmOrganizationImportSchema,
+  PrepareOrganizationImportFromGoogleWorkspaceSchema,
+} from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/commands_pb.js";
+import { OrganizationImportViewSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/organization_import_pb.js";
 import {
   CloseResourceForRequestsSchema,
   OpenResourceForRequestsSchema,
@@ -51,12 +65,10 @@ import {
   ResourceIdSchema,
   type ResourceId,
 } from "@access-desk/resources-model/generated/accessdesk/resources/identifiers_pb.js";
-import { AddMemberSchema } from "@access-desk/identity-model/generated/accessdesk/identity/membership/commands_pb.js";
-import { MembershipViewSchema } from "@access-desk/identity-model/generated/accessdesk/identity/membership/membership_pb.js";
 import { OrganizationRole } from "@access-desk/identity-model/generated/accessdesk/identity/values_pb.js";
 import type { AccessDesk } from "./access-desk.js";
 
-/** Who has signed in, as the session says. */
+/** The person signed in, as the session says. */
 interface Signed {
   /** The signed-in person. */
   readonly person: PersonId;
@@ -130,14 +142,29 @@ const MEMBER_COMMANDS: readonly CommandRule<Asking>[] = [
   rule(
     RegisterResourceSchema,
     (command, asking: Asking) =>
-      asking.administrator && command.organizationId?.uuid === asking.organization.uuid,
+      asking.administrator && command.organization?.value === asking.organization.value,
   ),
   rule(
-    AddMemberSchema,
+    RegisterMemberSchema,
     (command, asking: Asking) =>
       asking.administrator &&
-      command.organization?.uuid === asking.organization.uuid &&
-      command.addedBy?.uuid === asking.person.uuid,
+      command.organization?.value === asking.organization.value &&
+      command.registeredBy?.uuid === asking.person.uuid &&
+      command.invoker.case === undefined,
+  ),
+  rule(
+    PrepareOrganizationImportFromGoogleWorkspaceSchema,
+    (command, asking: Asking) =>
+      asking.administrator &&
+      command.id?.value === asking.organization.value &&
+      command.preparedBy?.uuid === asking.person.uuid,
+  ),
+  rule(
+    ConfirmOrganizationImportSchema,
+    (command, asking: Asking) =>
+      asking.administrator &&
+      command.id?.value === asking.organization.value &&
+      command.confirmedBy?.uuid === asking.person.uuid,
   ),
 ];
 
@@ -232,7 +259,7 @@ function asksForOwnById(target: Target, person: PersonId): boolean {
 type ReadRule = (target: Target, asking: Asking, desk: AccessDesk) => boolean | Promise<boolean>;
 
 /**
- * What a member may read and watch in their organization.
+ * The read models a member may read and watch in their organization.
  *
  * Every member sees the organization and its catalog of resources. The rest a
  * person sees only where it concerns them:
@@ -243,9 +270,11 @@ type ReadRule = (target: Target, asking: Asking, desk: AccessDesk) => boolean | 
  * - the audit trail of a resource they manage.
  *
  * So a query for requests, grants, or audit trail must filter by the person or by
- * the resource. An administrator sees the audit trail of the whole organization,
- * and need not filter it. The decision queue is asked for by its identifier,
- * which is the manager's identifier. Anything not listed here cannot be read.
+ * the resource. An organization administrator sees the audit trail of the whole
+ * organization, and need not filter it. Only an organization administrator sees
+ * the import of the organization. The decision queue is asked for by its
+ * identifier, which is the manager's identifier. Anything not listed here
+ * cannot be read.
  */
 const MEMBER_READS: ReadonlyMap<string, ReadRule> = new Map<string, ReadRule>([
   [TypeUrls.derive(OrganizationViewSchema), () => true],
@@ -268,6 +297,7 @@ const MEMBER_READS: ReadonlyMap<string, ReadRule> = new Map<string, ReadRule>([
     TypeUrls.derive(AuditEntrySchema),
     (target, asking, desk) => asking.administrator || asksForManaged(target, asking, desk),
   ],
+  [TypeUrls.derive(OrganizationImportViewSchema), (_target, asking) => asking.administrator],
 ]);
 
 /** Whether a member may read or watch what a request asks for. */
@@ -275,72 +305,119 @@ function mayRead(target: Target, asking: Asking, desk: AccessDesk): boolean | Pr
   return MEMBER_READS.get(target.type)?.(target, asking, desk) ?? false;
 }
 
-const MEMBERSHIPS = TypeUrls.derive(MembershipViewSchema);
-
-/** The messages Identity handles, which belong to no organization. */
-const OUTSIDE_ORGANIZATIONS: ReadonlySet<string> = new Set([
-  MEMBERSHIPS,
-  TypeUrls.derive(AddMemberSchema),
-]);
+/**
+ * The commands the application administrator may give, each with its
+ * condition.
+ */
+const APPLICATION_ADMINISTRATOR_COMMANDS: readonly CommandRule<OrganizationId>[] = [
+  rule(
+    CreateOrganizationSchema,
+    (command, organization: OrganizationId) => command.id?.value === organization.value,
+  ),
+  rule(
+    RegisterMemberSchema,
+    (command, organization: OrganizationId) =>
+      command.organization?.value === organization.value &&
+      command.role === OrganizationRole.ADMINISTRATOR &&
+      command.registeredBy === undefined &&
+      command.invoker.case === undefined,
+  ),
+];
 
 /**
- * Whether a query asks only for the memberships of one organization.
- *
- * The memberships of all organizations are kept together, so the query must
- * filter by organization.
+ * The events the application administrator may watch in the organization a
+ * request acts in: how the commands they give end.
  */
-function asksForMembershipsOf(target: Target, organization: OrganizationId): boolean {
-  const condition = target.type === MEMBERSHIPS ? onlyCondition(target) : undefined;
-  return (
-    condition?.column === "organization" &&
-    AnyPacker.tryUnpack(condition.value, OrganizationIdSchema)?.uuid === organization.uuid
-  );
+const APPLICATION_ADMINISTRATOR_EVENTS: ReadonlySet<string> = new Set(
+  [
+    OrganizationCreatedSchema,
+    OrganizationAlreadyExistsSchema,
+    MemberRegisteredSchema,
+    MemberRegistrationFailedSchema,
+    MemberAlreadyRegisteredSchema,
+  ].map((schema) => TypeUrls.derive(schema)),
+);
+
+/**
+ * Decides whether the application administrator may make a request.
+ *
+ * 1. Everything requires the request to name the organization it acts in.
+ * 2. A command must be one the application administrator may give there.
+ * 3. A subscription must be to the events that tell how such a command ended.
+ * 4. A query and an application query are refused.
+ *
+ * @param request The request.
+ * @param desk Looks up what a rule needs to know.
+ */
+async function applicationAdministratorMay(
+  request: IncomingRequest,
+  desk: AccessDesk,
+): Promise<boolean> {
+  const organization = Policy.organizationNamed(request);
+  if (organization === undefined) {
+    return false;
+  }
+  switch (request.kind) {
+    case "command": {
+      const command = request.message;
+      const applies =
+        command === undefined
+          ? undefined
+          : APPLICATION_ADMINISTRATOR_COMMANDS.find(({ schema }) => isMessage(command, schema));
+      return command !== undefined && applies !== undefined
+        ? applies.allows(command, organization, desk)
+        : false;
+    }
+    case "subscribe":
+      return APPLICATION_ADMINISTRATOR_EVENTS.has(request.target.type);
+    case "query":
+    case "app-query":
+      return false;
+    case "activate":
+    case "cancel":
+      return true;
+  }
 }
 
-/** What a signed-in person may do through the gateway. */
+/**
+ * The rules of the gateway on the actions of a signed-in person and of an
+ * application administrator.
+ */
 export const Policy = {
   /**
-   * Whether a request is for Identity.
-   *
-   * Such a request is sent without an organization, even though the person
-   * belongs to one.
-   *
-   * @param request A request that reached the gateway.
-   */
-  concernsNoOrganization(request: IncomingRequest): boolean {
-    switch (request.kind) {
-      case "command":
-        return OUTSIDE_ORGANIZATIONS.has(request.messageType);
-      case "app-query":
-        return OUTSIDE_ORGANIZATIONS.has(request.query.message?.typeUrl ?? "");
-      case "query":
-      case "subscribe":
-        return OUTSIDE_ORGANIZATIONS.has(request.target.type);
-      case "activate":
-      case "cancel":
-        return false;
-    }
-  },
-
-  /**
    * Decides whether a signed-in person may make a request.
+   *
+   * An application administrator may also set organizations up, in the
+   * organization the request names. Otherwise, a request of an application
+   * administrator must act in the organization they belong to. For a person:
    *
    * 1. Everything requires belonging to an organization, and being listed
    *    among its members.
    * 2. A command must be one a member may give.
-   * 3. A query or a subscription must be for something the member may see. An
-   *    administrator may also read who was added to the organization.
+   * 3. A query or a subscription must be for something the member may see.
    * 4. An application query is refused: the application answers none to a
    *    member yet.
    *
    * @param desk Looks up what a rule needs to know.
+   * @param administrators The email addresses of the application
+   *   administrators, in lower case.
    * @returns The check the gateway runs on each request.
    */
   authorization(
     desk: AccessDesk,
+    administrators: ReadonlySet<string>,
   ): (principal: AuthenticatedPrincipal, request: IncomingRequest) => Promise<boolean> {
     return async (principal, request) => {
       const { email, name, organization } = principal.attributes ?? {};
+      if (Policy.administersApplication(administrators, principal)) {
+        if (await applicationAdministratorMay(request, desk)) {
+          return true;
+        }
+        const named = Policy.organizationNamed(request);
+        if (named !== undefined && named.value !== organization) {
+          return false;
+        }
+      }
       if (email === undefined) {
         return false;
       }
@@ -352,7 +429,7 @@ export const Policy = {
       if (organization === undefined) {
         return false;
       }
-      const organizationId = create(OrganizationIdSchema, { uuid: organization });
+      const organizationId = create(OrganizationIdSchema, { value: organization });
       const member = await desk.member(organizationId, signed.person);
       if (member === undefined) {
         return false;
@@ -375,10 +452,6 @@ export const Policy = {
             : false;
         }
         case "query":
-          return (
-            (await mayRead(request.target, asking, desk)) ||
-            (asking.administrator && asksForMembershipsOf(request.target, organizationId))
-          );
         case "subscribe":
           return mayRead(request.target, asking, desk);
         case "app-query":
@@ -388,5 +461,31 @@ export const Policy = {
           return true;
       }
     };
+  },
+
+  /**
+   * Checks whether the person a session belongs to is an application
+   * administrator.
+   */
+  administersApplication(
+    administrators: ReadonlySet<string>,
+    principal: AuthenticatedPrincipal,
+  ): boolean {
+    const email = principal.attributes?.email;
+    return email !== undefined && administrators.has(email.toLowerCase());
+  },
+
+  /**
+   * Finds the organization a request names as the one it acts in.
+   *
+   * An application administrator may act in any organization. So the request
+   * names the organization itself, as its tenant, and the policy checks that
+   * its command names the same.
+   */
+  organizationNamed(request: IncomingRequest): OrganizationId | undefined {
+    const tenant = request.requestedContext.tenantId?.kind;
+    return tenant?.case === "value" && tenant.value !== ""
+      ? create(OrganizationIdSchema, { value: tenant.value })
+      : undefined;
   },
 };
