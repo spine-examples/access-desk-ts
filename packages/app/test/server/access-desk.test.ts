@@ -13,6 +13,7 @@
  */
 
 import { create } from "@bufbuild/protobuf";
+import { AnyPacker } from "@spine-event-engine/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { OrganizationIdSchema } from "@access-desk/identity-model/generated/accessdesk/identity/identifiers_pb.js";
 import { ExternalIdentityViewSchema } from "@access-desk/identity-model/generated/accessdesk/identity/person/external_identity_pb.js";
@@ -21,7 +22,16 @@ import {
   AddMemberSchema,
   CreateOrganizationSchema,
 } from "@access-desk/resources-model/generated/accessdesk/resources/organization/commands_pb.js";
+import { GoogleWorkspaceReadingFailure } from "@access-desk/resources-model/generated/accessdesk/resources/google_workspace_pb.js";
+import { GoogleWorkspaceReadSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/events_pb.js";
+import { OrganizationReadingFromGoogleWorkspaceFailedSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/rejections_pb.js";
 
+import { closeOpened } from "./given/closing.js";
+import {
+  WORKSPACE,
+  givenReadingApplication,
+  prepareFromGoogleWorkspace,
+} from "./given/google-workspace.js";
 import {
   eventually,
   give,
@@ -42,6 +52,7 @@ import {
 
 let server: Hosted | undefined;
 afterEach(async () => {
+  await closeOpened();
   await server?.stop();
   server = undefined;
 });
@@ -176,5 +187,24 @@ describe("The assembled application should", () => {
 
     expect((await noahsMembership(hosted))?.person?.uuid).toBe(person);
     expect((await organizationView(hosted, acme))?.member).toHaveLength(1);
+  });
+
+  it("read an organization's Google Workspace with the access the command carries", async () => {
+    const application = await givenReadingApplication(WORKSPACE);
+
+    const outcome = await prepareFromGoogleWorkspace(application, "access-of-noah");
+
+    expect(AnyPacker.tryUnpack(outcome, GoogleWorkspaceReadSchema)).toBeDefined();
+    expect(application.readWith).toEqual(["access-of-noah"]);
+  });
+
+  it("reject the preparation when Google did not let the import read the Workspace", async () => {
+    const application = await givenReadingApplication(GoogleWorkspaceReadingFailure.NOT_PERMITTED);
+
+    const outcome = await prepareFromGoogleWorkspace(application, "access-of-noah");
+
+    expect(
+      AnyPacker.tryUnpack(outcome, OrganizationReadingFromGoogleWorkspaceFailedSchema)?.reason,
+    ).toBe(GoogleWorkspaceReadingFailure.NOT_PERMITTED);
   });
 });
