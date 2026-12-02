@@ -100,6 +100,10 @@ export const IdentityContext = {
       .route(OrganizationJoinedSchema, (event) =>
         event.membership === undefined ? [] : [event.membership],
       );
+    const membershipViewEvents = EventRouting.create<MembershipId>().route(
+      OrganizationJoinedSchema,
+      (event) => (event.membership === undefined ? [] : [event.membership]),
+    );
     const context = BoundedContext.singleTenant("Identity")
       .add(ExternalIdentityProcessManager, { eventRouting: accountRouting })
       .add(ExternalIdentityViewProjection)
@@ -110,7 +114,7 @@ export const IdentityContext = {
         commandRouting: membershipCommands,
         eventRouting: membershipEvents,
       })
-      .add(MembershipViewProjection);
+      .add(MembershipViewProjection, { eventRouting: membershipViewEvents });
     if (options.subscriptions !== undefined) {
       context.withSubscriptionRegistry(options.subscriptions);
     }

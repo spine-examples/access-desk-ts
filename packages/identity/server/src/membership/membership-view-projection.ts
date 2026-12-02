@@ -14,20 +14,20 @@
 
 import { Projection, Subscribe } from "@spine-event-engine/server";
 import type { MembershipId } from "@access-desk/identity-model/generated/accessdesk/identity/identifiers_pb.js";
-import type { MemberClaimed } from "@access-desk/identity-model/generated/accessdesk/identity/membership/events_pb.js";
 import { MembershipViewSchema } from "@access-desk/identity-model/generated/accessdesk/identity/membership/membership_pb.js";
+import type { OrganizationJoined } from "@access-desk/identity-model/generated/accessdesk/identity/person/events_pb.js";
 
 /** Each person an organization claimed as a member, under their email address. */
 export class MembershipViewProjection extends Projection<
   MembershipId,
   typeof MembershipViewSchema
 > {
-  /** Creates the view of a person an organization claimed as a member. */
+  /** Creates the view of a person who joined the organization that claimed them. */
   @Subscribe
-  onMemberClaimed(event: MemberClaimed): void {
+  onOrganizationJoined(event: OrganizationJoined): void {
     this.update((draft) => {
       draft.organization = event.organization;
-      draft.person = event.person;
+      draft.person = event.id;
     });
   }
 }

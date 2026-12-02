@@ -26,7 +26,7 @@ beforeAll(loadIdentityContext, 30_000);
 afterEach(closeIdentityBlackBoxes);
 
 describe("MembershipViewProjection should", () => {
-  describe("react on 'MemberClaimed', and", () => {
+  describe("react on 'OrganizationJoined', and", () => {
     it("list the address with its organization and person", async () => {
       const box = await identityBlackBox();
       const scope = box.onBehalfOf(actor);
