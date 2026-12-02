@@ -129,7 +129,7 @@ export class MembershipProcessManager extends ProcessManager<
   #join(person: PersonId | undefined): JoinOrganization {
     const { organization } = this.state;
     if (person === undefined || organization === undefined) {
-      throw new Error("The membership knows no person or no organization to join.");
+      throw new Error("The membership knows no person or organization to join.");
     }
     return create(JoinOrganizationSchema, { id: person, membership: this.id, organization });
   }
