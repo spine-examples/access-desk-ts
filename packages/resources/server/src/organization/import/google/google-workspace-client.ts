@@ -72,7 +72,7 @@ export type Fetch = (request: Request, init?: RequestInit) => Promise<Response>;
 export interface RemoteGoogleWorkspaceClientOptions {
   /** Sends the requests to Google. The global `fetch` when left out. */
   readonly fetch?: Fetch;
-  /** The longest a reading takes, in milliseconds. 15 seconds when left out. */
+  /** The longest a reading takes, in milliseconds. */
   readonly readingMs?: number;
 }
 

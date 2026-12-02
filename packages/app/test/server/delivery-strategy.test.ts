@@ -21,7 +21,8 @@ import {
 
 import {
   IDENTITY,
-  IDENTITY_MEMBERSHIPS,
+  MEMBER_REGISTRATIONS,
+  ORGANIZATION_IMPORTS,
   RESOURCES,
   RESOURCES_VIEWS,
   STRATEGY,
@@ -31,21 +32,32 @@ import {
 } from "./given/receivers.js";
 
 describe("The shards of Access Desk should", () => {
-  it("give Identity and Identity memberships one shard each, and Resources and Resources views four each", () => {
-    expect(STRATEGY.shardCount).toBe(10);
+  it("give Identity, the member registrations, and the organization imports one shard each, and Resources and Resources views four each", () => {
+    expect(STRATEGY.shardCount).toBe(11);
     expect(
-      placed([...IDENTITY, ...IDENTITY_MEMBERSHIPS, ...RESOURCES, ...RESOURCES_VIEWS]).every(
-        (shard) => shard.ofTotal === 10,
-      ),
+      placed([
+        ...IDENTITY,
+        ...MEMBER_REGISTRATIONS,
+        ...ORGANIZATION_IMPORTS,
+        ...RESOURCES,
+        ...RESOURCES_VIEWS,
+      ]).every((shard) => shard.ofTotal === 11),
     ).toBe(true);
     expect(shardsOf(IDENTITY).size).toBe(1);
-    expect(shardsOf(IDENTITY_MEMBERSHIPS).size).toBe(1);
+    expect(shardsOf(MEMBER_REGISTRATIONS).size).toBe(1);
+    expect(shardsOf(ORGANIZATION_IMPORTS).size).toBe(1);
     expect(shardsOf(RESOURCES).size).toBe(4);
     expect(shardsOf(RESOURCES_VIEWS).size).toBe(4);
   });
 
   it("keep every range apart from the others", () => {
-    const ranges = [IDENTITY, IDENTITY_MEMBERSHIPS, RESOURCES, RESOURCES_VIEWS].map(shardsOf);
+    const ranges = [
+      IDENTITY,
+      MEMBER_REGISTRATIONS,
+      ORGANIZATION_IMPORTS,
+      RESOURCES,
+      RESOURCES_VIEWS,
+    ].map(shardsOf);
 
     const all = ranges.flatMap((range) => [...range]);
     expect(new Set(all).size).toBe(all.length);
@@ -56,10 +68,10 @@ describe("The shards of Access Desk should", () => {
     const organization = TypeUrls.derive(OrganizationSchema);
     const view = TypeUrls.derive(OrganizationViewSchema);
 
-    expect(STRATEGY.shardFor(receiverId("acme"), organization).index).toBe(4);
-    expect(STRATEGY.shardFor(receiverId("globex"), organization).index).toBe(5);
-    expect(STRATEGY.shardFor(receiverId("umbrella"), organization).index).toBe(2);
-    expect(STRATEGY.shardFor(receiverId("acme"), view).index).toBe(7);
-    expect(STRATEGY.shardFor(receiverId("globex"), view).index).toBe(8);
+    expect(STRATEGY.shardFor(receiverId("acme"), organization).index).toBe(5);
+    expect(STRATEGY.shardFor(receiverId("globex"), organization).index).toBe(6);
+    expect(STRATEGY.shardFor(receiverId("umbrella"), organization).index).toBe(3);
+    expect(STRATEGY.shardFor(receiverId("acme"), view).index).toBe(8);
+    expect(STRATEGY.shardFor(receiverId("globex"), view).index).toBe(9);
   });
 });
