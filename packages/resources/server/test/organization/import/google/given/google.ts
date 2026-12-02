@@ -127,31 +127,17 @@ export class FakeGoogle {
   /** The delays before answering a list, by address, in milliseconds. */
   readonly #delays = new Map<string, number>();
 
-  /**
-   * @param workspace The pages of every list.
-   */
   constructor(private readonly workspace: Workspace) {}
 
   /** Sends a request to this fake instead of Google. */
   readonly fetch: Fetch = (request) => this.answer(request);
 
-  /**
-   * Answers a list with a status instead of its pages.
-   *
-   * @param address The address of the list.
-   * @param status The status to answer with.
-   * @param times How many times to answer so. Every time when left out.
-   */
+  /** Answers a list with a status instead of its pages. */
   refuse(address: string, status: number, times = Number.POSITIVE_INFINITY): void {
     this.#refusals.set(address, { status, times });
   }
 
-  /**
-   * Answers a list only after a delay, unless the request is ended first.
-   *
-   * @param address The address of the list.
-   * @param delayMs The delay, in milliseconds.
-   */
+  /** Answers a list only after a delay, unless the request is ended first. */
   delay(address: string, delayMs: number): void {
     this.#delays.set(address, delayMs);
   }

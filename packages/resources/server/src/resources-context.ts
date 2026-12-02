@@ -132,7 +132,7 @@ import { AuditEntryProjection } from "./audit/audit-entry-projection.js";
 export interface ResourcesContextOptions {
   /** The memberships, which an organization claims for the people it registers. */
   readonly memberships: Memberships;
-  /** The Google Workspaces organization administrators let an import read. */
+  /** The client of Google Workspace that reads the data of organizations. */
   readonly googleWorkspaceClient: GoogleWorkspaceClient;
   /** The store of the subscriptions to the context. */
   readonly subscriptions?: StandSubscriptionRegistry;

@@ -22,7 +22,7 @@ import { OrganizationIdSchema } from "@access-desk/identity-model/generated/acce
 import { typeRegistry } from "../generated/model-registry.js";
 import type { DatabaseServer } from "./settings.js";
 
-/** Where an organization's identifier goes in the name of its database. */
+/** The placeholder of an organization's identifier in the name of its database. */
 const ORGANIZATION = "{organization}";
 
 /**
@@ -103,7 +103,7 @@ export const Storage = {
    * @param databases The databases of the application server.
    * @param organization The organization's identifier.
    * @returns The address of the database, with the account to sign in to it.
-   * @throws Error when the model refuses the identifier, or when the name it
+   * @throws Error if the model refuses the identifier, or if the name it
    *   makes is too long for PostgreSQL.
    */
   organizationDatabase(databases: ServerDatabases, organization: string): string {
@@ -115,7 +115,7 @@ export const Storage = {
     if (!checked.valid) {
       const rules = checked.violations.map((violation) => violation.message?.withPlaceholders);
       throw new Error(
-        `The organization identifier "${organization}" is refused. ${rules.join(" ")}`,
+        `The organization identifier "${organization}" does not follow the rules: ${rules.join(" ")}`,
       );
     }
     const database = databases.organizationDatabase.replaceAll(ORGANIZATION, organization);
@@ -198,11 +198,11 @@ export const Storage = {
  *
  * @param tenant The tenant.
  * @returns The organization's identifier.
- * @throws Error when the tenant names no organization.
+ * @throws Error if the tenant names no organization.
  */
 function organizationOf(tenant: TenantId): string {
   if (tenant.kind.case !== "value") {
-    throw new Error("A tenant names no organization unless it is a value.");
+    throw new Error("The tenant is not an organization identifier.");
   }
   return tenant.kind.value;
 }

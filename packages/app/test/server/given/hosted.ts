@@ -23,6 +23,7 @@ import {
   type TenantIndex,
 } from "@spine-event-engine/server";
 import { TestStorages } from "@access-desk/testing/storage";
+import type { GoogleWorkspaceClient } from "@access-desk/resources-server";
 import { type OrganizationId } from "@access-desk/identity-model/generated/accessdesk/identity/identifiers_pb.js";
 import {
   AuditEntrySchema,
@@ -98,10 +99,7 @@ export async function givenServerStorage(): Promise<ServerStorage> {
 
 /**
  * Creates the database of an organization, as an application administrator
- * does, unless it is there already.
- *
- * @param storage The storage of the server.
- * @param organization The organization's identifier.
+ * does, unless it exists already.
  */
 export async function givenDatabaseOf(storage: ServerStorage, organization: string): Promise<void> {
   const app: AppModule = await import("../../../dist/src/index.js");
@@ -112,9 +110,6 @@ export async function givenDatabaseOf(storage: ServerStorage, organization: stri
 /**
  * Registers an organization with a running application server: creates the
  * organization's database, and adds its tenant to the server's tenant index.
- *
- * @param hosted The running server.
- * @param organization The organization's identifier.
  */
 export async function givenTenantRegistered(hosted: Hosted, organization: string): Promise<void> {
   await givenDatabaseOf(hosted.storage, organization);
@@ -123,11 +118,7 @@ export async function givenTenantRegistered(hosted: Hosted, organization: string
   );
 }
 
-/**
- * Encodes an organization's value ID as its Spine tenant. Each organization has one tenant.
- *
- * @param organization The organization that owns the tenant-scoped state.
- */
+/** Encodes an organization's value ID as its Spine tenant. Each organization has one tenant. */
 export function tenant(organization: OrganizationId) {
   return create(TenantIdSchema, { kind: { case: "value", value: organization.value } });
 }
@@ -135,8 +126,6 @@ export function tenant(organization: OrganizationId) {
 /**
  * Creates the databases of the test organizations and registers their tenants
  * before the server starts.
- *
- * @param storage The storage of the server.
  */
 async function givenTenantsRegistered(storage: ServerStorage): Promise<void> {
   const app: AppModule = await import("../../../dist/src/index.js");
@@ -171,11 +160,11 @@ export async function givenStorageWithTenants(): Promise<ServerStorage> {
  *
  * The server keeps the organizations the tests work in, registered before it
  * starts, and its data in the storage of the run.
- *
- * @param storage The storage to start the server over, to keep the data an
- *   earlier server kept. New, empty storage when left out.
  */
-export async function givenServer(storage?: ServerStorage): Promise<Hosted> {
+export async function givenServer(
+  storage?: ServerStorage,
+  googleWorkspaceClient?: GoogleWorkspaceClient,
+): Promise<Hosted> {
   const app: AppModule = await import("../../../dist/src/index.js");
   const kept = storage ?? (await givenServerStorage());
   await givenTenantsRegistered(kept);
@@ -183,6 +172,7 @@ export async function givenServer(storage?: ServerStorage): Promise<Hosted> {
   const assembled = await app.AccessDesk.assemble({
     server: () => url,
     storage: await app.Storage.openServer(kept.settings),
+    ...(googleWorkspaceClient === undefined ? {} : { googleWorkspaceClient }),
   });
   const server = await Server.atPort(0, {
     services: { readerAdmission: "trusted-network" },
@@ -211,25 +201,14 @@ export async function givenServer(storage?: ServerStorage): Promise<Hosted> {
   };
 }
 
-/**
- * Starts an application server over new storage, stopped after the test.
- *
- * @returns The running server.
- */
+/** Starts an application server over new storage, stopped after the test. */
 export async function givenRunningServer(): Promise<Hosted> {
   const server = await givenServer();
   closeAfterTest(() => server.stop());
   return server;
 }
 
-/**
- * Posts a command directly to a context under the supplied actor and optional tenant.
- *
- * @param context The bounded context receiving the command.
- * @param schema The command's protobuf schema.
- * @param command The typed command message to post.
- * @param acting Optional actor and organization tenancy for the command.
- */
+/** Posts a command directly to a context under the supplied actor and optional tenant. */
 export async function give<Schema extends GenMessage<Message>>(
   context: BoundedContext,
   schema: Schema,
@@ -256,9 +235,6 @@ export async function give<Schema extends GenMessage<Message>>(
 /**
  * Creates an organization in a separate tenant, using its UUID as the display name,
  * and waits until its view shows it.
- *
- * @param hosted The running server whose Resources context receives the command.
- * @param organization The new organization's value ID; its UUID also becomes the display name.
  */
 export async function givenOrganization(
   hosted: Hosted,
@@ -279,12 +255,7 @@ export async function givenOrganization(
   }
 }
 
-/**
- * Reads an organization's view from the organization's tenant; returns undefined before it appears.
- *
- * @param hosted The running server whose Resources context holds the view.
- * @param organization The organization's value ID, used for both lookup and tenant.
- */
+/** Reads an organization's view from the organization's tenant; returns undefined before it appears. */
 export function organizationView(
   hosted: Hosted,
   organization: OrganizationId,
@@ -294,12 +265,7 @@ export function organizationView(
   });
 }
 
-/**
- * Reads the whole audit trail of an organization from the organization's tenant.
- *
- * @param hosted The running server whose Resources context keeps the audit trail.
- * @param organization The organization's value ID, used as the tenant.
- */
+/** Reads the whole audit trail of an organization from the organization's tenant. */
 export async function auditTrailOf(
   hosted: Hosted,
   organization: OrganizationId,
@@ -310,12 +276,7 @@ export async function auditTrailOf(
   return entries.map(({ state }) => state);
 }
 
-/**
- * Repeats an eventually consistent read until accepted or the ten-second deadline passes.
- *
- * @param read The asynchronous read to repeat.
- * @param accept Whether the latest read satisfies the test's condition.
- */
+/** Repeats an eventually consistent read until accepted or the ten-second deadline passes. */
 export async function eventually<Value>(
   read: () => Promise<Value>,
   accept: (value: Value) => boolean,

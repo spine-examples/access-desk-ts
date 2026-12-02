@@ -23,7 +23,12 @@ import {
 } from "@spine-event-engine/server";
 import type { StorageFactory } from "@spine-event-engine/storage";
 import { IdentityContext } from "@access-desk/identity-server";
-import { ResourcesContext, type Memberships } from "@access-desk/resources-server";
+import {
+  RemoteGoogleWorkspaceClient,
+  ResourcesContext,
+  type GoogleWorkspaceClient,
+  type Memberships,
+} from "@access-desk/resources-server";
 import { typeRegistry } from "../../generated/model-registry.js";
 import { Closing } from "../closing.js";
 import { ReachedMemberships } from "./memberships.js";
@@ -56,6 +61,8 @@ export interface AccessDeskServerOptions extends AccessDeskOptions {
    * process delivers them.
    */
   readonly delivery?: ServerEnvironmentDelivery;
+  /** The client of Google Workspace that reads the data of organizations. */
+  readonly googleWorkspaceClient?: GoogleWorkspaceClient;
 }
 
 /** The assembled application. */
@@ -91,7 +98,11 @@ export const AccessDesk = {
     const memberships = ReachedMemberships.through(options.server);
     let application: Application;
     try {
-      application = await assembled(options, memberships);
+      application = await assembled(
+        options,
+        memberships,
+        options.googleWorkspaceClient ?? new RemoteGoogleWorkspaceClient(),
+      );
     } catch (error) {
       return abandon(error, [memberships]);
     }
@@ -110,7 +121,7 @@ export const AccessDesk = {
    * @returns The application.
    */
   async assembleForAdministration(options: AccessDeskOptions): Promise<Application> {
-    return await assembled({ storage: options.storage }, NO_MEMBERSHIPS, {
+    return await assembled({ storage: options.storage }, NO_MEMBERSHIPS, NO_GOOGLE_WORKSPACES, {
       createStorageStructures: false,
       startSubscriptionMonitoring: false,
     });
@@ -122,6 +133,17 @@ const NO_MEMBERSHIPS: Memberships = {
   claim: () =>
     Promise.reject(
       new Error("An application assembled for administrative work claims no members."),
+    ),
+};
+
+/**
+ * The Google Workspaces of an application assembled for administrative work,
+ * which reads none.
+ */
+const NO_GOOGLE_WORKSPACES: GoogleWorkspaceClient = {
+  read: () =>
+    Promise.reject(
+      new Error("An application assembled for administrative work reads no Google Workspace."),
     ),
 };
 
@@ -138,6 +160,7 @@ const NO_MEMBERSHIPS: Memberships = {
 async function assembled(
   options: AccessDeskOptions & { readonly delivery?: ServerEnvironmentDelivery },
   memberships: Memberships,
+  googleWorkspaceClient: GoogleWorkspaceClient,
   build?: ApplicationBuildOptions,
 ): Promise<Application> {
   let environment: ServerEnvironment;
@@ -170,6 +193,7 @@ async function assembled(
       .add(
         ResourcesContext.create({
           memberships,
+          googleWorkspaceClient,
           subscriptions: new InMemorySubscriptionRegistry(),
         }),
       )
