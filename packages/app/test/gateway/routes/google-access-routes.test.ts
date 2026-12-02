@@ -14,7 +14,6 @@
 
 import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { OrganizationRole } from "@access-desk/identity-model/generated/accessdesk/identity/values_pb.js";
 
 import { CALLBACK, CHALLENGE, NOAH, givenGoogleAccessRoutes } from "../given/google-access.js";
 import { ACCESS, CLIENT, FakeGoogleOAuth, READING_SCOPES } from "../given/google-oauth.js";
@@ -32,7 +31,7 @@ afterEach(async () => {
 });
 
 describe("The Google access endpoints of the gateway should give the access to a Google Workspace, and", () => {
-  it("send an organization administrator to Google with the read-only scopes, online, for their own account", async () => {
+  it("send a person to Google with the read-only scopes, online, for their own account", async () => {
     const { start } = givenGoogleAccessRoutes(google);
 
     const address = await start();
@@ -53,18 +52,8 @@ describe("The Google access endpoints of the gateway should give the access to a
     expect(asked.code_challenge).not.toBe(CHALLENGE);
   });
 
-  it("refuse to start once the import was confirmed, so no access is granted that the import would reject", async () => {
-    const { askToStart, desk } = givenGoogleAccessRoutes(google);
-    desk.importConfirmed.mockResolvedValue(true);
-
-    expect((await askToStart()).status).toBe(403);
-  });
-
-  it("refuse to start for a person who is not signed in, or not an organization administrator", async () => {
+  it("refuse to start for a person who is not signed in", async () => {
     expect((await givenGoogleAccessRoutes(google).askToStart({}, false)).status).toBe(401);
-    expect(
-      (await givenGoogleAccessRoutes(google, OrganizationRole.MEMBER).askToStart()).status,
-    ).toBe(403);
   });
 
   it("refuse to start without a challenge", async () => {
@@ -158,20 +147,6 @@ describe("The Google access endpoints of the gateway should give the access to a
     }
     sessions.resolve.mockResolvedValue(undefined);
     expect((await complete(address)).status).toBe(401);
-    expect(google.exchanges).toEqual([]);
-  });
-
-  it("refuse to finish once the person stopped administering the organization or the import was confirmed", async () => {
-    const { start, grant, complete, desk } = givenGoogleAccessRoutes(google);
-    const demoted = await start();
-    const confirmed = await start();
-    grant(demoted);
-
-    desk.member.mockResolvedValueOnce(undefined);
-    expect((await complete(demoted)).status).toBe(403);
-    desk.importConfirmed.mockResolvedValue(true);
-    grant(confirmed);
-    expect((await complete(confirmed)).status).toBe(403);
     expect(google.exchanges).toEqual([]);
   });
 

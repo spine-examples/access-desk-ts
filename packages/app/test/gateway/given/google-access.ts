@@ -13,12 +13,8 @@
  */
 
 import { createHash } from "node:crypto";
-import { create } from "@bufbuild/protobuf";
 import { vi } from "vitest";
-import { OrganizationRole } from "@access-desk/identity-model/generated/accessdesk/identity/values_pb.js";
-import { OrganizationMemberSchema } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 
-import type { AccessDesk } from "../../../src/gateway/access-desk.js";
 import { routing } from "../../../src/gateway/routes/route.js";
 import {
   GoogleWorkspaceAuthorization,
@@ -34,37 +30,21 @@ export const VERIFIER = "secret-the-browser-of-the-tests-keeps";
 /** The fingerprint of that secret, which the browser starts with. */
 export const CHALLENGE = createHash("sha256").update(VERIFIER).digest("base64url");
 
-/** The organization administrator of the tests, as their session names them. */
+/** The person of the tests, as their session names them. */
 export const NOAH = {
   id: "person-noah",
   attributes: { email: "noah@acme.example", name: "Noah", organization: "acme" },
 };
 
-/**
- * Creates the Google access endpoints over sessions and a desk that are
- * stand-ins, and a fake Google.
- */
-export function givenGoogleAccessRoutes(
-  google: FakeGoogleOAuth,
-  role: OrganizationRole = OrganizationRole.ADMINISTRATOR,
-) {
+/** Creates the Google access endpoints over sessions that are stand-ins, and a fake Google. */
+export function givenGoogleAccessRoutes(google: FakeGoogleOAuth) {
   const sessions = { resolve: vi.fn().mockResolvedValue({ principal: NOAH }) };
-  const desk = {
-    member: vi
-      .fn()
-      .mockResolvedValue(create(OrganizationMemberSchema, { person: { uuid: NOAH.id }, role })),
-    importConfirmed: vi.fn().mockResolvedValue(false),
-  };
   const authorization = new GoogleWorkspaceAuthorization({
     application: CLIENT,
     callbackUri: CALLBACK,
     endpoints: google.endpoints,
   });
-  const routes = googleAccessRoutes(
-    routing(["https://app.test"], sessions),
-    desk as unknown as AccessDesk,
-    authorization,
-  );
+  const routes = googleAccessRoutes(routing(["https://app.test"], sessions), authorization);
   /** Calls an endpoint, with a session unless told otherwise. */
   const call = async (path: string, body: object, signedIn = true) => {
     const route = routes.find((candidate) => candidate.path === path);
@@ -114,5 +94,5 @@ export function givenGoogleAccessRoutes(
       codeVerifier: VERIFIER,
       ...body,
     });
-  return { sessions, desk, askToStart, start, grant, complete };
+  return { sessions, askToStart, start, grant, complete };
 }

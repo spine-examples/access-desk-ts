@@ -14,22 +14,18 @@
 
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { BrowserAuthRoute } from "@spine-event-engine/server/browser";
-import type { AccessDesk } from "../access-desk.js";
-import { Policy } from "../policy.js";
 import type { OAuthApplication } from "../providers.js";
-import { REFUSED, UNAUTHENTICATED, type Route, type Session } from "./route.js";
+import { REFUSED, UNAUTHENTICATED, type Answer, type Route, type Session } from "./route.js";
 
 /**
  * Creates the endpoints for getting access at Google to an organization's
  * Google Workspace.
  *
  * @param route Creates an endpoint.
- * @param desk Checks who may get the access.
  * @param authorization The authorization at Google.
  */
 export function googleAccessRoutes(
   route: Route,
-  desk: AccessDesk,
   authorization: GoogleWorkspaceAuthorization,
 ): BrowserAuthRoute[] {
   return [
@@ -37,25 +33,24 @@ export function googleAccessRoutes(
      * Starts getting the access to the Google Workspace of the session's
      * organization.
      *
-     * Needs the session of an organization administrator. Send
+     * Needs the session of a person in an organization. Send
      * `{ codeChallenge }`, as `/auth/external/start` takes it.
      *
      * Answers `200` with `{ authorizationUrl }`. Answers `401` without a
-     * session, and `403` for a person who is not an organization
-     * administrator, an import that was confirmed, or a missing
-     * `codeChallenge`.
+     * session, and `403` for a person who belongs to no organization, or a
+     * missing `codeChallenge`.
      */
-    route("/auth/google/access/start", async (body, session) => {
+    route("/auth/google/access/start", (body, session) => {
       if (session === undefined) {
-        return UNAUTHENTICATED;
+        return Promise.resolve(UNAUTHENTICATED);
       }
       const { codeChallenge } = body;
-      const authorizing = await authorizingOf(desk, session);
+      const authorizing = authorizingOf(session);
       if (authorizing === undefined || typeof codeChallenge !== "string") {
-        return REFUSED;
+        return Promise.resolve(REFUSED);
       }
       const authorizationUrl = authorization.start(authorizing, codeChallenge);
-      return [200, { authorizationUrl }];
+      return Promise.resolve<Answer>([200, { authorizationUrl }]);
     }),
 
     /**
@@ -74,7 +69,7 @@ export function googleAccessRoutes(
         return UNAUTHENTICATED;
       }
       const { state, code, codeVerifier } = body;
-      const authorizing = await authorizingOf(desk, session);
+      const authorizing = authorizingOf(session);
       if (
         authorizing === undefined ||
         typeof state !== "string" ||
@@ -96,20 +91,10 @@ export function googleAccessRoutes(
   ];
 }
 
-/**
- * Finds the organization administrator a session stands for, when they may
- * get the access.
- *
- * Nobody may once the import was confirmed, so no access is granted that the
- * import would reject.
- */
-async function authorizingOf(desk: AccessDesk, session: Session): Promise<Authorizing | undefined> {
+/** Finds the person a session stands for, in the organization they belong to. */
+function authorizingOf(session: Session): Authorizing | undefined {
   const { person, organization } = session;
-  if (
-    organization === undefined ||
-    !(await Policy.mayReadGoogleWorkspace(desk, person.id, organization)) ||
-    (await desk.importConfirmed(organization))
-  ) {
+  if (organization === undefined) {
     return undefined;
   }
   return { person: person.id.uuid, email: person.email.value, organization: organization.value };
@@ -151,7 +136,7 @@ const GOOGLE_ISSUERS: ReadonlySet<string> = new Set([
   "accounts.google.com",
 ]);
 
-/** The time an organization administrator has to grant the access at Google. */
+/** The time a person has to grant the access at Google. */
 const PENDING_MS = 10 * 60 * 1000; // 10 minutes.
 
 /** The longest the exchange of a code for the access takes, in milliseconds. */
@@ -161,17 +146,17 @@ const EXCHANGE_MS = 10_000;
 export interface GoogleWorkspaceAuthorizationOptions {
   /** The registration of Access Desk with Google. */
   readonly application: OAuthApplication;
-  /** The HTTPS address of the page Google sends the organization administrator back to. */
+  /** The HTTPS address of the page Google sends the person back to. */
   readonly callbackUri: string;
   /** The addresses of Google's OAuth 2.0 server. Google's own when left out. */
   readonly endpoints?: GoogleOAuthEndpoints;
 }
 
-/** An organization administrator who lets the import of their organization read its Workspace. */
+/** A person who lets the import of their organization read its Workspace. */
 export interface Authorizing {
-  /** The identifier of the organization administrator. */
+  /** The identifier of the person. */
   readonly person: string;
-  /** The email address the organization administrator signed in with. */
+  /** The email address the person signed in with. */
   readonly email: string;
   /** The identifier of the organization. */
   readonly organization: string;
@@ -199,7 +184,7 @@ export interface AccessRefused {
   readonly kind: "refused";
 }
 
-/** The outcome of an organization administrator's answer at Google. */
+/** The outcome of a person's answer at Google. */
 export type WorkspaceAccess = AccessGranted | AccessNotGranted | AccessRefused;
 
 /** An authorization under way, from the start until Google's answer. */
@@ -221,7 +206,7 @@ interface Pending extends Authorizing {
 export class GoogleWorkspaceAuthorization {
   /** The registration of Access Desk with Google. */
   readonly #application: OAuthApplication;
-  /** The address of the page Google sends the organization administrator back to. */
+  /** The address of the page Google sends the person back to. */
   readonly #callbackUri: string;
   /** The addresses of Google's OAuth 2.0 server. */
   readonly #endpoints: GoogleOAuthEndpoints;
@@ -230,7 +215,7 @@ export class GoogleWorkspaceAuthorization {
 
   /**
    * @param options The registration of Access Desk with Google, and the page
-   *   Google sends the organization administrator back to.
+   *   Google sends the person back to.
    */
   constructor(options: GoogleWorkspaceAuthorizationOptions) {
     this.#application = options.application;
@@ -241,10 +226,10 @@ export class GoogleWorkspaceAuthorization {
   /**
    * Starts an authorization.
    *
-   * @param authorizing The organization administrator, and their organization.
+   * @param authorizing The person, and their organization.
    * @param browserChallenge The SHA-256, in base64url without padding, of a
    *   secret the browser keeps.
-   * @returns The address at Google to send the organization administrator to.
+   * @returns The address at Google to send the person to.
    */
   start(authorizing: Authorizing, browserChallenge: string): string {
     const now = Date.now();
@@ -293,7 +278,7 @@ export class GoogleWorkspaceAuthorization {
    * @param state The `state` Google sent back.
    * @param code The code Google sent back.
    * @param browserVerifier The secret whose SHA-256 was sent at the start.
-   * @param authorizing The organization administrator who brings the answer,
+   * @param authorizing The person who brings the answer,
    *   and their organization.
    * @returns The access, the scopes not granted, or a refusal.
    */
