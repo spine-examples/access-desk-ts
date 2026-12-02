@@ -35,15 +35,35 @@ import {
   AccessRequestSubmissionFailedSchema,
   AccessRequestSubmittedSchema,
 } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/events_pb.js";
-import { OrganizationMemberAddedSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/events_pb.js";
 import {
-  ResourceClosedForRequestsSchema,
-  ResourceOpenedForRequestsSchema,
-} from "@access-desk/resources-model/generated/accessdesk/resources/resource/events_pb.js";
+  MemberAddedSchema,
+  OrganizationCreatedSchema,
+} from "@access-desk/resources-model/generated/accessdesk/resources/organization/events_pb.js";
 import {
   ResourceRegisteredSchema,
   ResourceRegistrationFailedSchema,
 } from "@access-desk/resources-model/generated/accessdesk/resources/resource/resource_registration_events_pb.js";
+import {
+  MemberRegisteredSchema,
+  MemberRegistrationFailedSchema,
+  MemberRegistrationStartedSchema,
+  MemberResolvedSchema,
+} from "@access-desk/resources-model/generated/accessdesk/resources/organization/member_registration_events_pb.js";
+import {
+  OrganizationImportedSchema,
+  OrganizationImportPreparedSchema,
+  OrganizationImportConfirmedSchema,
+  OrganizationMembersImportCompletedSchema,
+  OrganizationMemberImportedSchema,
+  OrganizationMemberNotImportedSchema,
+  OrganizationResourceImportedSchema,
+  OrganizationResourceNotImportedSchema,
+  OrganizationResourcesImportCompletedSchema,
+} from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/events_pb.js";
+import {
+  ResourceClosedForRequestsSchema,
+  ResourceOpenedForRequestsSchema,
+} from "@access-desk/resources-model/generated/accessdesk/resources/resource/events_pb.js";
 import {
   approveExtension,
   awaitGrantIssued,
@@ -68,10 +88,22 @@ import {
   builtResources,
   closeResourcesBlackBoxes,
   loadResourcesContext,
+  memberships,
   resourcesBlackBox,
 } from "../given/resources-context.js";
-import { addOrganizationMember, createOrganization } from "../organization/given/organization.js";
-import { closeResource, openResource, registerResource } from "../resource/given/resource.js";
+import { registerMember } from "../organization/given/member-registration.js";
+import { addMember, createOrganization } from "../organization/given/organization.js";
+import {
+  importedMember,
+  importedResource,
+  importOrganization,
+} from "../organization/import/given/organization-import.js";
+import {
+  closeResource,
+  openResource,
+  registerAndAwaitResource,
+  registerResource,
+} from "../resource/given/resource.js";
 import {
   awaitEntries,
   awaitEntry,
@@ -89,18 +121,78 @@ beforeAll(loadResourcesContext, 30_000);
 afterEach(closeResourcesBlackBoxes);
 
 describe("AuditEntryProjection should", () => {
-  it("on 'OrganizationMemberAdded' record who became a member", async () => {
+  it("on 'OrganizationCreated' record the organization in nobody's name", async () => {
+    const box = await resourcesBlackBox();
+    const scope = box.onBehalfOf(actor);
+
+    await createOrganization(scope);
+
+    const { entry, event } = await awaitEntry(box, scope, OrganizationCreatedSchema);
+    expect(event.name).toBe("Acme");
+    expect(entry.actor).toBeUndefined();
+    expect(entry.resource).toBeUndefined();
+  });
+
+  it("on the registration of the first organization administrator record it in nobody's name", async () => {
+    const box = await resourcesBlackBox();
+    const scope = box.onBehalfOf(actor);
+    await createOrganization(scope);
+
+    await registerMember(scope, "olivia@acme.example", OrganizationRole.ADMINISTRATOR);
+
+    for (const schema of [
+      MemberRegistrationStartedSchema,
+      MemberResolvedSchema,
+      MemberAddedSchema,
+      MemberRegisteredSchema,
+    ]) {
+      const { entry } = await awaitEntry(box, scope, schema);
+      expect(entry.actor, schema.typeName).toBeUndefined();
+    }
+  });
+
+  it("on the registration of a member record the organization administrator who registers the person", async () => {
+    const box = await resourcesBlackBox();
+    const administrator = box.onBehalfOf("noah");
+    await createOrganization(administrator);
+
+    await registerMember(administrator, "maya@acme.example", OrganizationRole.MEMBER, "noah");
+
+    const maya = memberships.personOf("maya@acme.example");
+    const registered = await awaitEntry(box, administrator, MemberRegisteredSchema);
+    expect(registered.event.person?.uuid).toBe(maya);
+    expect(registered.entry.actor?.uuid).toBe("noah");
+    const started = await awaitEntry(box, administrator, MemberRegistrationStartedSchema);
+    expect(started.entry.actor?.uuid).toBe("noah");
+    const resolved = await awaitEntry(box, administrator, MemberResolvedSchema);
+    expect(resolved.event.person?.uuid).toBe(maya);
+    expect(resolved.entry.actor?.uuid).toBe("noah");
+  });
+
+  it("on 'MemberAdded' record who became a member", async () => {
     const box = await resourcesBlackBox(testClock());
     const administrator = box.onBehalfOf("noah");
     await createOrganization(administrator);
 
-    await addOrganizationMember(administrator, "maya", OrganizationRole.MEMBER, "noah");
+    await addMember(administrator, "maya", OrganizationRole.MEMBER, "noah");
 
-    const { entry, event } = await awaitEntry(box, administrator, OrganizationMemberAddedSchema);
+    const { entry, event } = await awaitEntry(box, administrator, MemberAddedSchema);
     expect(event.person?.uuid).toBe("maya");
     expect(entry.when).toEqual(minutesIn(0));
     expect(entry.actor?.uuid).toBe("noah");
     expect(entry.resource).toBeUndefined();
+  });
+
+  it("on 'MemberRegistrationFailed' record which organization administrator could not register the person", async () => {
+    const box = await resourcesBlackBox();
+    const administrator = box.onBehalfOf("noah");
+    await createOrganization(administrator);
+    memberships.belongTo("maya@acme.example", "globex");
+
+    await registerMember(administrator, "maya@acme.example", OrganizationRole.MEMBER, "noah");
+
+    const { entry } = await awaitEntry(box, administrator, MemberRegistrationFailedSchema);
+    expect(entry.actor?.uuid).toBe("noah");
   });
 
   it("on 'ResourceRegistered' record which resource was registered", async () => {
@@ -132,6 +224,63 @@ describe("AuditEntryProjection should", () => {
     const { entry, event } = await awaitEntry(box, administrator, ResourceRegistrationFailedSchema);
     expect(event.id?.uuid).toBe("ledger-2");
     expect(entry).toMatchObject({ resource: { uuid: "ledger-2" }, actor: { uuid: "noah" } });
+  });
+
+  it("on the import of an organization record who imports it, and the resources imported or not", async () => {
+    const box = await resourcesBlackBox();
+    const administrator = box.onBehalfOf("person-olivia");
+    await createOrganization(administrator);
+    await registerAndAwaitResource(box, administrator, "ledger", { name: "Payroll" });
+    memberships.belongTo("noah@globex.example", "globex");
+
+    await importOrganization(
+      administrator,
+      "person-olivia",
+      [importedMember("maya@acme.example"), importedMember("noah@globex.example")],
+      [importedResource("vpn", "VPN"), importedResource("payroll", "PAYROLL")],
+    );
+
+    for (const schema of [
+      OrganizationImportPreparedSchema,
+      OrganizationImportConfirmedSchema,
+      OrganizationMemberImportedSchema,
+      OrganizationMemberNotImportedSchema,
+      OrganizationMembersImportCompletedSchema,
+      OrganizationResourcesImportCompletedSchema,
+      OrganizationImportedSchema,
+    ]) {
+      const { entry } = await awaitEntry(box, administrator, schema);
+      expect(entry.actor?.uuid, schema.typeName).toBe("person-olivia");
+      expect(entry.resource, schema.typeName).toBeUndefined();
+    }
+    const imported = await awaitEntry(box, administrator, OrganizationResourceImportedSchema);
+    expect(imported.entry).toMatchObject({
+      actor: { uuid: "person-olivia" },
+      resource: { uuid: "vpn" },
+    });
+    const notImported = await awaitEntry(box, administrator, OrganizationResourceNotImportedSchema);
+    expect(notImported.entry).toMatchObject({
+      actor: { uuid: "person-olivia" },
+      resource: { uuid: "payroll" },
+    });
+  });
+
+  it("on 'OrganizationImported' record who imported the organization", async () => {
+    const box = await resourcesBlackBox(testClock());
+    const administrator = box.onBehalfOf("person-olivia");
+    await createOrganization(administrator);
+
+    await importOrganization(
+      administrator,
+      "person-olivia",
+      [importedMember("maya@acme.example")],
+      [importedResource("ledger", "Ledger")],
+    );
+
+    const { entry, event } = await awaitEntry(box, administrator, OrganizationImportedSchema);
+    expect(event).toMatchObject({ importedBy: { uuid: "person-olivia" } });
+    expect(entry.actor?.uuid).toBe("person-olivia");
+    expect(entry.resource).toBeUndefined();
   });
 
   it("on 'ResourceOpenedForRequests' and 'ResourceClosedForRequests' keep each opening and closing apart", async () => {
@@ -444,7 +593,10 @@ describe("AuditEntryProjection should", () => {
     try {
       await scope.postEvent(
         ResourceRegisteredSchema,
-        create(ResourceRegisteredSchema, { id: { uuid: "ledger" } }),
+        create(ResourceRegisteredSchema, {
+          id: { uuid: "ledger" },
+          organization: { value: "acme" },
+        }),
       );
 
       expect(logged).toHaveBeenCalledWith(
