@@ -20,8 +20,6 @@
     "delivery": "node --env-file-if-exists=../../.env dist/src/delivery/main.js",
     "gateway": "node --env-file-if-exists=../../.env dist/src/gateway/main.js",
     "register-tenant": "node --env-file-if-exists=../../.env scripts/administration/register-tenant.mjs",
-    "create-organization": "node --env-file-if-exists=../../.env scripts/administration/create-organization.mjs",
-    "register-organization-administrator": "node --env-file-if-exists=../../.env scripts/administration/register-organization-administrator.mjs",
     "session-key": "node scripts/session-key.mjs"
   },
   "dependencies": {

@@ -38,7 +38,7 @@ import {
   Storage,
   TenantRegistration,
   TenantRegistrationRefused,
-} from "../dist/src/index.js";
+} from "../../dist/src/index.js";
 
 const [organization] = process.argv.slice(2);
 if (organization === undefined) {
