@@ -155,6 +155,11 @@ export async function givenStorageWithTenants(): Promise<ServerStorage> {
   return storage;
 }
 
+/** The Google of a test that reads no Google Workspace, so that no test reaches the real one. */
+const NO_GOOGLE: GoogleWorkspaceClient = {
+  read: () => Promise.reject(new Error("The test reads no Google Workspace.")),
+};
+
 /**
  * Starts both application contexts on a free port, without creating an organization.
  *
@@ -172,7 +177,7 @@ export async function givenServer(
   const assembled = await app.AccessDesk.assemble({
     server: () => url,
     storage: await app.Storage.openServer(kept.settings),
-    ...(googleWorkspaceClient === undefined ? {} : { googleWorkspaceClient }),
+    googleWorkspaceClient: googleWorkspaceClient ?? NO_GOOGLE,
   });
   const server = await Server.atPort(0, {
     services: { readerAdmission: "trusted-network" },

@@ -24,7 +24,6 @@ import {
 import type { StorageFactory } from "@spine-event-engine/storage";
 import { IdentityContext } from "@access-desk/identity-server";
 import {
-  RemoteGoogleWorkspaceClient,
   ResourcesContext,
   type GoogleWorkspaceClient,
   type Memberships,
@@ -62,7 +61,7 @@ export interface AccessDeskServerOptions extends AccessDeskOptions {
    */
   readonly delivery?: ServerEnvironmentDelivery;
   /** The client of Google Workspace that reads the data of organizations. */
-  readonly googleWorkspaceClient?: GoogleWorkspaceClient;
+  readonly googleWorkspaceClient: GoogleWorkspaceClient;
 }
 
 /** The assembled application. */
@@ -98,11 +97,7 @@ export const AccessDesk = {
     const memberships = ReachedMemberships.through(options.server);
     let application: Application;
     try {
-      application = await assembled(
-        options,
-        memberships,
-        options.googleWorkspaceClient ?? new RemoteGoogleWorkspaceClient(),
-      );
+      application = await assembled(options, memberships, options.googleWorkspaceClient);
     } catch (error) {
       return abandon(error, [memberships]);
     }

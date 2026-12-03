@@ -44,9 +44,11 @@ import {
 } from "./given/hosted.js";
 import {
   givenNoahAdded,
+  givenNoahRegisteredIn,
   givenNoahSignedIn,
   NOAH,
   NOAHS_ACCOUNT,
+  noahsFailedRegistrationIn,
   noahsMembership,
 } from "./given/person.js";
 
@@ -187,6 +189,22 @@ describe("The assembled application should", () => {
 
     expect((await noahsMembership(hosted))?.person?.uuid).toBe(person);
     expect((await organizationView(hosted, acme))?.member).toHaveLength(1);
+  });
+
+  it("fail to register a person in a second organization, as the Identity bounded context answers that the first claimed them", async () => {
+    const hosted = await givenServer();
+    server = hosted;
+    const acme = create(OrganizationIdSchema, { value: "acme" });
+    const globex = create(OrganizationIdSchema, { value: "globex" });
+    await givenOrganization(hosted, acme);
+    await givenOrganization(hosted, globex);
+    await givenNoahAdded(hosted, OrganizationRole.MEMBER);
+    await noahsMembership(hosted);
+
+    await givenNoahRegisteredIn(hosted, globex);
+
+    expect(await noahsFailedRegistrationIn(hosted, globex)).toBe(true);
+    expect((await organizationView(hosted, globex))?.member).toEqual([]);
   });
 
   it("read an organization's Google Workspace with the access the command carries", async () => {
