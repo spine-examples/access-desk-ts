@@ -240,9 +240,16 @@ export class OrganizationImportProcessManager extends ProcessManager<
       throw OrganizationImportNotPrepared.create({ id: this.id });
     }
     const { confirmedBy } = command;
-    this.update((state) => {
-      state.confirmedBy = confirmedBy;
-    });
+    const prepared = new Set(
+      organization.member.map(({ emailAddress }) => addressOf(emailAddress)),
+    );
+    const unknown = command.member.find((email) => !prepared.has(addressOf(email)));
+    if (unknown !== undefined) {
+      throw new Error(
+        `The confirmation names ${unknown.value}, whom the preparation of the import does not hold.`,
+      );
+    }
+    const resources = this.#chosen(organization, command);
     const included = new Set(command.member.map((email) => addressOf(email)));
     const members = organization.member
       .filter(({ emailAddress }) => included.has(addressOf(emailAddress)))
@@ -253,8 +260,8 @@ export class OrganizationImportProcessManager extends ProcessManager<
           status: OrganizationImport_Status.TO_IMPORT,
         }),
       );
-    const resources = this.#chosen(organization, command);
     this.update((state) => {
+      state.confirmedBy = confirmedBy;
       state.member = members;
       state.resource = resources;
     });
@@ -281,8 +288,19 @@ export class OrganizationImportProcessManager extends ProcessManager<
     );
     for (const type of choices.resourceType) {
       const name = type.name?.value ?? "";
-      if (types.has(name)) {
-        types.set(name, type.setting);
+      if (!types.has(name)) {
+        throw new Error(
+          `The confirmation sets the type ${name}, which the preparation of the import does not offer.`,
+        );
+      }
+      types.set(name, type.setting);
+    }
+    const candidates = new Set(organization.resource.map((resource) => resource.id?.uuid ?? ""));
+    for (const id of picked.keys()) {
+      if (!candidates.has(id)) {
+        throw new Error(
+          `The confirmation names the resource ${id}, which the preparation of the import does not hold.`,
+        );
       }
     }
     const resources: OrganizationImport_Resource[] = [];
@@ -291,6 +309,11 @@ export class OrganizationImportProcessManager extends ProcessManager<
       if (choice === undefined) {
         continue;
       }
+      if (choice.type.case === "imported" && !types.has(choice.type.value.value)) {
+        throw new Error(
+          `The confirmation imports the resource ${candidate.id?.uuid ?? ""} as the type ${choice.type.value.value}, which the preparation of the import does not offer.`,
+        );
+      }
       const setting =
         choice.type.case === "own"
           ? choice.type.value
@@ -298,7 +321,9 @@ export class OrganizationImportProcessManager extends ProcessManager<
             ? types.get(choice.type.value.value)
             : undefined;
       if (setting === undefined) {
-        continue;
+        throw new Error(
+          `The confirmation imports the resource ${candidate.id?.uuid ?? ""} with no setting.`,
+        );
       }
       resources.push(
         create(OrganizationImport_ResourceSchema, {
@@ -375,7 +400,7 @@ export class OrganizationImportProcessManager extends ProcessManager<
     const index = this.state.member.findIndex(
       (member) =>
         member.status === OrganizationImport_Status.TO_IMPORT &&
-        member.emailAddress?.value === address,
+        addressOf(member.emailAddress) === address,
     );
     return index < 0 ? undefined : index;
   }

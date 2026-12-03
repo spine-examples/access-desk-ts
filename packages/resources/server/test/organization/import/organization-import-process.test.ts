@@ -64,7 +64,6 @@ import {
   importedResource,
   importedOrganization,
   confirmImport,
-  GROUP,
   groupType,
   importOrganization,
   prepareImport,
@@ -332,7 +331,7 @@ describe("OrganizationImportProcessManager should", () => {
       );
 
       await confirmImport(scope, "person-olivia", {
-        members: ["Noah@Acme.example", "stranger@elsewhere.example"],
+        members: ["Noah@Acme.example"],
         resources: ["vpn"],
       });
 
@@ -375,7 +374,7 @@ describe("OrganizationImportProcessManager should", () => {
       await confirmed.cancel();
     });
 
-    it("leave out a resource chosen as a type the import does not offer, whatever setting it is given", async () => {
+    it("leave the import unconfirmed when the confirmation names a person, a resource, or a type the preparation does not hold", async () => {
       const box = await resourcesBlackBox();
       const scope = box.onBehalfOf(actor);
       await createOrganization(scope);
@@ -388,7 +387,14 @@ describe("OrganizationImportProcessManager should", () => {
           [importedResource("payroll", "Payroll"), importedResource("vpn", "VPN")],
         ),
       );
-
+      await confirmImport(scope, "person-olivia", {
+        members: ["noah@acme.example", "stranger@elsewhere.example"],
+        resources: ["vpn"],
+      });
+      await confirmImport(scope, "person-olivia", {
+        members: ["noah@acme.example"],
+        resources: ["vpn", "unknown"],
+      });
       await scope.post(
         ConfirmOrganizationImportSchema,
         create(ConfirmOrganizationImportSchema, {
@@ -396,15 +402,19 @@ describe("OrganizationImportProcessManager should", () => {
           confirmedBy: { uuid: "person-olivia" },
           member: [{ value: "noah@acme.example" }],
           resource: [
-            { id: { uuid: "payroll" }, type: { case: "imported", value: { value: "drive" } } },
-            { id: { uuid: "vpn" }, type: { case: "imported", value: GROUP.name ?? { value: "" } } },
+            { id: { uuid: "vpn" }, type: { case: "imported", value: { value: "drive" } } },
           ],
           resourceType: [{ name: { value: "drive" }, setting: groupType(14).setting }],
         }),
       );
 
+      await confirmImport(scope, "person-olivia", {
+        members: ["noah@acme.example"],
+        resources: ["payroll"],
+      });
+
       expect((await confirmed.waitFor(box)).resource.map((resource) => resource.id?.uuid)).toEqual([
-        "vpn",
+        "payroll",
       ]);
       await confirmed.cancel();
     });
