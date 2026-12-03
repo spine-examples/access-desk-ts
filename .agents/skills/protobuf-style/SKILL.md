@@ -15,7 +15,8 @@ Conventions for every `.proto` in
 
 1. `/* */` copyright header block.
 2. blank line, then `syntax = "proto3";`
-3. blank line, then `package accessdesk.<context>;`
+3. blank line, then `package accessdesk.<context>;`, with the folder added for a
+   file in a sub-folder: `package accessdesk.resources.organization.import;`
 4. blank line, then imports — one per line (`google/...` first, then `spine/...`
    and cross-file `accessdesk/...`).
 5. blank line, then `option (type_url_prefix) = "type.accessdesk";`
@@ -60,13 +61,14 @@ Use `//` line comments (never `/* */`). Document every message and every field.
 Describe only the domain meaning. Do not mention handlers, entity kinds,
 routing, storage, queries, clients, generation, or why a field exists for an
 implementation. Prefer one short sentence. Add more only for a business rule
-that is not clear from the type and field names.
+that is not clear from the type and field names. The wording follows the
+`write-docs` skill.
 
 ```proto
 // Creates an organization for members and resources.
 message CreateOrganization {
 
-    // The organization identifier.
+    // The ID of the organization to create.
     OrganizationId id = 1;
 }
 ```
@@ -91,17 +93,48 @@ message CreateOrganization {
 - Group a command/event with the aggregate that handles/emits it (`AddResource`
   and `ResourceAdded` are the Organization's, so they live in `organization/`'s
   `commands.proto` and `events.proto`). Shared `identifiers.proto` and
-  `values.proto` at the package root are the only unprefixed top-level files.
-- **Where an enum lives.** A plain enum goes in the general shared file with the
+  `values.proto` at the package root are the only unprefixed top-level files,
+  apart from the file of a foreign system described below.
+- **Value objects stay at the root.** A top-level value object goes to the root
+  `values.proto`, `ImportedOrganization` of the organization import included. A
+  foreign system the context reads, such as Google Workspace, gets a root file
+  named after it (`google_workspace.proto`).
+- **The file of an enum.** A plain enum goes in the general shared file with the
   value objects it serves (`values.proto`). Give an enum a separate file only when
   it is _special_ — carrying custom options and helper logic. Rule of
-  thumb: options → separate file; optionless → the general file.
-- **Nested messages.** A value message used only as the repeated element of one
-  entity's state (a queue's task, a list's row) is declared **inside** that state
-  message, not at package top level. Generated TS names it `Parent_Child` with
-  schema `Parent_ChildSchema`; its type URL becomes `pkg.Parent.Child`. Keep a
-  message top-level when more than one entity uses it, or when it is a
-  command/event/rejection field shared across files.
+  thumb: options → separate file; optionless → the general file. An enum that
+  lists what Access Desk supports, such as `ImportService`, is a top-level
+  type even when one message uses it.
+- **Nested messages.** A value that is a part of one message is declared
+  **inside** it, and its name does not repeat the parent: the parts of
+  `ImportedOrganization` are `ImportedOrganization.Member`, `.ResourceType`, and
+  `.Resource`, not `ImportedMember` or `ResourceCandidate`; a choice in a
+  command is `ConfirmOrganizationImport.Resource`; a row of an entity's state
+  is `OrganizationImport.Resource`. Nest deeper when a part has parts of its
+  own: the maximum duration and sensitivity form the
+  `ImportedOrganization.ResourceSetting.Policy`. A part stays nested even when
+  other messages hold it, as a confirmation and an import's state hold
+  `ImportedOrganization.ResourceSetting` by its full name. Generated TS names it
+  `Parent_Child` with schema `Parent_ChildSchema`; its type URL becomes
+  `pkg.Parent.Child`. Another message may still use a nested value by its full
+  name. An enum both events and a view use stays top-level too.
+- **Identifiers are of entities only.** `identifiers.proto` holds the IDs of
+  aggregates, process managers, and projections. A value that only tells apart
+  the parts of one message, such as the name of an imported type of resource, is
+  a nested value object of that message (`ImportedOrganization.ResourceType.Name`).
+- **One concept, one message.** A message that repeats an existing one under
+  another name is not added: a confirmation carries the types with the chosen
+  settings as `ImportedOrganization.ResourceType`, the same field name
+  `resource_type` included, not a `TypeSetting` of its own. The options of a
+  `oneof` are named as a pair of the same kind, such as `imported` and `own`.
+- **A `oneof` that must hold a value says so** with `option (choice).required = true;`
+  as its first line, and its docs describe no case where none is set. The
+  deprecated `(is_required)` is not used.
+- **The place of a nested type.** Right under the field that first uses it:
+  `ImportedOrganization.Member` under `member`,
+  `ConfirmOrganizationImport.Resource` under `resource`. A type only nested
+  types use goes right after the last of them, as `OrganizationImport.Status`
+  follows `Member` and `Resource`.
 
 ## Field naming & order
 
@@ -117,6 +150,8 @@ message CreateOrganization {
   `ResourceRegistrationRequested`, `CreateResource`, the state, the created
   event) shares the same order. While a contract is not
   deployed, renumber freely to keep the order sensible.
+- **The act first, the actor last.** The person who acted, such as `prepared_by` or
+  `confirmed_by`, is the last field, after what happened and when.
 
 ## Message & field options
 

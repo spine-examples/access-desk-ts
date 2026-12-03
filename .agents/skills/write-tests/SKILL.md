@@ -1,7 +1,8 @@
 ---
 name: write-tests
 description: >
-  Add or change server-side tests under `packages/*/server/test`. Use whenever
+  Add or change tests under `packages/*/server/test` and `packages/app/test`.
+  Use whenever
   writing a `BlackBox` test for an aggregate, projection, or process manager,
   laying out a context's test files and `given/`, asserting an emitted
   event or a business rejection, or deciding between an isolated and an
@@ -48,6 +49,13 @@ reads. The context-wide fixture lives in `test/given/`:
 Fixtures are not helpers: a fixture knows the domain (it seeds an organization,
 posts a request), whereas a helper (below) knows nothing about it.
 
+**A test file holds only its `describe` and `it` blocks and their setup and
+teardown hooks.** Every function or constant that arranges a test, acts in it,
+or reads its outcome — a command a test gives, a request it builds, a stand-in
+it configures, the data it reads with — lives in a `given/` file, even when only
+one test file uses it. The same holds for the tests of the `app` package under
+`packages/app/test`.
+
 ## Helpers
 
 A **helper** is a generic, domain-agnostic utility — it arranges no domain
@@ -78,7 +86,11 @@ rejection through the post outcome.
 
 Aggregate and projection tests **post the entity's commands directly**,
 bypassing the process manager, so the handler is exercised alone with an
-already-valid input. Drive a projection by posting the aggregate command that
+already-valid input. A command that a process gives, such as `CreateResource`
+or `JoinOrganization`, is the exception: the test starts the process instead,
+because a process that never started reacts to the outcome with an invalid
+result. Such a command is given directly only after the process ran, to
+repeat a delivery, as `createResourceAgain` does. Drive a projection by posting the aggregate command that
 emits the event it subscribes to. These isolated tests carry every
 single-handler rule and rejection.
 
@@ -103,14 +115,14 @@ process can reach:
   deletes the half-created resource and reports failure), or a second successful
   flow (e.g. an extension/renewal instead of a first grant).
 
-Keep it to the smallest set that reaches every distinct outcome — two in the
-current model (happy path + one alternate). Do not re-test aggregate rules or
-single-handler rejections here; those live in the isolated tests.
+Keep it to the smallest set that reaches every distinct outcome. Do not
+re-test aggregate rules or single-handler rejections here; those live in the
+isolated tests.
 
 ## Runner
 
 `vitest.config.ts` sets `fileParallelism: false` and 30s timeouts because each
 `BlackBox` test starts a separate in-process server — keep them. Every test
-keeps its data in PostgreSQL, so the server `ACCESS_DESK_DATABASE_*` names must
-be running. Give every query a
+keeps its data in PostgreSQL, so the server that `ACCESS_DESK_DATABASE_*` names
+must be running. Give every query a
 fixed id and reach for `box.eventually` only for genuinely asynchronous reads.
