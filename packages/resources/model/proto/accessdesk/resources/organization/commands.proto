@@ -30,8 +30,7 @@ message CreateOrganization {
     // The organization's ID.
     accessdesk.identity.OrganizationId id = 1 [(validate) = true];
 
-    // The human-readable organization name, unique across organizations and
-    // compared case-insensitively.
+    // The human-readable name of the organization.
     string name = 2 [(required) = true];
 }
 

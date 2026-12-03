@@ -30,8 +30,7 @@ message Organization {
     // Identifies the organization.
     accessdesk.identity.OrganizationId id = 1 [(validate) = true];
 
-    // The organization's display name, unique across organizations and compared
-    // case-insensitively.
+    // The human-readable name of the organization.
     string name = 2 [(required) = true];
 
     // The people who belong to the organization.
@@ -49,8 +48,7 @@ message OrganizationView {
     // Identifies the organization.
     accessdesk.identity.OrganizationId id = 1 [(validate) = true];
 
-    // The organization's display name, unique across organizations and compared
-    // case-insensitively.
+    // The human-readable name of the organization.
     string name = 2 [(required) = true, (column) = true];
 
     // The people who belong to the organization.
