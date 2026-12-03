@@ -12,6 +12,7 @@
  * and limitations under the License.
  */
 
+import type { TenantIndex } from "@spine-event-engine/server";
 import { Client } from "pg";
 
 import type { ServerStorage } from "./hosted.js";
@@ -82,7 +83,7 @@ export function outOfReach(storage: ServerStorage): ServerDatabases {
  * @returns The number of its tenants in the index.
  */
 export async function keptTimes(
-  index: { all(): Promise<readonly { kind: { case?: string; value?: unknown } }[]> },
+  index: Pick<TenantIndex, "all">,
   organization: string,
 ): Promise<number> {
   const tenants = await index.all();
