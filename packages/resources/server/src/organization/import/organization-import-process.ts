@@ -596,11 +596,16 @@ export class OrganizationImportProcessManager extends ProcessManager<
     return [notImported, ...this.#afterResources(draft)];
   }
 
-  /** Records that the organization was imported. */
+  /**
+   * Records that the organization was imported.
+   */
   @React
   onOrganizationResourcesImportCompleted(
     _event: OrganizationResourcesImportCompleted,
-  ): OrganizationImported {
+  ): OrganizationImported | undefined {
+    if (this.state.whenImported !== undefined) {
+      return undefined;
+    }
     const whenImported = Time.currentTime();
     this.update((state) => {
       state.whenImported = whenImported;

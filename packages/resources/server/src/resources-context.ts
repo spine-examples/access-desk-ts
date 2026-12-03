@@ -215,7 +215,10 @@ export const ResourcesContext = {
       .route(MemberAlreadyRegisteredSchema, (rejection) => askingImport(rejection.invoker))
       .route(MemberRegistrationFailedSchema, (event) => askingImport(event.invoker))
       .route(ResourceRegisteredSchema, (event) => askingImport(event.invoker))
-      .route(ResourceRegistrationFailedSchema, (event) => askingImport(event.invoker));
+      .route(ResourceRegistrationFailedSchema, (event) => askingImport(event.invoker))
+      .route(OrganizationResourcesImportCompletedSchema, (event) =>
+        event.id === undefined ? [] : [event.id],
+      );
     const resourceRegistrationProcmanRouting = EventRouting.create<ResourceId>()
       .route(ResourceAddedSchema, (event) =>
         event.resourceId === undefined ? [] : [event.resourceId],

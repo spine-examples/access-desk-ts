@@ -802,6 +802,41 @@ describe("OrganizationImportProcessManager should", () => {
     });
   });
 
+  describe("react on 'OrganizationResourcesImportCompleted', and", () => {
+    it("record nothing for a completion delivered again", async () => {
+      const box = await resourcesBlackBox();
+      const scope = box.onBehalfOf(actor);
+      await createOrganization(scope);
+      const completed = await recordEvents(scope, OrganizationResourcesImportCompletedSchema);
+      const done = await recordEvents(scope, OrganizationImportedSchema);
+      await importOrganization(
+        scope,
+        "person-olivia",
+        [importedMember("noah@acme.example")],
+        [importedResource("vpn", "VPN")],
+      );
+      const completion = await completed.waitFor(box);
+      const first = await done.waitFor(box);
+      const again = await recordEvents(scope, OrganizationImportedSchema);
+
+      await scope.postEvent(OrganizationResourcesImportCompletedSchema, completion);
+
+      // The import handles what it receives in order, so the rejection comes
+      // after the completion delivered again.
+      await expectRejection(box, scope, OrganizationAlreadyImportedSchema, () =>
+        confirmImport(scope, "person-olivia", {
+          members: ["noah@acme.example"],
+          resources: ["vpn"],
+        }),
+      );
+      expect(again.received).toEqual([]);
+      expect(first.whenImported).toBeDefined();
+      await again.cancel();
+      await completed.cancel();
+      await done.cancel();
+    });
+  });
+
   describe("react on 'ResourceRegistrationFailed', and", () => {
     it("emit 'OrganizationResourceNotImported' for a resource whose name is taken", async () => {
       const box = await resourcesBlackBox();
