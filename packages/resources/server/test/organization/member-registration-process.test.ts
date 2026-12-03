@@ -84,6 +84,88 @@ describe("MemberRegistrationProcessManager should", () => {
       await awaitMember(box, scope, "noah@acme.example");
     });
 
+    it("keep the role, the organization administrator, and the import of a registration under way when the person is registered again", async () => {
+      const box = await resourcesBlackBox();
+      const scope = box.onBehalfOf(actor);
+      await createOrganization(scope);
+      const importing = {
+        case: "organizationImport",
+        value: create(OrganizationIdSchema, { value: organizationId }),
+      } as const;
+      memberships.failing.add("noah@acme.example");
+      expect(
+        (
+          await registerMember(
+            scope,
+            "noah@acme.example",
+            OrganizationRole.MEMBER,
+            "person-olivia",
+            importing,
+          )
+        ).kind,
+      ).toBe("ok");
+      await box.eventually(
+        () => Promise.resolve(memberships.claims),
+        (claims) => claims > 0,
+      );
+      memberships.failing.clear();
+      const registered = await recordEvents(scope, MemberRegisteredSchema);
+
+      expect(
+        (
+          await registerMember(
+            scope,
+            "noah@acme.example",
+            OrganizationRole.ADMINISTRATOR,
+            "person-liam",
+          )
+        ).kind,
+      ).toBe("ok");
+
+      expect(await registered.waitFor(box)).toMatchObject({
+        role: OrganizationRole.MEMBER,
+        registeredBy: { uuid: "person-olivia" },
+        invoker: importing,
+      });
+      await registered.cancel();
+    });
+
+    it("answer an import that registers a person whose registration under way no import asked for", async () => {
+      const box = await resourcesBlackBox();
+      const scope = box.onBehalfOf(actor);
+      await createOrganization(scope);
+      const importing = {
+        case: "organizationImport",
+        value: create(OrganizationIdSchema, { value: organizationId }),
+      } as const;
+      memberships.failing.add("noah@acme.example");
+      expect(
+        (await registerMember(scope, "noah@acme.example", OrganizationRole.MEMBER, "person-olivia"))
+          .kind,
+      ).toBe("ok");
+      await box.eventually(
+        () => Promise.resolve(memberships.claims),
+        (claims) => claims > 0,
+      );
+      memberships.failing.clear();
+      const registered = await recordEvents(scope, MemberRegisteredSchema);
+
+      expect(
+        (
+          await registerMember(
+            scope,
+            "noah@acme.example",
+            OrganizationRole.MEMBER,
+            "person-olivia",
+            importing,
+          )
+        ).kind,
+      ).toBe("ok");
+
+      expect((await registered.waitFor(box)).invoker).toEqual(importing);
+      await registered.cancel();
+    });
+
     it("claim the person by the address in lower case, however it is written", async () => {
       const box = await resourcesBlackBox();
       const scope = box.onBehalfOf(actor);

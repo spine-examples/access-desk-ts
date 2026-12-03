@@ -19,7 +19,14 @@ import { MemberClaimedByOtherOrganizationSchema } from "@access-desk/identity-mo
 
 import { closeOpened } from "./given/closing.js";
 import { givenRunningServer } from "./given/hosted.js";
-import { ACME, claimOf, givenMemberships, GLOBEX } from "./given/memberships.js";
+import {
+  ACME,
+  claimOf,
+  givenMemberships,
+  givenSilentServer,
+  GLOBEX,
+  UNFIT,
+} from "./given/memberships.js";
 
 afterEach(closeOpened);
 
@@ -78,5 +85,28 @@ describe("The memberships, reached through the application server, should", () =
     await expect(failed).rejects.toThrow("did not claim the person under noah@acme.example");
     await expect(failed).rejects.toHaveProperty("cause");
     expect(Date.now() - started).toBeGreaterThanOrEqual(1_000);
+  });
+
+  it("give up when the patience ends, while the server takes the connection and never answers", async () => {
+    const silent = await givenSilentServer();
+    const memberships = await givenMemberships(() => silent, 1_500);
+    const started = Date.now();
+
+    await expect(memberships.claim(claimOf(ACME, "noah@acme.example"))).rejects.toThrow(
+      "did not claim the person under noah@acme.example",
+    );
+    expect(Date.now() - started).toBeLessThan(6_000);
+  });
+
+  it("give up at once, with the reason, when the server does not take the claim", async () => {
+    const server = await givenRunningServer();
+    const memberships = await givenMemberships(() => server.url);
+    const started = Date.now();
+
+    const refused = memberships.claim(claimOf(UNFIT, "noah@acme.example"));
+
+    await expect(refused).rejects.toThrow("did not take the claim of the person");
+    await expect(refused).rejects.toHaveProperty("cause.acknowledgement");
+    expect(Date.now() - started).toBeLessThan(3_000);
   });
 });

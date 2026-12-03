@@ -94,7 +94,7 @@ export class MemberRegistrationProcessManager extends ProcessManager<
   @Assign
   @Throws(MemberAlreadyRegistered)
   registerMember(command: RegisterMember): MemberRegistrationStarted {
-    const { organization, role, registeredBy, invoker } = command;
+    const { organization, invoker } = command;
     if (organization === undefined) {
       throw new Error("`RegisterMember` names no organization.");
     }
@@ -107,17 +107,19 @@ export class MemberRegistrationProcessManager extends ProcessManager<
         invoker,
       });
     }
+    const first = this.state.organization === undefined ? command : this.state;
+    const asker = this.state.invoker.case === undefined ? invoker : this.state.invoker;
     this.update((draft) => {
-      draft.organization = organization;
-      draft.role = role;
-      draft.registeredBy = registeredBy;
-      draft.invoker = invoker;
+      draft.organization = first.organization;
+      draft.role = first.role;
+      draft.registeredBy = first.registeredBy;
+      draft.invoker = asker;
     });
     return create(MemberRegistrationStartedSchema, {
       id: this.id,
-      organization,
-      role,
-      registeredBy,
+      organization: first.organization,
+      role: first.role,
+      registeredBy: first.registeredBy,
     });
   }
 
@@ -198,8 +200,7 @@ export class MemberRegistrationProcessManager extends ProcessManager<
   }
 
   /**
-   * Finishes registering the person, as the organization lists them already,
-   * under another email address that names the same person.
+   * Finishes registering the person, as the organization lists them already.
    */
   @React
   onMemberAlreadyAdded(rejection: MemberAlreadyAdded): MemberRegistered {
