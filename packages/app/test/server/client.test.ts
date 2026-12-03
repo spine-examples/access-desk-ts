@@ -265,7 +265,7 @@ describe("postAndSubscribe should", () => {
     const created =
       event === undefined ? undefined : AnyPacker.tryUnpack(event, OrganizationCreatedSchema);
     expect(created?.id?.value).toBe("acme");
-    await subscription?.cancel();
+    await subscription.cancel();
   });
 
   it("give the rejection the command's handler rejects the command with", async () => {
@@ -290,16 +290,16 @@ describe("postAndSubscribe should", () => {
         ? undefined
         : AnyPacker.tryUnpack(rejection, OrganizationAlreadyExistsSchema);
     expect(exists?.id?.value).toBe("acme");
-    await subscription?.cancel();
+    await subscription.cancel();
   });
 
-  it("give no subscription when the server does not take the command", async () => {
+  it("throw the reason the server gives when it does not take the command", async () => {
     const server = await givenRunningServer();
     const request = (await givenConnection(() => server.url))
       .in(organizationId("acme"))
       .onBehalfOf("access-desk");
 
-    const subscription = await client.ServerRequests.postAndSubscribe(
+    const posting = client.ServerRequests.postAndSubscribe(
       request,
       CreateOrganizationSchema,
       creation("acme", ""),
@@ -307,7 +307,7 @@ describe("postAndSubscribe should", () => {
       () => undefined,
     );
 
-    expect(subscription).toBeUndefined();
+    await expect(posting).rejects.toBeInstanceOf(client.CommandRefusedError);
   });
 });
 

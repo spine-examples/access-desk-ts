@@ -12,6 +12,8 @@
  * and limitations under the License.
  */
 
+import { createServer, type Socket } from "node:net";
+import type { AddressInfo } from "node:net";
 import { create } from "@bufbuild/protobuf";
 import type { OrganizationId } from "@access-desk/identity-model/generated/accessdesk/identity/identifiers_pb.js";
 import { ClaimMemberSchema } from "@access-desk/identity-model/generated/accessdesk/identity/membership/commands_pb.js";
@@ -27,9 +29,36 @@ export const ACME = organizationId("acme");
 /** The organization that claims the people of Acme too late. */
 export const GLOBEX = organizationId("globex");
 
+/** An organization whose identifier the server does not take. */
+export const UNFIT = organizationId("Not An Organization");
+
 /** Builds the claim of an organization for the person under an email address. */
 export function claimOf(organization: OrganizationId, address: string) {
   return create(ClaimMemberSchema, { id: { emailAddress: { value: address } }, organization });
+}
+
+/**
+ * Starts a server that takes connections and never answers, until the test
+ * ends, and returns its address.
+ */
+export async function givenSilentServer(): Promise<string> {
+  const sockets = new Set<Socket>();
+  const server = createServer((socket) => {
+    sockets.add(socket);
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  closeAfterTest(async () => {
+    for (const socket of sockets) {
+      socket.destroy();
+    }
+    await new Promise<void>((resolve) => {
+      server.close(() => {
+        resolve();
+      });
+    });
+  });
+  const { port } = server.address() as AddressInfo;
+  return `http://127.0.0.1:${port.toString()}`;
 }
 
 /** Reaches the memberships through an application server, until the test ends. */

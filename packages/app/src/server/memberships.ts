@@ -38,14 +38,23 @@ import {
   MemberClaimedByOtherOrganizationSchema,
   type MemberClaimedByOtherOrganization,
 } from "@access-desk/identity-model/generated/accessdesk/identity/membership/rejections_pb.js";
-import { PATIENCE_MS, ServerConnection, ServerRequests, type ServerRequest } from "./client.js";
-import pRetry, { type Options as RetryOptions } from "p-retry";
+import {
+  CommandRefusedError,
+  PATIENCE_MS,
+  ServerConnection,
+  ServerRequests,
+  type ServerRequest,
+} from "./client.js";
+import pRetry, { AbortError, type Options as RetryOptions } from "p-retry";
 
 /** The name under which the application itself acts. */
 const SYSTEM = "access-desk";
 
 /** The delay before claiming the person a second time, after a claim found no answer. */
-const FIRST_DELAY_MS = 500;
+const FIRST_DELAY_MS = 1_000;
+
+/** The longest one claim waits for its answer before the person is claimed again. */
+const ATTEMPT_MS = 3_000;
 
 /** The answer to a claim: the person claimed, or the claim of another organization. */
 type ClaimAnswer = MemberClaimed | MemberClaimedByOtherOrganization;
@@ -72,9 +81,10 @@ export const ReachedMemberships = {
    * 3. When this organization claimed the person already, it reads the
    *    membership, which names them once that claim is finished.
    * 4. Otherwise, it waits until the membership names the person.
-   * 5. When the server is not reached, or nothing answers in time, it claims
-   *    the person again after a pause that doubles each time, while the
-   *    patience lasts.
+   * 5. When the server is not reached, or nothing answers within three
+   *    seconds, it claims the person again after a pause that doubles each
+   *    time, while the patience lasts. A claim the server does not take ends
+   *    at once, with the reason the server gave.
    *
    * @param server Returns the address of the application server, once it listens.
    * @param patienceMs The time to wait for the claim, every attempt included.
@@ -101,13 +111,27 @@ export const ReachedMemberships = {
         try {
           return await pRetry(async () => {
             const left = Math.max(0, patienceMs - (Date.now() - started));
-            const answer = await claimOnce(connection.in().onBehalfOf(SYSTEM), command, id, left);
+            const answer = await claimOnce(
+              connection.in().onBehalfOf(SYSTEM),
+              command,
+              id,
+              Math.min(left, ATTEMPT_MS),
+            ).catch((error: unknown) => {
+              throw error instanceof CommandRefusedError ? new AbortError(error) : error;
+            });
             if (answer === undefined) {
               throw new Error(`Nothing answered the claim of ${address} in time.`);
             }
             return answer;
           }, retrying);
         } catch (error) {
+          if (error instanceof CommandRefusedError) {
+            throw new Error(
+              `The application server did not take the claim of the person under ${address} ` +
+                `as a member of ${organization.value}.`,
+              { cause: error },
+            );
+          }
           throw new Error(
             `The Identity bounded context did not claim the person under ${address} ` +
               `as a member of ${organization.value} in time.`,
@@ -135,6 +159,7 @@ async function claimOnce(
   const timer = setTimeout(() => {
     answered.resolve(undefined);
   }, patienceMs);
+  const deadline = AbortSignal.timeout(patienceMs);
   let membership: Subscription | undefined;
   let claim: Subscription | undefined;
   try {
@@ -149,6 +174,7 @@ async function claimOnce(
           answered.resolve(claimed);
         }
       },
+      deadline,
     );
     claim = await ServerRequests.postAndSubscribe(
       request,
@@ -156,7 +182,7 @@ async function claimOnce(
       command,
       [MemberClaimedByOtherOrganizationSchema, MemberAlreadyClaimedSchema],
       (rejection) => {
-        void answerOf(request, command, id, rejection).then(
+        void answerOf(request, command, id, rejection, deadline).then(
           (answer) => {
             if (answer !== undefined) {
               answered.resolve(answer);
@@ -165,8 +191,9 @@ async function claimOnce(
           () => undefined,
         );
       },
+      deadline,
     );
-    return claim === undefined ? undefined : await answered.promise;
+    return await answered.promise;
   } finally {
     clearTimeout(timer);
     await claim?.cancel();
@@ -196,6 +223,7 @@ async function answerOf(
   command: ClaimMember,
   id: MembershipId,
   rejection: Any,
+  signal: AbortSignal,
 ): Promise<ClaimAnswer | undefined> {
   const taken = AnyPacker.tryUnpack(rejection, MemberClaimedByOtherOrganizationSchema);
   if (taken !== undefined) {
@@ -204,6 +232,12 @@ async function answerOf(
   if (AnyPacker.tryUnpack(rejection, MemberAlreadyClaimedSchema) === undefined) {
     return undefined;
   }
-  const read = await ServerRequests.readById(request, MembershipViewSchema, MembershipIdSchema, id);
+  const read = await ServerRequests.readById(
+    request,
+    MembershipViewSchema,
+    MembershipIdSchema,
+    id,
+    signal,
+  );
   return read === undefined ? undefined : claimedIn(read, command);
 }

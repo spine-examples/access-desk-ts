@@ -29,10 +29,11 @@ export interface Memberships {
    * claim, once it is finished.
    *
    * @param command The command of the Identity bounded context that claims the
-   *   person.
+   *   person, with the email address trimmed and in lower case, as a member
+   *   registration keeps it.
    * @returns `MemberClaimed` once the person joined the organization, or
    *   `MemberClaimedByOtherOrganization` when another organization has them.
-   * @throws Error when the claim could not be finished just now.
+   * @throws Error if the claim could not be finished just now.
    */
   claim(command: ClaimMember): Promise<MemberClaimed | MemberClaimedByOtherOrganization>;
 }

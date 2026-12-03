@@ -122,6 +122,33 @@ export type ServerRequest = ReturnType<ServerClient["onBehalfOf"]>;
 /** The time to wait for a command's effect by default. */
 export const PATIENCE_MS = 10_000; // 10 seconds.
 
+/** The answer of the application server to a command it did not take. */
+type Refusal = Extract<
+  Awaited<ReturnType<ServerRequest["postAndSubscribe"]>>,
+  { kind: "refused" }
+>["acknowledgement"];
+
+/** A command the application server did not take. */
+export class CommandRefusedError extends Error {
+  /** The answer of the server. */
+  readonly acknowledgement: Refusal;
+
+  /**
+   * @param command The type of the command.
+   * @param acknowledgement The answer of the server.
+   */
+  constructor(command: string, acknowledgement: Refusal) {
+    const message: unknown =
+      acknowledgement.kind === "error"
+        ? (acknowledgement.error as { message?: unknown }).message
+        : undefined;
+    const reason = typeof message === "string" && message !== "" ? message : acknowledgement.kind;
+    super(`The application server did not take ${command}: ${reason}.`);
+    this.name = "CommandRefusedError";
+    this.acknowledgement = acknowledgement;
+  }
+}
+
 /** A command, and the read model that shows what it changed. */
 export interface AwaitedView<
   Command extends GenMessage<Message>,
@@ -180,6 +207,7 @@ export const ServerRequests = {
    * @param schema The kind of read model.
    * @param idSchema The kind of its identifier.
    * @param id The identifier.
+   * @param signal Ends the reading when aborted.
    * @returns The read model, or `undefined` when there is none under that identifier.
    */
   async readById<Schema extends GenMessage<Message>, IdSchema extends GenMessage<Message>>(
@@ -187,6 +215,7 @@ export const ServerRequests = {
     schema: Schema,
     idSchema: IdSchema,
     id: MessageShape<IdSchema>,
+    signal?: AbortSignal,
   ): Promise<MessageShape<Schema> | undefined> {
     const type = TypeUrls.derive(schema);
     const response = await request.send(
@@ -194,6 +223,7 @@ export const ServerRequests = {
         id: create(QueryIdSchema, { value: `read-${type}-${crypto.randomUUID()}` }),
         target: Targets.byId(schema, idSchema, id),
       }),
+      signal === undefined ? undefined : { signal },
     );
     const state = response.message[0]?.state;
     return state === undefined ? undefined : AnyPacker.tryUnpack(state, schema);
@@ -265,6 +295,7 @@ export const ServerRequests = {
    * @param idSchema The type of the entity ID.
    * @param id The entity ID.
    * @param observe Takes each state the subscription brings.
+   * @param signal Ends the activation of the subscription when aborted.
    * @returns The active subscription, which the caller cancels.
    */
   async subscribeTo<Schema extends GenMessage<Message>, IdSchema extends GenMessage<Message>>(
@@ -273,6 +304,7 @@ export const ServerRequests = {
     idSchema: IdSchema,
     id: MessageShape<IdSchema>,
     observe: (state: MessageShape<Schema>) => void,
+    signal?: AbortSignal,
   ): Promise<Subscription> {
     const target = Targets.byId(schema, idSchema, id);
     const type = TypeUrls.derive(schema);
@@ -303,7 +335,7 @@ export const ServerRequests = {
       // The subscription ends with its updates.
     });
     try {
-      await subscription.activate();
+      await subscription.activate(signal === undefined ? undefined : { signal });
     } catch (error) {
       await subscription.cancel();
       throw error;
@@ -323,8 +355,9 @@ export const ServerRequests = {
    * @param message The command.
    * @param outcomes The types of the events and rejections to subscribe to.
    * @param observe Takes each event or rejection, packed.
-   * @returns The subscription, which the caller cancels, or `undefined` when
-   *   the server did not take the command.
+   * @param signal Ends the posting and the activation of the subscription when aborted.
+   * @returns The subscription, which the caller cancels.
+   * @throws CommandRefusedError if the server did not take the command.
    */
   async postAndSubscribe<Schema extends GenMessage<Message>>(
     request: ServerRequest,
@@ -332,10 +365,14 @@ export const ServerRequests = {
     message: MessageShape<Schema>,
     outcomes: readonly GenMessage<Message>[],
     observe: (outcome: Any) => void,
-  ): Promise<Subscription | undefined> {
-    const posted = await request.postAndSubscribe(schema, message, { events: [...outcomes] });
+    signal?: AbortSignal,
+  ): Promise<Subscription> {
+    const posted = await request.postAndSubscribe(schema, message, {
+      events: [...outcomes],
+      ...(signal === undefined ? {} : { signal }),
+    });
     if (posted.kind !== "accepted") {
-      return undefined;
+      throw new CommandRefusedError(schema.typeName, posted.acknowledgement);
     }
     void (async () => {
       for await (const delivery of posted.subscription.updates) {

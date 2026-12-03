@@ -95,9 +95,6 @@ export async function prepareFromGoogleWorkspace(
     [GoogleWorkspaceReadSchema, OrganizationReadingFromGoogleWorkspaceFailedSchema],
     answer,
   );
-  if (subscription === undefined) {
-    throw new Error("The application server did not take the command.");
-  }
   try {
     return await answered;
   } finally {
