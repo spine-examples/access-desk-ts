@@ -361,14 +361,14 @@ session ended: the token then still works, so sign out again.
 
 ### Reading a Google Workspace
 
-An organization administrator gets read-only access to their organization's
+A person of an organization gets read-only access to the organization's
 Google Workspace in four steps, as a person signs in. The access issues no
-session.
+session, and only an organization administrator may give the command with it.
 
 1. The page makes up a secret, keeps it, and starts with the secret's
    fingerprint: `/auth/google/access/start`.
 2. The page sends the browser to the address it was given. Google asks the
-   organization administrator to grant the access and sends them back to
+   person to grant the access and sends them back to
    `/organization/import/google-workspace`, with `code` and `state` in the
    address.
 3. The page finishes with those and the secret: `/auth/google/access/complete`.
@@ -394,7 +394,8 @@ Answers `403` for a person who belongs to no organization, or a missing
 
 #### `POST /auth/google/access/complete`
 
-Finishes getting the access and gives it. Needs the session that started it.
+Finishes getting the access and gives it. Needs a session of the person who
+started it, in the same organization.
 
 | Field          | Value                                                 |
 | -------------- | ----------------------------------------------------- |

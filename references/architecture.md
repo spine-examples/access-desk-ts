@@ -130,7 +130,7 @@ exchange and discarded, never stored in the browser or passed into a bounded
 context.
 
 Reading an organization's Google Workspace is a separate authorization, not a
-sign-in. A signed-in organization administrator grants Access Desk read-only
+sign-in. A signed-in person of an organization grants Access Desk read-only
 access at Google, online and for their own Google account, and Google sends
 the browser back to a page of its own. The gateway exchanges the code with the
 client secret and a PKCE secret it keeps, bound to a secret
@@ -140,8 +140,10 @@ page with the access. The page gives
 command. That access is the one provider token that reaches a bounded context.
 The Organization Import process reads the Workspace with it, and it is kept in
 no state, event, or view. The access stays until it ends, within the hour. A
-rejection keeps the command it rejects, with the access. A browser may not give `PrepareOrganizationImport`, which
-the import gives once it read the Workspace.
+rejection keeps the command it rejects, with the access. Only an organization
+administrator may give `PrepareOrganizationImportFromGoogleWorkspace`, and a
+browser may not give `PrepareOrganizationImport`, which the import gives once
+it read the Workspace.
 
 The gateway issues a session at sign-in, bound to the organization the
 person belongs to, when they belong to one. The session's token carries the

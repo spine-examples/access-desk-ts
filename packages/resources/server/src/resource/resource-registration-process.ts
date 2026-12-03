@@ -47,7 +47,8 @@ import { ResourceRegistrationFailure } from "@access-desk/resources-model/genera
 /**
  * The registration of a new resource in an organization, step by step:
  *
- * 1. A member requests the resource, and the request is remembered here.
+ * 1. An organization administrator or the import requests the resource, and
+ *    the request is remembered here.
  * 2. The resource is created with the requested policy.
  * 3. The created resource is recorded among the organization's resources; the
  *    organization rejects the recording when the name is already used.

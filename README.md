@@ -45,6 +45,8 @@ and the web client does not show them yet.
    Every server and script reads its settings from there. Besides the
    database, the gateway needs:
    - a Google OAuth client, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`;
+   - the email addresses of the application administrators,
+     `ACCESS_DESK_APPLICATION_ADMINISTRATORS`;
    - the session key, `ACCESS_DESK_SESSION_KEY`, which this prints:
 
      ```sh

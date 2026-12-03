@@ -259,7 +259,7 @@ export class AuditEntryProjection extends Projection<AuditEntryId, typeof AuditE
     });
   }
 
-  /** Records that an organization was imported, with how many members and resources came in. */
+  /** Records that an organization was imported. */
   @Subscribe
   onOrganizationImported(event: OrganizationImported, context: EventContext): void {
     this.record(OrganizationImportedSchema, event, context, { actor: event.importedBy });

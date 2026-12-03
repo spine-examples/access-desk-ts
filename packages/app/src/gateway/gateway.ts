@@ -80,8 +80,8 @@ export interface GatewayOptions {
    */
   readonly applicationAdministrators: readonly EmailAddress[];
   /**
-   * The authorization an organization administrator gives at Google for the
-   * import of their organization to read its Google Workspace.
+   * The authorization a person of an organization gives at Google for the
+   * import of the organization to read its Google Workspace.
    */
   readonly googleWorkspace?: GoogleWorkspaceAuthorization;
 }
