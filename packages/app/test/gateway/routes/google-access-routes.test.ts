@@ -106,6 +106,15 @@ describe("The Google access endpoints of the gateway should give the access to a
     expect((await complete(address)).status).toBe(503);
   });
 
+  it("refuse a code Google refuses with a page that is not JSON", async () => {
+    const { start, grant, complete } = givenGoogleAccessRoutes(google);
+    const address = await start();
+    grant(address);
+    google.refusesWithPage = true;
+
+    expect((await complete(address)).status).toBe(403);
+  });
+
   it("refuse an answer from a browser that does not hold the secret the authorization started with", async () => {
     const { start, grant, complete } = givenGoogleAccessRoutes(google);
     const address = await start();

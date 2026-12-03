@@ -54,6 +54,8 @@ export class FakeGoogleOAuth {
   answer: TokenAnswer | undefined;
   /** Whether the next exchanges fail, as when Google is down. */
   down = false;
+  /** Whether the next exchanges are refused with a page that is not JSON. */
+  refusesWithPage = false;
 
   private constructor(private readonly server: Server) {}
 
@@ -98,6 +100,11 @@ export class FakeGoogleOAuth {
     if (this.down) {
       response.writeHead(503);
       response.end();
+      return;
+    }
+    if (this.refusesWithPage) {
+      response.writeHead(400, { "content-type": "text/html" });
+      response.end("<html>Bad request</html>");
       return;
     }
     const { answer } = this;

@@ -362,13 +362,18 @@ export class GoogleWorkspaceAuthorization {
         console.warn(`Google answered the exchange of a code with ${response.status.toString()}.`);
         return "unavailable";
       }
-      answer = (await response.json()) as Record<string, unknown>;
       if (!response.ok) {
+        const refusal: unknown = await response.json().catch(() => undefined);
+        const reason =
+          typeof refusal === "object" && refusal !== null
+            ? String((refusal as { error?: unknown }).error)
+            : "an answer that is not JSON";
         console.warn(
-          `Google answered the exchange of a code with ${response.status.toString()}: ${String(answer.error)}.`,
+          `Google answered the exchange of a code with ${response.status.toString()}: ${reason}.`,
         );
         return "refused";
       }
+      answer = (await response.json()) as Record<string, unknown>;
     } catch (error) {
       console.warn(
         "Google did not exchange the code for the access.",
