@@ -23,7 +23,7 @@ and the web client does not show them yet.
 | [`packages/app`](packages/app/README.md)   | The application server, its delivery server, and the gateway browsers call it through.                              |
 | [`packages/web`](packages/web/README.md)   | The web client.                                                                                                     |
 | [`packages/testing`](packages/testing)     | The setup the tests of the application server and the bounded contexts share.                                       |
-| [`deploy`](deploy/README.md)               | The Docker images and the Compose file that run every program in a container of its own, laid out as in production. |
+| [`deploy`](deploy/README.md)               | The Docker images and the Compose file that run every service in a container of its own, laid out as in production. |
 
 ## Development
 
@@ -42,8 +42,8 @@ and the web client does not show them yet.
    ```
 
 2. Copy [`.env.example`](.env.example) to `.env` and fill in every setting.
-   Every program reads its settings from there. Besides the database, the
-   gateway needs:
+   Every server and script reads its settings from there. Besides the
+   database, the gateway needs:
    - a Google OAuth client, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`;
    - the session key, `ACCESS_DESK_SESSION_KEY`, which this prints:
 
@@ -58,7 +58,19 @@ and the web client does not show them yet.
    ```
 
 4. Register `https://<ACCESS_DESK_WEB_HOST>:<ACCESS_DESK_WEB_PORT>/`, with the
-   trailing `/`, as an authorized redirect address of the Google OAuth client.
+   trailing `/`, and
+   `https://<ACCESS_DESK_WEB_HOST>:<ACCESS_DESK_WEB_PORT>/organization/import/google-workspace`
+   as authorized redirect addresses of the Google OAuth client.
+
+5. For an organization to be read from its Google Workspace, set up the
+   Google Cloud project of that client:
+   1. Enable the Admin SDK API and the Google Drive API.
+   2. Under Data access, add the scopes `admin.directory.user.readonly`,
+      `admin.directory.group.readonly`, and `drive.readonly`.
+   3. Under Audience, add each Workspace super admin who imports as a test
+      user, because an app in Testing grants these scopes to test users only.
+   4. A Workspace whose admin console limits third-party apps allows Access
+      Desk under Security, API controls, App access control.
 
 ### Check the workspace
 
@@ -74,7 +86,7 @@ pnpm run verify
 
 ### Run it in containers
 
-Every program runs in a container of its own, laid out as in production: the
+Every service runs in a container of its own, laid out as in production: the
 page at one address, the application at another. Build the images and start
 the containers:
 
@@ -85,7 +97,7 @@ pnpm run containers:start
 [`deploy/README.md`](deploy/README.md) describes how to open the page, stop and
 remove the containers, and how they are laid out.
 
-### Run each program on this machine
+### Run each server on this machine
 
 For development without containers, start the delivery server, the
 application server, and the gateway as
