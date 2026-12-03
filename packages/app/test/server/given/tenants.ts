@@ -12,6 +12,8 @@
  * and limitations under the License.
  */
 
+import { execFile } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import type { TenantIndex } from "@spine-event-engine/server";
 import { Client } from "pg";
 
@@ -90,4 +92,26 @@ export async function keptTimes(
   return tenants.filter(
     (tenant) => tenant.kind.case === "value" && tenant.kind.value === organization,
   ).length;
+}
+
+/** The `register-tenant` script of the application administrator. */
+const REGISTER_TENANT = fileURLToPath(
+  new URL("../../../scripts/administration/register-tenant.mjs", import.meta.url),
+);
+
+/** Runs the `register-tenant` script with the arguments, and returns how it ended. */
+export function runRegisterTenant(
+  ...args: string[]
+): Promise<{ readonly code: number; readonly error: string }> {
+  return new Promise((resolve) => {
+    execFile(
+      process.execPath,
+      [REGISTER_TENANT, ...args],
+      { env: process.env },
+      (failure, _output, error) => {
+        const code = failure === null ? 0 : typeof failure.code === "number" ? failure.code : -1;
+        resolve({ code, error });
+      },
+    );
+  });
 }

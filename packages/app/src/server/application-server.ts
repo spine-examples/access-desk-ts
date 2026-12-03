@@ -19,6 +19,7 @@ import {
   type ManagedServerApplicationHandle,
   type ManagedServerApplicationOptions,
 } from "@spine-event-engine/server";
+import { RemoteGoogleWorkspaceClient } from "@access-desk/resources-server";
 import { Settings, type Listening } from "../settings.js";
 import { Storage, type ServerDatabases } from "../storage.js";
 import { AccessDesk } from "./access-desk.js";
@@ -126,6 +127,7 @@ function options(
         server: () => coordinator,
         storage,
         delivery,
+        googleWorkspaceClient: new RemoteGoogleWorkspaceClient(),
       });
       return Server.atPort(worker.port, {
         host: worker.host,

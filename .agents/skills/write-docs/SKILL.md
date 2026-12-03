@@ -44,7 +44,7 @@ the code.
 
 - A method or function doc opens with a verb in the third person: "Reads…",
   "Finds…", "Builds…", "Returns…". "Tells" and "Gives" are never used; "Makes"
-  is avoided.
+  is avoided. A commit message does not open with "Give" or "Tell" either.
 - Fields, types, constants, and options may open with a noun phrase: "The…".
 - No text opens with What, Where, How, When, Who, Which, or Why. This holds for
   the first line, every `@param`, `@returns`, and `@throws` description, and

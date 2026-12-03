@@ -18,17 +18,20 @@ import {
   ExternalIdentityIdSchema,
   MembershipIdSchema,
   OrganizationIdSchema,
+  type OrganizationId,
 } from "@access-desk/identity-model/generated/accessdesk/identity/identifiers_pb.js";
 import { RegisterMemberSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/member_registration_commands_pb.js";
+import { MemberRegistrationFailedSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/member_registration_events_pb.js";
+import { TypeUrls } from "@spine-event-engine/core";
 import { MembershipViewSchema } from "@access-desk/identity-model/generated/accessdesk/identity/membership/membership_pb.js";
 import { LinkExternalIdentitySchema } from "@access-desk/identity-model/generated/accessdesk/identity/person/external_identity_commands_pb.js";
 import { ExternalIdentityViewSchema } from "@access-desk/identity-model/generated/accessdesk/identity/person/external_identity_pb.js";
 import {
   IdentityProvider,
-  type OrganizationRole,
+  OrganizationRole,
 } from "@access-desk/identity-model/generated/accessdesk/identity/values_pb.js";
 
-import { eventually, give, type Hosted } from "./hosted.js";
+import { auditTrailOf, eventually, give, type Hosted } from "./hosted.js";
 
 /** The email address of the person the tests add. */
 export const NOAH = create(EmailAddressSchema, { value: "noah@acme.example" });
@@ -80,4 +83,34 @@ export function noahsMembership(hosted: Hosted) {
     () => hosted.identity.stand().read(MembershipViewSchema, NOAHS_MEMBERSHIP),
     (view) => view?.person !== undefined,
   );
+}
+
+/** Has another organization register Noah as its member. */
+export async function givenNoahRegisteredIn(
+  hosted: Hosted,
+  organization: OrganizationId,
+): Promise<void> {
+  await give(
+    hosted.resources,
+    RegisterMemberSchema,
+    create(RegisterMemberSchema, {
+      id: { emailAddress: NOAHS_MEMBERSHIP.emailAddress },
+      organization,
+      role: OrganizationRole.MEMBER,
+    }),
+    { organization },
+  );
+}
+
+/** Waits until the audit trail of an organization records that it failed to register Noah. */
+export async function noahsFailedRegistrationIn(
+  hosted: Hosted,
+  organization: OrganizationId,
+): Promise<boolean> {
+  const failed = TypeUrls.derive(MemberRegistrationFailedSchema);
+  const trail = await eventually(
+    () => auditTrailOf(hosted, organization),
+    (entries) => entries.some((entry) => entry.event?.typeUrl === failed),
+  );
+  return trail.some((entry) => entry.event?.typeUrl === failed);
 }

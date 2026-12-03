@@ -25,7 +25,7 @@ import {
   organizationView,
   tenant,
 } from "./given/hosted.js";
-import { keptTimes, outOfReach, refusalOf, tablesOf } from "./given/tenants.js";
+import { keptTimes, outOfReach, refusalOf, runRegisterTenant, tablesOf } from "./given/tenants.js";
 
 type AppModule = typeof import("../../dist/src/index.js");
 let app: AppModule;
@@ -90,5 +90,19 @@ describe("The registration of a tenant should", () => {
     expect(missing?.message).toMatch(/does not exist/);
     expect(unfit).toBeInstanceOf(app.TenantRegistrationRefused);
     expect(unfit?.message).toMatch(/lower-case Latin letters/);
+  });
+
+  it("end the register-tenant script with 2 when no organization is named", async () => {
+    const ended = await runRegisterTenant();
+
+    expect(ended.code).toBe(2);
+    expect(ended.error).toMatch(/Name the organization/);
+  });
+
+  it("end the register-tenant script with 1 and the reason when the identifier is refused", async () => {
+    const ended = await runRegisterTenant("Initech Corp");
+
+    expect(ended.code).toBe(1);
+    expect(ended.error).toMatch(/lower-case Latin letters/);
   });
 });
