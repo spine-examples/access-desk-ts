@@ -190,12 +190,43 @@ describe("The Google Workspaces, read through Google's APIs, should", () => {
     });
   });
 
-  it("throw an error without the access when Google answers in a way no reading expects", async () => {
+  it("fail with 'UNEXPECTED_ANSWER' when Google answers in a way no reading expects", async () => {
     google.refuse("https://admin.googleapis.com/admin/directory/v1/users", 400);
 
-    const reading = reader().read(ACCESS);
+    await expect(reader().read(ACCESS)).rejects.toMatchObject({
+      reason: GoogleWorkspaceReadingFailure.UNEXPECTED_ANSWER,
+    });
 
-    await expect(reading).rejects.toThrow(/answered .*users with 400/);
-    await expect(reading).rejects.not.toThrow(new RegExp(ACCESS));
+    google = new FakeGoogle(workspaceOfExample());
+    google.garble("https://admin.googleapis.com/admin/directory/v1/groups");
+
+    await expect(reader().read(ACCESS)).rejects.toMatchObject({
+      reason: GoogleWorkspaceReadingFailure.UNEXPECTED_ANSWER,
+    });
+  });
+
+  it("leave out a group that is gone by the time its members are listed", async () => {
+    google.refuse(
+      "https://admin.googleapis.com/admin/directory/v1/groups/all%40example.com/members",
+      404,
+    );
+
+    const reading = await reader().read(ACCESS);
+
+    expect(reading.group.map((group) => group.emailAddress?.value)).toEqual([
+      "prod-db-admins@example.com",
+    ]);
+    expect(reading.groupMember.map((member) => member.group?.value)).toEqual([
+      "prod-db-admins@example.com",
+    ]);
+  });
+
+  it("leave out a shared drive that is gone by the time its members are listed", async () => {
+    google.refuse("https://www.googleapis.com/drive/v3/files/0AFinance/permissions", 404);
+
+    const reading = await reader().read(ACCESS);
+
+    expect(reading.sharedDrive).toEqual([]);
+    expect(reading.sharedDriveMember).toEqual([]);
   });
 });

@@ -116,6 +116,8 @@ export class FakeGoogle {
   readonly #refusals = new Map<string, { status: number; times: number }>();
   /** The delays before answering a list, by address, in milliseconds. */
   readonly #delays = new Map<string, number>();
+  /** The addresses whose lists are answered with a body that is not JSON. */
+  readonly #garbled = new Set<string>();
 
   constructor(private readonly workspace: Workspace) {}
 
@@ -130,6 +132,11 @@ export class FakeGoogle {
   /** Answers a list only after a delay, unless the request is ended first. */
   delay(address: string, delayMs: number): void {
     this.#delays.set(address, delayMs);
+  }
+
+  /** Answers a list with a body that is not JSON. */
+  garble(address: string): void {
+    this.#garbled.add(address);
   }
 
   /** Answers one request. */
@@ -149,6 +156,11 @@ export class FakeGoogle {
     if (refusal !== undefined && refusal.times > 0) {
       refusal.times -= 1;
       return Response.json({ error: { code: refusal.status } }, { status: refusal.status });
+    }
+    if (this.#garbled.has(address)) {
+      return new Response("<html>Not JSON</html>", {
+        headers: { "content-type": "text/html" },
+      });
     }
     const pages = this.workspace.get(address);
     if (pages === undefined) {

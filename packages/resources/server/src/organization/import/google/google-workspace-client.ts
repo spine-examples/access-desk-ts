@@ -104,7 +104,6 @@ export class RemoteGoogleWorkspaceClient implements GoogleWorkspaceClient {
    *   administrator.
    * @returns The organization's data in Google Workspace.
    * @throws GoogleWorkspaceReadingError if the data could not be read.
-   * @throws Error if Google answers a request in a way no reading expects.
    */
   async read(accessToken: string): Promise<GoogleWorkspace> {
     const tooLong = AbortSignal.timeout(this.#readingMs);
@@ -119,12 +118,6 @@ export class RemoteGoogleWorkspaceClient implements GoogleWorkspaceClient {
       if (failure !== undefined) {
         throw new GoogleWorkspaceReadingError(failure);
       }
-      if (error instanceof HTTPError) {
-        const { origin, pathname } = new URL(error.request.url);
-        throw new Error(
-          `Google answered ${origin}${pathname} with ${error.response.status.toString()}.`,
-        );
-      }
       throw error;
     } finally {
       over.abort();
@@ -136,6 +129,9 @@ export class RemoteGoogleWorkspaceClient implements GoogleWorkspaceClient {
     if (error instanceof NetworkError) {
       return GoogleWorkspaceReadingFailure.GOOGLE_UNAVAILABLE;
     }
+    if (error instanceof SyntaxError) {
+      return GoogleWorkspaceReadingFailure.UNEXPECTED_ANSWER;
+    }
     if (!(error instanceof HTTPError)) {
       return undefined;
     }
@@ -146,10 +142,10 @@ export class RemoteGoogleWorkspaceClient implements GoogleWorkspaceClient {
     if (status === 403) {
       return GoogleWorkspaceReadingFailure.NOT_PERMITTED;
     }
-    if (status === 429 || status >= 500) {
+    if (status === 408 || status === 429 || status >= 500) {
       return GoogleWorkspaceReadingFailure.GOOGLE_UNAVAILABLE;
     }
-    return undefined;
+    return GoogleWorkspaceReadingFailure.UNEXPECTED_ANSWER;
   }
 }
 
@@ -235,6 +231,9 @@ class WorkspaceReading {
    * 2. Lists the members of every group, those of nested groups included.
    * 3. Lists the shared drives, and the members of every drive, as the
    *    administrator of the Workspace sees them.
+   *
+   * A group or a shared drive that is gone by the time its members are listed
+   * is left out.
    */
   async read(): Promise<GoogleWorkspace> {
     const [users, groups] = await Promise.all([
@@ -268,14 +267,17 @@ class WorkspaceReading {
             }),
           ];
     });
-    const [groupMembers, drives] = await Promise.all([
+    const [groupsWithMembers, drives] = await Promise.all([
       Promise.all(
-        listedGroups.flatMap(({ emailAddress }) =>
-          emailAddress === undefined ? [] : [this.#membersOf(emailAddress)],
-        ),
+        listedGroups.map(async (group) => ({
+          group,
+          members:
+            group.emailAddress === undefined ? [] : await this.#membersOf(group.emailAddress),
+        })),
       ),
       this.#drives(),
     ]);
+    const presentGroups = groupsWithMembers.filter(({ members }) => members !== undefined);
     return create(GoogleWorkspaceSchema, {
       user: users.flatMap((user) => {
         const emailAddress = this.#emailAddressOf(user.primaryEmail);
@@ -292,24 +294,32 @@ class WorkspaceReading {
               }),
             ];
       }),
-      group: listedGroups,
-      groupMember: groupMembers.flat(),
+      group: presentGroups.map(({ group }) => group),
+      groupMember: presentGroups.flatMap(({ members }) => members ?? []),
       sharedDrive: drives.sharedDrive,
       sharedDriveMember: drives.sharedDriveMember,
     });
   }
 
-  /** Reads the members of a group, those of the groups in it included. */
-  async #membersOf(group: EmailAddress): Promise<GoogleWorkspace_GroupMember[]> {
+  /**
+   * Reads the members of a group, those of the groups in it included, or
+   * nothing for a group that is gone.
+   */
+  async #membersOf(group: EmailAddress): Promise<GoogleWorkspace_GroupMember[] | undefined> {
     const path = `/admin/directory/v1/groups/${encodeURIComponent(group.value)}/members`;
-    const members = await this.#all(
-      this.#address(WorkspaceReading.#directory, path, {
-        includeDerivedMembership: "true",
-        maxResults: "200",
-        fields: "nextPageToken,members(email,role,type)",
-      }),
-      "members",
+    const members = await this.#unlessGone(
+      this.#all(
+        this.#address(WorkspaceReading.#directory, path, {
+          includeDerivedMembership: "true",
+          maxResults: "200",
+          fields: "nextPageToken,members(email,role,type)",
+        }),
+        "members",
+      ),
     );
+    if (members === undefined) {
+      return undefined;
+    }
     return members.map((member) =>
       create(GoogleWorkspace_GroupMemberSchema, {
         group,
@@ -322,6 +332,21 @@ class WorkspaceReading {
           GoogleWorkspace_GroupMember_Role.R_UNSPECIFIED,
       }),
     );
+  }
+
+  /**
+   * Waits for the list of something Google listed a moment ago, or for nothing
+   * when it is gone since.
+   */
+  async #unlessGone<Listed>(listing: Promise<Listed>): Promise<Listed | undefined> {
+    try {
+      return await listing;
+    } catch (error) {
+      if (error instanceof HTTPError && error.response.status === 404) {
+        return undefined;
+      }
+      throw error;
+    }
   }
 
   /** Reads the shared drives of the Workspace and their members, as its administrator sees them. */
@@ -350,19 +375,24 @@ class WorkspaceReading {
     });
     const members = await Promise.all(
       sharedDrive.map(async ({ id }) => {
-        const permissions = await this.#all(
-          this.#address(
-            WorkspaceReading.#drive,
-            `/drive/v3/files/${encodeURIComponent(id?.value ?? "")}/permissions`,
-            {
-              supportsAllDrives: "true",
-              useDomainAdminAccess: "true",
-              pageSize: "100",
-              fields: "nextPageToken,permissions(emailAddress,type,role,deleted)",
-            },
+        const permissions = await this.#unlessGone(
+          this.#all(
+            this.#address(
+              WorkspaceReading.#drive,
+              `/drive/v3/files/${encodeURIComponent(id?.value ?? "")}/permissions`,
+              {
+                supportsAllDrives: "true",
+                useDomainAdminAccess: "true",
+                pageSize: "100",
+                fields: "nextPageToken,permissions(emailAddress,type,role,deleted)",
+              },
+            ),
+            "permissions",
           ),
-          "permissions",
         );
+        if (permissions === undefined) {
+          return undefined;
+        }
         return permissions
           .filter((permission) => permission.deleted !== true)
           .map((permission) =>
@@ -379,7 +409,10 @@ class WorkspaceReading {
           );
       }),
     );
-    return { sharedDrive, sharedDriveMember: members.flat() };
+    return {
+      sharedDrive: sharedDrive.filter((_drive, index) => members[index] !== undefined),
+      sharedDriveMember: members.flatMap((drive) => drive ?? []),
+    };
   }
 
   /** Builds the address of a request. */

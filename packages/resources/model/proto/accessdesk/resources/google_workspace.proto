@@ -206,4 +206,7 @@ enum GoogleWorkspaceReadingFailure {
 
     // Google kept failing to answer.
     GOOGLE_UNAVAILABLE = 4;
+
+    // Google answered in a way the import does not expect.
+    UNEXPECTED_ANSWER = 5;
 }
