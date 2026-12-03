@@ -142,6 +142,14 @@ export function googleWorkspace(): GoogleWorkspace {
   });
 }
 
+/** Builds a Workspace of one super admin and the groups, each by its address and name. */
+export function workspaceOfGroups(groups: readonly (readonly [string, string])[]): GoogleWorkspace {
+  return create(GoogleWorkspaceSchema, {
+    user: [{ emailAddress: { value: "olena@example.com" }, superAdmin: true }],
+    group: groups.map(([email, name]) => ({ emailAddress: { value: email }, name })),
+  });
+}
+
 /** Lists the managers of a resource the import offers. */
 export function managersOf(organization: ImportedOrganization, name: string): string[] | undefined {
   return organization.resource

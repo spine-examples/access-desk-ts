@@ -114,7 +114,8 @@ export const GoogleWorkspaceTranslation = {
    *   under an alias is known by their primary address. A suspended or
    *   archived user manages nothing.
    * - A resource gets a name no other has: a group with a name taken gets its
-   *   address after the name, a shared drive gets " (shared drive)".
+   *   address after the name, a shared drive gets " (shared drive)", and a
+   *   name taken even so gets a number, " (2)" and on.
    * - People outside the Workspace are imported when they manage a resource.
    * - The source is Google Workspace, under the domain most of its users have.
    *
@@ -302,12 +303,19 @@ function resourceOf(
   });
 }
 
-/** Picks the first name no resource has yet, whatever its case, and takes it. */
+/**
+ * Picks the first name no resource has yet, whatever its case, and takes it.
+ * When every choice is taken, the last one gets the first free number from 2.
+ */
 function uniqueName(taken: Set<string>, ...choices: [string, ...string[]]): string {
-  const name =
-    choices.find((choice) => !taken.has(choice.toLowerCase())) ??
-    choices[choices.length - 1] ??
-    choices[0];
+  let name = choices.find((choice) => !taken.has(choice.toLowerCase()));
+  const last = choices[choices.length - 1] ?? choices[0];
+  for (let number = 2; name === undefined; number++) {
+    const numbered = `${last} (${number.toString()})`;
+    if (!taken.has(numbered.toLowerCase())) {
+      name = numbered;
+    }
+  }
   taken.add(name.toLowerCase());
   return name;
 }

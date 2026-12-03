@@ -21,7 +21,7 @@ import {
 } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 
 import { GoogleWorkspaceTranslation } from "../../../../src/organization/import/google/google-workspace-translation.js";
-import { googleWorkspace, managersOf } from "./given/google-workspace.js";
+import { googleWorkspace, managersOf, workspaceOfGroups } from "./given/google-workspace.js";
 
 const workspace = googleWorkspace();
 
@@ -61,6 +61,23 @@ describe("The translation of a Google Workspace should", () => {
       /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
     );
     expect(database?.id?.uuid).not.toBe(drive?.id?.uuid);
+  });
+
+  it("number the name of a group whose every other name a group took before", () => {
+    const named = GoogleWorkspaceTranslation.organization(
+      workspaceOfGroups([
+        ["a@example.com", "Team"],
+        ["c@example.com", "Team (b@example.com)"],
+        ["b@example.com", "Team"],
+      ]),
+      acme,
+    );
+
+    expect(named.resource.map((resource) => resource.name)).toEqual([
+      "Team",
+      "Team (b@example.com)",
+      "Team (b@example.com) (2)",
+    ]);
   });
 
   it("describe a group or a shared drive Google gives no description by its address or name", () => {
