@@ -78,7 +78,7 @@ export interface RemoteGoogleWorkspaceClientOptions {
 
 /**
  * A client of Google Workspace that reads at Google itself, through its Admin
- * SDK Directory API, Cloud Identity API, and Drive API.
+ * SDK Directory API and Drive API.
  */
 export class RemoteGoogleWorkspaceClient implements GoogleWorkspaceClient {
   /**
@@ -164,17 +164,11 @@ class WorkspaceReading {
   /** The delay before the first retry, doubled before each next one, in milliseconds. */
   static readonly #firstRetryDelayMs = 250;
 
-  /** The address of the Admin SDK Directory API, which lists users and the members of groups. */
+  /** The address of the Admin SDK Directory API, which lists users, groups, and their members. */
   static readonly #directory = "https://admin.googleapis.com";
-
-  /** The address of the Cloud Identity API, which lists groups with their labels. */
-  static readonly #cloudIdentity = "https://cloudidentity.googleapis.com";
 
   /** The address of the Drive API, which lists shared drives and their members. */
   static readonly #drive = "https://www.googleapis.com";
-
-  /** The label of a security group in Cloud Identity. */
-  static readonly #securityLabel = "cloudidentity.googleapis.com/groups.security";
 
   /** The kinds of members of a group. */
   static readonly #groupMemberTypes = new Map([
@@ -237,47 +231,40 @@ class WorkspaceReading {
   /**
    * Reads the data of the organization whose administrator granted the access.
    *
-   * 1. Lists the users, and learns the organization at Google from the first
-   *    of them.
-   * 2. Lists the groups, with their labels, and the members of every group,
-   *    those of nested groups included.
+   * 1. Lists the users and the groups.
+   * 2. Lists the members of every group, those of nested groups included.
    * 3. Lists the shared drives, and the members of every drive, as the
    *    administrator of the Workspace sees them.
    */
   async read(): Promise<GoogleWorkspace> {
-    const users = await this.#all(
-      this.#address(WorkspaceReading.#directory, "/admin/directory/v1/users", {
-        customer: "my_customer",
-        projection: "basic",
-        maxResults: "500",
-        fields: "nextPageToken,users(primaryEmail,suspended,archived,isAdmin,aliases,customerId)",
-      }),
-      "users",
-    );
-    const customer = users.map((user) => this.#text(user.customerId)).find((id) => id !== "");
-    const groups =
-      customer === undefined
-        ? []
-        : await this.#all(
-            this.#address(WorkspaceReading.#cloudIdentity, "/v1/groups", {
-              parent: `customers/${customer}`,
-              view: "FULL",
-              pageSize: "500",
-            }),
-            "groups",
-          );
+    const [users, groups] = await Promise.all([
+      this.#all(
+        this.#address(WorkspaceReading.#directory, "/admin/directory/v1/users", {
+          customer: "my_customer",
+          projection: "basic",
+          maxResults: "500",
+          fields: "nextPageToken,users(primaryEmail,suspended,archived,isAdmin,aliases)",
+        }),
+        "users",
+      ),
+      this.#all(
+        this.#address(WorkspaceReading.#directory, "/admin/directory/v1/groups", {
+          customer: "my_customer",
+          maxResults: "200",
+          fields: "nextPageToken,groups(email,name,description)",
+        }),
+        "groups",
+      ),
+    ]);
     const listedGroups: GoogleWorkspace_Group[] = groups.flatMap((group) => {
-      const key = group.groupKey as Record<string, unknown> | undefined;
-      const labels = group.labels as Record<string, unknown> | undefined;
-      const emailAddress = this.#emailAddressOf(key?.id);
+      const emailAddress = this.#emailAddressOf(group.email);
       return emailAddress === undefined
         ? []
         : [
             create(GoogleWorkspace_GroupSchema, {
               emailAddress,
-              name: this.#text(group.displayName),
+              name: this.#text(group.name),
               description: this.#text(group.description),
-              security: labels !== undefined && WorkspaceReading.#securityLabel in labels,
             }),
           ];
     });

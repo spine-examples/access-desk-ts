@@ -26,8 +26,7 @@ export const ACCESS = "access-granted-by-google";
 /** The read-only scopes a reading needs. */
 export const READING_SCOPES = [
   "https://www.googleapis.com/auth/admin.directory.user.readonly",
-  "https://www.googleapis.com/auth/admin.directory.group.member.readonly",
-  "https://www.googleapis.com/auth/cloud-identity.groups.readonly",
+  "https://www.googleapis.com/auth/admin.directory.group.readonly",
   "https://www.googleapis.com/auth/drive.readonly",
 ];
 

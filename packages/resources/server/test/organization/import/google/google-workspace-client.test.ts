@@ -69,13 +69,11 @@ describe("The Google Workspaces, read through Google's APIs, should", () => {
             emailAddress: { value: "prod-db-admins@example.com" },
             name: "Production database admins",
             description: "Production access.",
-            security: true,
           },
           {
             emailAddress: { value: "all@example.com" },
             name: "Everyone",
             description: "",
-            security: false,
           },
         ],
         groupMember: [
@@ -130,9 +128,9 @@ describe("The Google Workspaces, read through Google's APIs, should", () => {
         request.query.get("pageToken"),
       ),
     ).toEqual([null, "second"]);
-    expect(asked("https://cloudidentity.googleapis.com/v1/groups")[0]?.query.get("parent")).toBe(
-      "customers/C0example",
-    );
+    expect(
+      asked("https://admin.googleapis.com/admin/directory/v1/groups")[0]?.query.get("customer"),
+    ).toBe("my_customer");
     expect(
       asked(
         "https://admin.googleapis.com/admin/directory/v1/groups/all%40example.com/members",
@@ -165,7 +163,7 @@ describe("The Google Workspaces, read through Google's APIs, should", () => {
   });
 
   it("fail with 'AUTHORIZATION_ENDED' when the access ended", async () => {
-    google.refuse("https://cloudidentity.googleapis.com/v1/groups", 401);
+    google.refuse("https://admin.googleapis.com/admin/directory/v1/groups", 401);
 
     await expect(reader().read(ACCESS)).rejects.toMatchObject({
       reason: GoogleWorkspaceReadingFailure.AUTHORIZATION_ENDED,
@@ -173,11 +171,11 @@ describe("The Google Workspaces, read through Google's APIs, should", () => {
   });
 
   it("ask again when Google fails to answer, and fail with 'GOOGLE_UNAVAILABLE' when it keeps failing", async () => {
-    google.refuse("https://cloudidentity.googleapis.com/v1/groups", 503, 1);
+    google.refuse("https://admin.googleapis.com/admin/directory/v1/groups", 503, 1);
 
     expect(await reader().read(ACCESS)).toMatchObject({ group: [{}, {}] });
 
-    google.refuse("https://cloudidentity.googleapis.com/v1/groups", 503);
+    google.refuse("https://admin.googleapis.com/admin/directory/v1/groups", 503);
 
     await expect(reader().read(ACCESS)).rejects.toMatchObject({
       reason: GoogleWorkspaceReadingFailure.GOOGLE_UNAVAILABLE,
@@ -185,7 +183,7 @@ describe("The Google Workspaces, read through Google's APIs, should", () => {
   });
 
   it("fail with 'TOO_LONG' when reading takes longer than an import waits", async () => {
-    google.delay("https://cloudidentity.googleapis.com/v1/groups", 2_000);
+    google.delay("https://admin.googleapis.com/admin/directory/v1/groups", 2_000);
 
     await expect(reader(200).read(ACCESS)).rejects.toMatchObject({
       reason: GoogleWorkspaceReadingFailure.TOO_LONG,

@@ -31,7 +31,7 @@ export interface TakenRequest {
 
 /**
  * Builds the Workspace of `example.com`: two users, the first on two pages,
- * a security group and another group, and a shared drive.
+ * two groups, and a shared drive.
  */
 export function workspaceOfExample(): Workspace {
   return new Map<string, Record<string, unknown>[]>([
@@ -44,7 +44,6 @@ export function workspaceOfExample(): Workspace {
               primaryEmail: "olena@example.com",
               isAdmin: true,
               aliases: ["o.hrytsenko@example.com"],
-              customerId: "C0example",
             },
           ],
           nextPageToken: "second",
@@ -55,31 +54,22 @@ export function workspaceOfExample(): Workspace {
               primaryEmail: "petro@example.com",
               suspended: true,
               archived: false,
-              customerId: "C0example",
             },
           ],
         },
       ],
     ],
     [
-      "https://cloudidentity.googleapis.com/v1/groups",
+      "https://admin.googleapis.com/admin/directory/v1/groups",
       [
         {
           groups: [
             {
-              groupKey: { id: "prod-db-admins@example.com" },
-              displayName: "Production database admins",
+              email: "prod-db-admins@example.com",
+              name: "Production database admins",
               description: "Production access.",
-              labels: {
-                "cloudidentity.googleapis.com/groups.discussion_forum": "",
-                "cloudidentity.googleapis.com/groups.security": "",
-              },
             },
-            {
-              groupKey: { id: "all@example.com" },
-              displayName: "Everyone",
-              labels: { "cloudidentity.googleapis.com/groups.discussion_forum": "" },
-            },
+            { email: "all@example.com", name: "Everyone" },
           ],
         },
       ],

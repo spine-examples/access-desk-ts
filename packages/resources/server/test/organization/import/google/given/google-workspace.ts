@@ -68,31 +68,27 @@ export function googleWorkspace(): GoogleWorkspace {
         emailAddress: { value: "prod-db-admins@example.com" },
         name: "Production database admins",
         description: "Administrative access to the production PostgreSQL cluster, read and write.",
-        security: true,
       },
       {
         emailAddress: { value: "all@example.com" },
         name: "Everyone",
         description: "Company-wide announcements.",
-        security: false,
       },
       {
         emailAddress: { value: "finance-team@example.com" },
         name: "Finance reports",
         description: "The finance team.",
-        security: false,
       },
       // A group with the name of another, whatever its case.
       {
         emailAddress: { value: "partners@example.com" },
         name: "everyone",
         description: "The partners.",
-        security: false,
       },
       // A group Google gives no name or description.
-      { emailAddress: { value: "quiet@example.com" }, name: "", description: "", security: false },
+      { emailAddress: { value: "quiet@example.com" }, name: "", description: "" },
       // A group Google gives no address.
-      { name: "Without an address", description: "", security: false },
+      { name: "Without an address", description: "" },
     ],
     groupMember: [
       member("prod-db-admins@example.com", "taras@example.com", OWNER),

@@ -61,9 +61,6 @@ message GoogleWorkspace {
 
         // The group's description, empty when it has none.
         string description = 3;
-
-        // Whether the group is a security group.
-        bool security = 4;
     }
 
     // The members of every group, those of nested groups included.

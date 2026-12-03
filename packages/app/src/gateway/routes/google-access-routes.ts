@@ -118,15 +118,13 @@ export const GOOGLE_OAUTH: GoogleOAuthEndpoints = {
 const ACCOUNT_SCOPES: readonly string[] = ["openid", "email"];
 
 /**
- * The read-only scopes a reading of a Workspace needs: the users and the
- * members of groups, of the Directory API; the groups with their labels, of
- * the Cloud Identity API; and the shared drives with their members, of the
- * Drive API.
+ * The read-only scopes a reading of a Workspace needs: the users, the groups,
+ * and their members, of the Directory API; and the shared drives with their
+ * members, of the Drive API.
  */
 const READING_SCOPES: readonly string[] = [
   "https://www.googleapis.com/auth/admin.directory.user.readonly",
-  "https://www.googleapis.com/auth/admin.directory.group.member.readonly",
-  "https://www.googleapis.com/auth/cloud-identity.groups.readonly",
+  "https://www.googleapis.com/auth/admin.directory.group.readonly",
   "https://www.googleapis.com/auth/drive.readonly",
 ];
 
