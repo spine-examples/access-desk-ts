@@ -245,7 +245,8 @@ export const ServerRequests = {
    * @param awaited The command, and the read model that shows its effect.
    * @param patienceMs The time to wait for the update. Ten seconds by default.
    * @returns The effect the read model shows, or `undefined` if the command was not
-   *   accepted or the read model did not show its effect in time.
+   *   accepted, the read model did not show its effect in time, or the
+   *   subscription ended before it did.
    */
   async postAndAwaitView<
     Command extends GenMessage<Message>,
@@ -262,6 +263,7 @@ export const ServerRequests = {
       shown.resolve(undefined);
     }, patienceMs);
     let subscription: Subscription | undefined;
+    const subscribed = { ended: false };
     try {
       subscription = await ServerRequests.subscribeTo(
         request,
@@ -274,12 +276,19 @@ export const ServerRequests = {
             shown.resolve(effect);
           }
         },
+        undefined,
+        () => {
+          subscribed.ended = true;
+          shown.resolve(undefined);
+        },
       );
       const given = await request.post(awaited.command, awaited.message);
       return given.kind === "ok" ? await shown.promise : undefined;
     } finally {
       clearTimeout(timer);
-      await subscription?.cancel();
+      if (!subscribed.ended) {
+        await subscription?.cancel();
+      }
     }
   },
 
@@ -296,6 +305,8 @@ export const ServerRequests = {
    * @param id The entity ID.
    * @param observe Takes each state the subscription brings.
    * @param signal Ends the activation of the subscription when aborted.
+   * @param ended Learns that the subscription brings no more states, as it was
+   *   canceled or the server ended it, or as `observe` failed.
    * @returns The active subscription, which the caller cancels.
    */
   async subscribeTo<Schema extends GenMessage<Message>, IdSchema extends GenMessage<Message>>(
@@ -305,6 +316,7 @@ export const ServerRequests = {
     id: MessageShape<IdSchema>,
     observe: (state: MessageShape<Schema>) => void,
     signal?: AbortSignal,
+    ended?: () => void,
   ): Promise<Subscription> {
     const target = Targets.byId(schema, idSchema, id);
     const type = TypeUrls.derive(schema);
@@ -323,13 +335,17 @@ export const ServerRequests = {
       },
     );
     void (async () => {
-      for await (const delivery of subscription.updates) {
-        for (const state of statesOf(delivery)) {
-          const unpacked = state === undefined ? undefined : AnyPacker.tryUnpack(state, schema);
-          if (unpacked !== undefined) {
-            observe(unpacked);
+      try {
+        for await (const delivery of subscription.updates) {
+          for (const state of statesOf(delivery)) {
+            const unpacked = state === undefined ? undefined : AnyPacker.tryUnpack(state, schema);
+            if (unpacked !== undefined) {
+              observe(unpacked);
+            }
           }
         }
+      } finally {
+        ended?.();
       }
     })().catch(() => {
       // The subscription ends with its updates.

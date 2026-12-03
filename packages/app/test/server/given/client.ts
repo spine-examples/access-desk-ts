@@ -64,6 +64,11 @@ export function creationShown(organization: string, name: string = organization)
   };
 }
 
+/** Describes creating an organization, with a read model that never shows it. */
+export function creationNeverShown(organization: string) {
+  return { ...creationShown(organization), shows: (): string | undefined => undefined };
+}
+
 /**
  * Opens the connection a program keeps to an application server, closed after
  * the test.

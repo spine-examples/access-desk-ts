@@ -25,6 +25,7 @@ import { OrganizationViewQuery } from "@access-desk/resources-model/generated/ac
 
 import {
   creation,
+  creationNeverShown,
   creationShown,
   firstGiven,
   givenConnection,
@@ -155,6 +156,23 @@ describe("postAndAwaitView should", () => {
     );
 
     expect(shown).toBe("acme");
+  });
+
+  it("return nothing at once when the subscription ends, as its server stopped", async () => {
+    const stopped = await givenServer();
+    const connection = await givenConnection(() => stopped.url);
+    const started = Date.now();
+
+    const waiting = client.ServerRequests.postAndAwaitView(
+      connection.in(organizationId("acme")).onBehalfOf("access-desk"),
+      creationNeverShown("acme"),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    await stopped.stop();
+
+    expect(await waiting).toBeUndefined();
+    expect(Date.now() - started).toBeLessThan(8_000);
+    await expect(connection.close()).rejects.toThrow();
   });
 
   it("return nothing when an earlier command made the effect already", async () => {
