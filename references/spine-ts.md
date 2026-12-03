@@ -19,13 +19,15 @@ from another Spine language, an older snapshot, or memory.
 The most useful `spine-ts` sources are:
 
 - `docs/USER_GUIDE.md`
+- `docs/STORAGE_LAYOUT.md`
 - `packages/proto/{README.md,REFERENCE.md}`
 - `packages/proto-tools/{README.md,REFERENCE.md}`
 - `packages/core/{README.md,REFERENCE.md}`
 - `packages/server/{README.md,REFERENCE.md}`
-- `packages/storage-datastore/{README.md,REFERENCE.md}`
 - `packages/storage-postgres/{README.md,REFERENCE.md}`
 - `packages/auth/{README.md,REFERENCE.md}`
+- `packages/delivery-client/{README.md,REFERENCE.md}`
+- `packages/delivery-server/{README.md,REFERENCE.md}`
 - `packages/client-web/{README.md,REFERENCE.md}`
 - `packages/client-react/{README.md,REFERENCE.md}`
 - `packages/testing/{README.md,REFERENCE.md}`
@@ -37,20 +39,20 @@ published versions.
 
 Use only packages required by the implemented slice. The anticipated family is:
 
-| Responsibility                               | Package                                 |
-| -------------------------------------------- | --------------------------------------- |
-| Bounded contexts, entities, handlers, server | `@spine-event-engine/server`            |
-| Spine Proto contracts/options                | `@spine-event-engine/proto`             |
-| Model and handler generation                 | `@spine-event-engine/proto-tools`       |
-| Type registry, type URLs, `Any` helpers      | `@spine-event-engine/core`              |
-| Common storage contract                      | `@spine-event-engine/storage`           |
-| Google Cloud Datastore adapter               | `@spine-event-engine/storage-datastore` |
-| PostgreSQL adapter                           | `@spine-event-engine/storage-postgres`  |
-| Gateway authentication primitives            | `@spine-event-engine/auth`              |
-| Same-server command client                   | `@spine-event-engine/client-node`       |
-| Browser client                               | `@spine-event-engine/client-web`        |
-| React hooks/provider                         | `@spine-event-engine/client-react`      |
-| Black-box tests                              | `@spine-event-engine/testing`           |
+| Responsibility                               | Package                                                                      |
+| -------------------------------------------- | ---------------------------------------------------------------------------- |
+| Bounded contexts, entities, handlers, server | `@spine-event-engine/server`                                                 |
+| Spine Proto contracts/options                | `@spine-event-engine/proto`                                                  |
+| Model and handler generation                 | `@spine-event-engine/proto-tools`                                            |
+| Type registry, type URLs, `Any` helpers      | `@spine-event-engine/core`                                                   |
+| Common storage contract                      | `@spine-event-engine/storage`                                                |
+| PostgreSQL adapter                           | `@spine-event-engine/storage-postgres`                                       |
+| Delivery server and its client               | `@spine-event-engine/delivery-server`, `@spine-event-engine/delivery-client` |
+| Gateway authentication primitives            | `@spine-event-engine/auth`                                                   |
+| Same-server command client                   | `@spine-event-engine/client-node`                                            |
+| Browser client                               | `@spine-event-engine/client-web`                                             |
+| React hooks/provider                         | `@spine-event-engine/client-react`                                           |
+| Black-box tests                              | `@spine-event-engine/testing`                                                |
 
 Application model and runtime code also use the exact compatible
 `@bufbuild/protobuf` family the Spine packages select. Verify peer/dependency
@@ -69,7 +71,7 @@ packages/
   web/
 ```
 
-Each bounded context is two packages. Its `model` package owns canonical
+Each bounded context is two packages. Its `model` package keeps canonical
 `.proto` sources and an authored `spine-proto.json` in `mode: "model"`. Its
 `server` package holds the decorated handlers and the `BoundedContext` factory
 and is in `mode: "application"`, because `spine-proto handlers` discovers
@@ -130,7 +132,9 @@ roll back the transition. Do not implement business rejection as arbitrary
 transport exceptions. **A business rejection acks `ok`, not `error`** — command
 delivery is deferred through the entity inbox, so a thrown generated rejection
 fires asynchronously and never reaches the post outcome. Validation errors ack
-`error` synchronously; business rejections do not.
+`error` synchronously; business rejections do not. A validation rule sees
+one message alone, so it cannot compare a command with the state of the entity
+that handles it.
 
 **Declare every rejection a command handler may throw with `@Throws(Companion)`**
 — the generated rejection companion, e.g. `@Throws(ResourceNameAlreadyUsed)`, on
@@ -344,7 +348,13 @@ block (Spine leaves `EnumValueOptions` free).
   given in a tenant only once the index keeps the tenant, and refuses
   anything else as `TENANT_UNKNOWN`. Spine never calls `keep()` itself. It
   asks `contains()` on every request in a tenant and before delivering each
-  message from the Inbox.
+  message from the Inbox. `contains()` reads the storage each time, so a
+  tenant another process keeps is admitted at once. A query in a tenant the
+  index does not keep fails with gRPC code 5, not found. The index cannot
+  forget a tenant.
+- **Tenant storage.** Spine creates no database. It creates a tenant's tables
+  when the first message of the tenant arrives, or at once with
+  `application.createStorageStructures(tenantId)`.
 - **Restart.** With local delivery, the Inbox is kept in the shared
   database, with the tenant inside each message, and a message is delivered
   after a restart only once the index admits its tenant. Subscriptions are
@@ -357,7 +367,11 @@ block (Spine leaves `EnumValueOptions` free).
   coordinator and `processCount` workers. Each worker runs the same
   `moduleUrl` and calls `createServer`; the framework marks it with
   `SPINE_MANAGED_SERVER_CHILD=true`, and closes the Application it builds
-  there once its server stops.
+  there once its server stops. `run` takes `SIGINT` and `SIGTERM`;
+  `ManagedServerApplication.start` leaves them, and the caller closes the
+  handle.
+- **Routes.** Neither the coordinator nor a worker's `Server` takes routes of
+  the application. The gateway's `BrowserServer` does, through `authRoutes`.
 - **Coordinator.** It passes a command or a query to one ready worker, and a
   subscription to every ready worker. It replaces a worker that exits.
 - **Subscriptions.** A worker's contexts must keep subscriptions in an
