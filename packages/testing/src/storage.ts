@@ -14,6 +14,7 @@
 
 import { randomUUID } from "node:crypto";
 import { isIP } from "node:net";
+import { setTimeout as delay } from "node:timers/promises";
 import { StringifierRegistry, type TypeRegistryLookup } from "@spine-event-engine/core";
 import type { TenantId } from "@spine-event-engine/proto";
 import type { StorageFactory } from "@spine-event-engine/storage";
@@ -190,7 +191,7 @@ const Databases = {
     await Databases.administer(async (client) => {
       for (const url of urls) {
         const name = new URL(url).pathname.slice(1);
-        await client.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
+        await dropDatabase(client, name);
       }
     });
   },
@@ -224,7 +225,7 @@ const Databases = {
         [prefix],
       );
       for (const { datname } of found.rows) {
-        await client.query(`DROP DATABASE IF EXISTS "${datname}" WITH (FORCE)`);
+        await dropDatabase(client, datname);
       }
     });
   },
@@ -269,3 +270,29 @@ const Databases = {
     return `postgresql://${user}:${password}@${address}:${port}/postgres`;
   },
 };
+
+/** The longest wait for the connections to a database to close before it is deleted. */
+const DISCONNECTION_MS = 5_000;
+
+/**
+ * Deletes a database once the connections to it have closed, or, after
+ * `DISCONNECTION_MS`, with the connections still open.
+ *
+ * A pool of `pg` finishes closing before its connections do. A connection the
+ * deletion ends while it closes fails, and its pool throws that failure where
+ * nothing can catch it.
+ */
+async function dropDatabase(client: Client, name: string): Promise<void> {
+  const until = Date.now() + DISCONNECTION_MS;
+  for (;;) {
+    const connected = await client.query(
+      "SELECT 1 FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()",
+      [name],
+    );
+    if ((connected.rowCount ?? 0) === 0 || Date.now() >= until) {
+      break;
+    }
+    await delay(20);
+  }
+  await client.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
+}
