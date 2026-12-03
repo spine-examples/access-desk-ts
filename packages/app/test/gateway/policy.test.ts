@@ -490,12 +490,15 @@ describe("Gateway policy should", () => {
     }
   });
 
-  it("let an organization administrator register a resource only in the organization they entered", async () => {
-    const registering = (organization: string | undefined) =>
+  it("let an organization administrator register a resource only in the organization they entered, and not as the import", async () => {
+    const registering = (organization: string | undefined, importing = false) =>
       command(
         create(RegisterResourceSchema, {
           id: { uuid: "payroll" },
           ...(organization === undefined ? {} : { organization: { value: organization } }),
+          ...(importing
+            ? { invoker: { case: "organizationImport" as const, value: { value: "acme" } } }
+            : {}),
         }),
       );
     const administrator = Policy.authorization(
@@ -507,6 +510,7 @@ describe("Gateway policy should", () => {
     expect(await administrator(principal, registering("acme"))).toBe(true);
     expect(await administrator(principal, registering("globex"))).toBe(false);
     expect(await administrator(principal, registering(undefined))).toBe(false);
+    expect(await administrator(principal, registering("acme", true))).toBe(false);
     expect(await member(principal, registering("acme"))).toBe(false);
   });
 

@@ -142,7 +142,9 @@ const MEMBER_COMMANDS: readonly CommandRule<Asking>[] = [
   rule(
     RegisterResourceSchema,
     (command, asking: Asking) =>
-      asking.administrator && command.organization?.value === asking.organization.value,
+      asking.administrator &&
+      command.organization?.value === asking.organization.value &&
+      command.invoker.case === undefined,
   ),
   rule(
     RegisterMemberSchema,
