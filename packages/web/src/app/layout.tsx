@@ -46,7 +46,7 @@ export const Layout = {
     );
   },
 
-  /** Tells that a page failed to show, in place of the page. */
+  /** Renders the error of a page that failed, in place of the page. */
   Failure: (): ReactElement => {
     const error = useRouteError();
     return (

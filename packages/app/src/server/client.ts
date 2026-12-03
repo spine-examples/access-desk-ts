@@ -412,7 +412,7 @@ export const ServerRequests = {
 };
 
 /**
- * Gives the states of a read model that one delivery of its subscription brings.
+ * Returns the states of a read model that one delivery of its subscription brings.
  *
  * @param delivery The delivery.
  * @returns The packed states, with `undefined` for an update that carries none.
