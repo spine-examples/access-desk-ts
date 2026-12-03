@@ -198,9 +198,16 @@ export class OrganizationImportProcessManager extends ProcessManager<
   /**
    * Prepares the import with the organization's people and resources, for the
    * organization administrator to look over.
+   *
+   * A preparation that arrives once the import was confirmed is rejected with
+   * `OrganizationAlreadyImported`.
    */
   @Assign
+  @Throws(OrganizationAlreadyImported)
   prepareOrganizationImport(command: PrepareOrganizationImport): OrganizationImportPrepared {
+    if (this.state.confirmedBy !== undefined) {
+      throw OrganizationAlreadyImported.create({ id: this.id });
+    }
     const { preparedBy, organization } = command;
     this.update((state) => {
       state.preparedBy = preparedBy;

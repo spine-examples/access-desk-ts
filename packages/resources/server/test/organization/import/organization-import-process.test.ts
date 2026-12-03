@@ -199,6 +199,33 @@ describe("OrganizationImportProcessManager should", () => {
       });
       await prepared.cancel();
     });
+
+    it("reject a preparation that arrives once the import was confirmed with 'OrganizationAlreadyImported'", async () => {
+      const box = await resourcesBlackBox();
+      const scope = box.onBehalfOf(actor);
+      await createOrganization(scope);
+      expect(
+        (
+          await importOrganization(
+            scope,
+            "person-olivia",
+            [importedMember("noah@acme.example")],
+            [importedResource("vpn", "VPN")],
+          )
+        ).kind,
+      ).toBe("ok");
+
+      await expectRejection(box, scope, OrganizationAlreadyImportedSchema, () =>
+        prepareImport(
+          scope,
+          "person-olivia",
+          importedOrganization(
+            [importedMember("liam@acme.example")],
+            [importedResource("payroll", "Payroll")],
+          ),
+        ),
+      );
+    });
   });
 
   describe("handle 'ConfirmOrganizationImport', and", () => {
