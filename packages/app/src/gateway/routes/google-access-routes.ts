@@ -15,7 +15,14 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { BrowserAuthRoute } from "@spine-event-engine/server/browser";
 import type { OAuthApplication } from "../providers.js";
-import { REFUSED, UNAUTHENTICATED, type Answer, type Route, type Session } from "./route.js";
+import {
+  REFUSED,
+  UNAUTHENTICATED,
+  UNAVAILABLE,
+  type Answer,
+  type Route,
+  type Session,
+} from "./route.js";
 
 /**
  * Creates the endpoints for getting access at Google to an organization's
@@ -56,13 +63,16 @@ export function googleAccessRoutes(
     /**
      * Finishes getting the access with Google's answer, and answers with the access.
      *
-     * Needs the session that started it. Send `{ state, code, codeVerifier }`,
-     * as `/auth/external/complete` takes them.
+     * Needs a session of the person who started it, in the same organization.
+     * Send `{ state, code, codeVerifier }`, as `/auth/external/complete` takes
+     * them.
      *
      * Answers `200` with `{ accessToken }`, or with `{ missing }`, the scopes
      * Google did not grant. Answers `401` without a session, and `403` when
      * getting the access was never started or was already finished, when the
      * secret does not match, or when Google granted it for another account.
+     * Answers `503` when Google could not be reached, and getting the access
+     * starts again.
      */
     route("/auth/google/access/complete", async (body, session) => {
       if (session === undefined) {
@@ -82,6 +92,8 @@ export function googleAccessRoutes(
       switch (access.kind) {
         case "refused":
           return REFUSED;
+        case "unavailable":
+          return UNAVAILABLE;
         case "not granted":
           return [200, { missing: access.missing }];
         case "granted":
@@ -182,8 +194,13 @@ export interface AccessRefused {
   readonly kind: "refused";
 }
 
+/** The answer at Google that could not be exchanged, as Google could not be reached. */
+export interface AccessUnavailable {
+  readonly kind: "unavailable";
+}
+
 /** The outcome of a person's answer at Google. */
-export type WorkspaceAccess = AccessGranted | AccessNotGranted | AccessRefused;
+export type WorkspaceAccess = AccessGranted | AccessNotGranted | AccessRefused | AccessUnavailable;
 
 /** An authorization under way, from the start until Google's answer. */
 interface Pending extends Authorizing {
@@ -299,8 +316,8 @@ export class GoogleWorkspaceAuthorization {
       return { kind: "refused" };
     }
     const answer = await this.#exchange(code, pending.verifier);
-    if (answer === undefined) {
-      return { kind: "refused" };
+    if (answer === "refused" || answer === "unavailable") {
+      return { kind: answer };
     }
     const { accessToken, scope, idToken } = answer;
     if (!this.#isOfAccount(idToken, pending)) {
@@ -315,11 +332,14 @@ export class GoogleWorkspaceAuthorization {
     return { kind: "granted", accessToken };
   }
 
-  /** Exchanges a code for the access. */
+  /**
+   * Exchanges a code for the access, or tells apart a code Google refused from
+   * a Google that could not be reached.
+   */
   async #exchange(
     code: string,
     verifier: string,
-  ): Promise<{ accessToken: string; scope: string; idToken: string } | undefined> {
+  ): Promise<{ accessToken: string; scope: string; idToken: string } | "refused" | "unavailable"> {
     let answer: Record<string, unknown>;
     try {
       const response = await fetch(this.#endpoints.token, {
@@ -338,19 +358,23 @@ export class GoogleWorkspaceAuthorization {
         }),
         signal: AbortSignal.timeout(EXCHANGE_MS),
       });
+      if (response.status >= 500) {
+        console.warn(`Google answered the exchange of a code with ${response.status.toString()}.`);
+        return "unavailable";
+      }
       answer = (await response.json()) as Record<string, unknown>;
       if (!response.ok) {
         console.warn(
           `Google answered the exchange of a code with ${response.status.toString()}: ${String(answer.error)}.`,
         );
-        return undefined;
+        return "refused";
       }
     } catch (error) {
       console.warn(
         "Google did not exchange the code for the access.",
         error instanceof Error ? error.name : typeof error,
       );
-      return undefined;
+      return "unavailable";
     }
     const { access_token: accessToken, scope, id_token: idToken } = answer;
     if (
@@ -358,7 +382,7 @@ export class GoogleWorkspaceAuthorization {
       typeof scope !== "string" ||
       typeof idToken !== "string"
     ) {
-      return undefined;
+      return "refused";
     }
     return { accessToken, scope, idToken };
   }

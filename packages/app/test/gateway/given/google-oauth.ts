@@ -52,6 +52,8 @@ export class FakeGoogleOAuth {
   readonly exchanges: URLSearchParams[] = [];
   /** The answer to the next exchanges. */
   answer: TokenAnswer | undefined;
+  /** Whether the next exchanges fail, as when Google is down. */
+  down = false;
 
   private constructor(private readonly server: Server) {}
 
@@ -93,6 +95,11 @@ export class FakeGoogleOAuth {
     }
     const form = new URLSearchParams(body);
     this.exchanges.push(form);
+    if (this.down) {
+      response.writeHead(503);
+      response.end();
+      return;
+    }
     const { answer } = this;
     if (answer === undefined) {
       response.writeHead(400, { "content-type": "application/json" });

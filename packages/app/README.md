@@ -415,7 +415,8 @@ instead.
 
 Answers `403` when getting the access was never started or was already
 finished, when the secret does not match, or when Google granted it for
-another account.
+another account. Answers `503` when Google could not be reached; getting the
+access then starts again.
 
 ### What passes through
 

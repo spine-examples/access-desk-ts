@@ -97,6 +97,15 @@ describe("The Google access endpoints of the gateway should give the access to a
     expect(google.exchanges).toHaveLength(1);
   });
 
+  it("answer 'try again' when Google cannot exchange the code", async () => {
+    const { start, grant, complete } = givenGoogleAccessRoutes(google);
+    const address = await start();
+    grant(address);
+    google.down = true;
+
+    expect((await complete(address)).status).toBe(503);
+  });
+
   it("refuse an answer from a browser that does not hold the secret the authorization started with", async () => {
     const { start, grant, complete } = givenGoogleAccessRoutes(google);
     const address = await start();
