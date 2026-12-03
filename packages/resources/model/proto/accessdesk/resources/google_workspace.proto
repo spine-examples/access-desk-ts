@@ -204,7 +204,7 @@ enum GoogleWorkspaceReadingFailure {
     // Reading the Workspace took longer than an import waits.
     TOO_LONG = 3;
 
-    // Google kept failing to answer.
+    // Google kept failing to answer, or kept refusing for being asked too often.
     GOOGLE_UNAVAILABLE = 4;
 
     // Google answered in a way the import does not expect.

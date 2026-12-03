@@ -1,6 +1,6 @@
 {
   "formatVersion": 2,
-  "generationId": "ffea87c9-98f7-482f-8982-b92db871a6d3",
+  "generationId": "a27d5b15-9c18-4b61-8314-85b97ae998f0",
   "packageName": "@access-desk/resources-model",
   "packageVersion": "0.0.0",
   "protoFiles": [
@@ -34,6 +34,7 @@
     "accessdesk/resources/resource/resource_registration.proto",
     "accessdesk/resources/resource/resource_registration_commands.proto",
     "accessdesk/resources/resource/resource_registration_events.proto",
+    "accessdesk/resources/resource/resource_registration_rejections.proto",
     "accessdesk/resources/values.proto"
   ],
   "generatedExports": {
@@ -67,6 +68,7 @@
     "accessdesk/resources/resource/resource_registration.proto": "generated/accessdesk/resources/resource/resource_registration_pb.js",
     "accessdesk/resources/resource/resource_registration_commands.proto": "generated/accessdesk/resources/resource/resource_registration_commands_pb.js",
     "accessdesk/resources/resource/resource_registration_events.proto": "generated/accessdesk/resources/resource/resource_registration_events_pb.js",
+    "accessdesk/resources/resource/resource_registration_rejections.proto": "generated/accessdesk/resources/resource/resource_registration_rejections_pb.js",
     "accessdesk/resources/values.proto": "generated/accessdesk/resources/values_pb.js"
   },
   "dependencies": [

@@ -118,6 +118,8 @@ export class FakeGoogle {
   readonly #delays = new Map<string, number>();
   /** The addresses whose lists are answered with a body that is not JSON. */
   readonly #garbled = new Set<string>();
+  /** The number of times a list is refused for being asked too often, by address. */
+  readonly #limits = new Map<string, number>();
 
   constructor(private readonly workspace: Workspace) {}
 
@@ -139,6 +141,11 @@ export class FakeGoogle {
     this.#garbled.add(address);
   }
 
+  /** Refuses a list for being asked too often, as Google does when a quota is used up. */
+  limit(address: string, times = Number.POSITIVE_INFINITY): void {
+    this.#limits.set(address, times);
+  }
+
   /** Answers one request. */
   private async answer(request: Request): Promise<Response> {
     const url = new URL(request.url);
@@ -156,6 +163,19 @@ export class FakeGoogle {
     if (refusal !== undefined && refusal.times > 0) {
       refusal.times -= 1;
       return Response.json({ error: { code: refusal.status } }, { status: refusal.status });
+    }
+    const limited = this.#limits.get(address);
+    if (limited !== undefined && limited > 0) {
+      this.#limits.set(address, limited - 1);
+      return Response.json(
+        {
+          error: {
+            code: 403,
+            errors: [{ domain: "usageLimits", reason: "userRateLimitExceeded" }],
+          },
+        },
+        { status: 403 },
+      );
     }
     if (this.#garbled.has(address)) {
       return new Response("<html>Not JSON</html>", {

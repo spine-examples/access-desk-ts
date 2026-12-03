@@ -182,6 +182,18 @@ describe("The Google Workspaces, read through Google's APIs, should", () => {
     });
   });
 
+  it("ask again when Google refuses for being asked too often, and fail with 'GOOGLE_UNAVAILABLE' when it keeps refusing", async () => {
+    google.limit("https://admin.googleapis.com/admin/directory/v1/groups", 1);
+
+    expect(await reader().read(ACCESS)).toMatchObject({ group: [{}, {}] });
+
+    google.limit("https://admin.googleapis.com/admin/directory/v1/groups");
+
+    await expect(reader().read(ACCESS)).rejects.toMatchObject({
+      reason: GoogleWorkspaceReadingFailure.GOOGLE_UNAVAILABLE,
+    });
+  });
+
   it("fail with 'TOO_LONG' when reading takes longer than an import waits", async () => {
     google.delay("https://admin.googleapis.com/admin/directory/v1/groups", 2_000);
 

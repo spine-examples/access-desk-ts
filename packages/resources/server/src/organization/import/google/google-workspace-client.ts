@@ -140,7 +140,9 @@ export class RemoteGoogleWorkspaceClient implements GoogleWorkspaceClient {
       return GoogleWorkspaceReadingFailure.AUTHORIZATION_ENDED;
     }
     if (status === 403) {
-      return GoogleWorkspaceReadingFailure.NOT_PERMITTED;
+      return rateLimited(error)
+        ? GoogleWorkspaceReadingFailure.GOOGLE_UNAVAILABLE
+        : GoogleWorkspaceReadingFailure.NOT_PERMITTED;
     }
     if (status === 408 || status === 429 || status >= 500) {
       return GoogleWorkspaceReadingFailure.GOOGLE_UNAVAILABLE;
@@ -220,6 +222,7 @@ class WorkspaceReading {
       retry: {
         limit: WorkspaceReading.#retries,
         delay: (attempt) => WorkspaceReading.#firstRetryDelayMs * 2 ** (attempt - 1),
+        shouldRetry: ({ error }) => (rateLimited(error) ? true : undefined),
       },
     });
   }
@@ -456,4 +459,36 @@ class WorkspaceReading {
     } while (typeof next === "string" && next !== "");
     return listed;
   }
+}
+
+/** The reasons Google gives for a request it refuses because of a limit on how often it is asked. */
+const RATE_LIMIT_REASONS: ReadonlySet<string> = new Set([
+  "rateLimitExceeded",
+  "userRateLimitExceeded",
+  "quotaExceeded",
+  "RATE_LIMIT_EXCEEDED",
+]);
+
+/** Whether Google refused a request because it was asked too often. */
+function rateLimited(error: unknown): boolean {
+  if (!(error instanceof HTTPError) || error.response.status !== 403) {
+    return false;
+  }
+  const data: unknown = error.data;
+  const failure: unknown =
+    typeof data === "object" && data !== null ? (data as { error?: unknown }).error : undefined;
+  if (typeof failure !== "object" || failure === null) {
+    return false;
+  }
+  const { errors, details } = failure as { errors?: unknown; details?: unknown };
+  return [errors, details].some(
+    (listed) =>
+      Array.isArray(listed) &&
+      listed.some(
+        (item: unknown) =>
+          typeof item === "object" &&
+          item !== null &&
+          RATE_LIMIT_REASONS.has(String((item as { reason?: unknown }).reason)),
+      ),
+  );
 }
