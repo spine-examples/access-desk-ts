@@ -47,6 +47,7 @@ import {
   PrepareOrganizationImportFromGoogleWorkspaceSchema,
 } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/commands_pb.js";
 import { OrganizationImportViewSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/organization_import_pb.js";
+import { OrganizationReadingFromGoogleWorkspaceFailedSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/rejections_pb.js";
 import {
   CloseResourceForRequestsSchema,
   OpenResourceForRequestsSchema,
@@ -302,6 +303,11 @@ const MEMBER_READS: ReadonlyMap<string, ReadRule> = new Map<string, ReadRule>([
   [TypeUrls.derive(OrganizationImportViewSchema), (_target, asking) => asking.administrator],
 ]);
 
+/** The rejections an organization administrator may watch in their organization. */
+const ADMINISTRATOR_REJECTIONS: ReadonlySet<string> = new Set([
+  TypeUrls.derive(OrganizationReadingFromGoogleWorkspaceFailedSchema),
+]);
+
 /** Whether a member may read or watch what a request asks for. */
 function mayRead(target: Target, asking: Asking, desk: AccessDesk): boolean | Promise<boolean> {
   return MEMBER_READS.get(target.type)?.(target, asking, desk) ?? false;
@@ -454,8 +460,12 @@ export const Policy = {
             : false;
         }
         case "query":
-        case "subscribe":
           return mayRead(request.target, asking, desk);
+        case "subscribe":
+          return (
+            (asking.administrator && ADMINISTRATOR_REJECTIONS.has(request.target.type)) ||
+            mayRead(request.target, asking, desk)
+          );
         case "app-query":
           return false;
         case "activate":

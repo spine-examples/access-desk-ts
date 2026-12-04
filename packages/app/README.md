@@ -415,8 +415,8 @@ instead.
 
 Answers `403` when getting the access was never started or was already
 finished, when the secret does not match, or when Google granted it for
-another account. Answers `503` when Google could not be reached; getting the
-access then starts again.
+another account. Answers `503` when Google could not be reached or limited how
+often it is asked; getting the access then starts again.
 
 ### What passes through
 
@@ -465,6 +465,10 @@ refused.
 | `AuditEntry`               | `resource` equal to one resource's identifier | A manager of that resource.          |
 | `AuditEntry`               | anything                                      | An organization administrator.       |
 | `OrganizationImportView`   | anything                                      | An organization administrator.       |
+
+An organization administrator may also watch
+`OrganizationReadingFromGoogleWorkspaceFailed` in their organization, the one
+rejection a member may subscribe to.
 
 A subscription takes the same condition as a filter on its topic. The decision
 queue is asked for by its identifier, which is the manager's identifier.

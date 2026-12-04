@@ -27,6 +27,7 @@ import {
   PrepareOrganizationImportSchema,
 } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/commands_pb.js";
 import { OrganizationImportViewSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/organization_import_pb.js";
+import { OrganizationReadingFromGoogleWorkspaceFailedSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/rejections_pb.js";
 import { ClaimMemberSchema } from "@access-desk/identity-model/generated/accessdesk/identity/membership/commands_pb.js";
 import { AccessGrantViewSchema } from "@access-desk/resources-model/generated/accessdesk/resources/access/grant/resource_access_pb.js";
 import {
@@ -198,6 +199,25 @@ describe("Gateway policy should", () => {
       );
       expect(await member(principal, { kind, target: imports } as IncomingRequest)).toBe(false);
     }
+  });
+
+  it("let an organization administrator watch a failed reading of the Google Workspace, and refuse a member and a query", async () => {
+    const administrator = Policy.authorization(
+      desk(OrganizationRole.ADMINISTRATOR) as unknown as AccessDesk,
+      NOBODY,
+    );
+    const member = Policy.authorization(desk() as unknown as AccessDesk, NOBODY);
+    const failures = everythingOf(OrganizationReadingFromGoogleWorkspaceFailedSchema);
+
+    expect(
+      await administrator(principal, { kind: "subscribe", target: failures } as IncomingRequest),
+    ).toBe(true);
+    expect(
+      await member(principal, { kind: "subscribe", target: failures } as IncomingRequest),
+    ).toBe(false);
+    expect(
+      await administrator(principal, { kind: "query", target: failures } as IncomingRequest),
+    ).toBe(false);
   });
 
   it("refuse claiming a member for an organization to everybody", async () => {
