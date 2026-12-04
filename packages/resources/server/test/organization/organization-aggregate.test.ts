@@ -130,6 +130,20 @@ describe("OrganizationAggregate should", () => {
       await events.cancel();
     });
 
+    it("add nobody to an organization not created yet, and add the person once it is", async () => {
+      const box = await resourcesBlackBox();
+      const scope = box.onBehalfOf(actor);
+      const events = await recordEvents(scope, MemberAddedSchema);
+      await addMember(scope, "maya");
+
+      expect((await createOrganization(scope)).kind).toBe("ok");
+      expect((await addMember(scope, "noah")).kind).toBe("ok");
+
+      expect((await events.waitFor(box)).person?.uuid).toBe("noah");
+      expect(events.received.map((event) => event.person?.uuid)).toEqual(["noah"]);
+      await events.cancel();
+    });
+
     it("reject a person the organization lists already with 'MemberAlreadyAdded'", async () => {
       const box = await resourcesBlackBox();
       const scope = box.onBehalfOf(actor);

@@ -59,7 +59,8 @@ export class OrganizationAggregate extends Aggregate<OrganizationId, typeof Orga
       throw OrganizationAlreadyExists.create({ id: this.id });
     }
     this.update((draft) => {
-      Object.assign(draft, create(OrganizationSchema, { id: this.id, name: command.name }));
+      draft.id = this.id;
+      draft.name = command.name;
     });
     return create(OrganizationCreatedSchema, { id: this.id, name: command.name });
   }
@@ -68,7 +69,8 @@ export class OrganizationAggregate extends Aggregate<OrganizationId, typeof Orga
    * Makes a person a member of the organization.
    *
    * Adding a person the organization lists already is rejected with
-   * `MemberAlreadyAdded`.
+   * `MemberAlreadyAdded`. Adding a person to an organization not created yet
+   * fails with an error.
    */
   @Assign
   @Throws(MemberAlreadyAdded)
@@ -76,6 +78,11 @@ export class OrganizationAggregate extends Aggregate<OrganizationId, typeof Orga
     const person = command.person;
     if (person === undefined) {
       throw new Error("`AddMember` names no person.");
+    }
+    if (this.state.name === "") {
+      throw new Error(
+        `\`AddMember\` adds a person to organization ${this.id.value}, which is not created yet.`,
+      );
     }
     if (this.state.membership.some((item) => equals(PersonIdSchema, item.person, person))) {
       throw MemberAlreadyAdded.create({
