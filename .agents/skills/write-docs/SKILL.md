@@ -94,6 +94,7 @@ changed lines for each of them.
 | program, programs                      | server, process, client, script                             |
 | topology, architecture                 | the thing itself: the coordinator and its workers           |
 | refuse, refused for a command          | reject, rejected, rejected with `X`                         |
+| give, gives a command                  | send, sends                                                 |
 | operator                               | application administrator                                   |
 | administrator, bare                    | application administrator, organization administrator       |
 | organization registration              | tenant registration, the import, creating the organization  |
