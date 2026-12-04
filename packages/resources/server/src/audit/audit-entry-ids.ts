@@ -12,7 +12,6 @@
  * and limitations under the License.
  */
 
-import { createHash } from "node:crypto";
 import { create, type Message } from "@bufbuild/protobuf";
 import type { GenMessage } from "@bufbuild/protobuf/codegenv2";
 import type { Any } from "@bufbuild/protobuf/wkt";
@@ -23,6 +22,8 @@ import {
   type AuditEntryId,
 } from "@access-desk/resources-model/generated/accessdesk/resources/identifiers_pb.js";
 
+import { NameBasedUuids } from "../uuid/name-based-uuids.js";
+
 /**
  * The namespace of the IDs: a version 4 UUID made once for the audit trail of
  * Access Desk.
@@ -30,33 +31,6 @@ import {
  * Changing it changes every ID.
  */
 const NAMESPACE = "f5c35638-fa55-49cb-811c-96f501697888";
-
-/**
- * A name-based UUID in the namespace of the IDs, version 5 of RFC 9562.
- *
- * The same name always gives the same UUID.
- *
- * @param name The name within the namespace.
- * @returns The UUID, in its usual hyphenated form.
- */
-function nameBasedUuid(name: string): string {
-  const bytes = createHash("sha1")
-    .update(Buffer.from(NAMESPACE.replaceAll("-", ""), "hex"))
-    .update(name, "utf8")
-    .digest()
-    .subarray(0, 16);
-  // The version, 5, and the variant of RFC 9562.
-  bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x50;
-  bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;
-  const hex = bytes.toString("hex");
-  return [
-    hex.slice(0, 8),
-    hex.slice(8, 12),
-    hex.slice(12, 16),
-    hex.slice(16, 20),
-    hex.slice(20),
-  ].join("-");
-}
 
 /**
  * Makes the IDs of the entries of an organization's audit trail.
@@ -81,6 +55,6 @@ export const AuditEntryIds = {
       version.number.toString(),
       TypeUrls.derive(eventType),
     ].join("\n");
-    return create(AuditEntryIdSchema, { uuid: nameBasedUuid(name) });
+    return create(AuditEntryIdSchema, { uuid: NameBasedUuids.of(NAMESPACE, name) });
   },
 };

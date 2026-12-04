@@ -13,104 +13,51 @@
  */
 
 import { create } from "@bufbuild/protobuf";
-import { EmailAddressSchema } from "@spine-event-engine/proto";
+import { AnyPacker } from "@spine-event-engine/core";
 import { afterEach, describe, expect, it } from "vitest";
-import {
-  ExternalIdentityIdSchema,
-  MembershipIdSchema,
-  OrganizationIdSchema,
-} from "@access-desk/identity-model/generated/accessdesk/identity/identifiers_pb.js";
-import { AddMemberSchema } from "@access-desk/identity-model/generated/accessdesk/identity/membership/commands_pb.js";
-import { MembershipViewSchema } from "@access-desk/identity-model/generated/accessdesk/identity/membership/membership_pb.js";
-import { LinkExternalIdentitySchema } from "@access-desk/identity-model/generated/accessdesk/identity/person/external_identity_commands_pb.js";
+import { OrganizationIdSchema } from "@access-desk/identity-model/generated/accessdesk/identity/identifiers_pb.js";
 import { ExternalIdentityViewSchema } from "@access-desk/identity-model/generated/accessdesk/identity/person/external_identity_pb.js";
+import { OrganizationRole } from "@access-desk/identity-model/generated/accessdesk/identity/values_pb.js";
 import {
-  IdentityProvider,
-  OrganizationRole,
-} from "@access-desk/identity-model/generated/accessdesk/identity/values_pb.js";
-import {
-  AddOrganizationMemberSchema,
+  AddMemberSchema,
   CreateOrganizationSchema,
 } from "@access-desk/resources-model/generated/accessdesk/resources/organization/commands_pb.js";
+import { GoogleWorkspaceReadingFailure } from "@access-desk/resources-model/generated/accessdesk/resources/google_workspace_pb.js";
+import { GoogleWorkspaceReadSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/events_pb.js";
+import { OrganizationReadingFromGoogleWorkspaceFailedSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/rejections_pb.js";
 
+import { closeOpened } from "./given/closing.js";
+import {
+  WORKSPACE,
+  givenReadingApplication,
+  prepareFromGoogleWorkspace,
+} from "./given/google-workspace.js";
 import {
   eventually,
   give,
   givenOrganization,
-  givenRegistered,
+  givenTenantRegistered,
   givenServer,
   givenServerStorage,
   organizationView,
   type Hosted,
 } from "./given/hosted.js";
+import {
+  givenNoahAdded,
+  givenNoahRegisteredIn,
+  givenNoahSignedIn,
+  NOAH,
+  NOAHS_ACCOUNT,
+  noahsFailedRegistrationIn,
+  noahsMembership,
+} from "./given/person.js";
 
 let server: Hosted | undefined;
 afterEach(async () => {
+  await closeOpened();
   await server?.stop();
   server = undefined;
 });
-
-/** The email address of the person the tests add. */
-const NOAH = create(EmailAddressSchema, { value: "noah@acme.example" });
-
-/** The membership of that address. */
-const NOAHS_MEMBERSHIP = create(MembershipIdSchema, { emailAddress: NOAH });
-
-/** The Google account Noah signs in with. */
-const NOAHS_ACCOUNT = create(ExternalIdentityIdSchema, {
-  provider: IdentityProvider.GOOGLE,
-  subject: "1001",
-});
-
-/**
- * Has Noah sign in, as the gateway does, and waits until his account is linked.
- *
- * @param hosted The running application server.
- * @returns The identifier of the person Noah is.
- */
-async function givenNoahSignedIn(hosted: Hosted): Promise<string> {
-  await give(
-    hosted.identity,
-    LinkExternalIdentitySchema,
-    create(LinkExternalIdentitySchema, {
-      id: NOAHS_ACCOUNT,
-      emailAddress: NOAH,
-      name: "Noah Reyes",
-    }),
-  );
-  const linked = await eventually(
-    () => hosted.identity.stand().read(ExternalIdentityViewSchema, NOAHS_ACCOUNT),
-    (view) => view?.person !== undefined,
-  );
-  return linked?.person?.uuid ?? "";
-}
-
-/**
- * Has Identity add Noah to Acme.
- *
- * @param hosted The running application server.
- * @param role The role Noah is to hold.
- */
-async function givenNoahAdded(hosted: Hosted, role: OrganizationRole): Promise<void> {
-  await give(
-    hosted.identity,
-    AddMemberSchema,
-    create(AddMemberSchema, { id: NOAHS_MEMBERSHIP, organization: { uuid: "acme" }, role }),
-  );
-}
-
-/**
- * Waits until Noah's membership names the person he is.
- *
- * @param hosted The running application server.
- * @returns The membership.
- */
-function noahsMembership(hosted: Hosted) {
-  return eventually(
-    () => hosted.identity.stand().read(MembershipViewSchema, NOAHS_MEMBERSHIP),
-    (view) => view?.person !== undefined,
-  );
-}
 
 describe("The assembled application should", () => {
   it("hold the Identity context, which has no tenants, and the Resources context, which has", async () => {
@@ -125,7 +72,7 @@ describe("The assembled application should", () => {
   it("list a person among the organization's members as soon as they are added", async () => {
     const hosted = await givenServer();
     server = hosted;
-    const acme = create(OrganizationIdSchema, { uuid: "acme" });
+    const acme = create(OrganizationIdSchema, { value: "acme" });
     await givenOrganization(hosted, acme);
 
     await givenNoahAdded(hosted, OrganizationRole.ADMINISTRATOR);
@@ -147,7 +94,7 @@ describe("The assembled application should", () => {
   it("let Noah sign in as the person he was added as", async () => {
     const hosted = await givenServer();
     server = hosted;
-    const acme = create(OrganizationIdSchema, { uuid: "acme" });
+    const acme = create(OrganizationIdSchema, { value: "acme" });
     await givenOrganization(hosted, acme);
     await givenNoahAdded(hosted, OrganizationRole.MEMBER);
     await noahsMembership(hosted);
@@ -178,16 +125,16 @@ describe("The assembled application should", () => {
     }
   });
 
-  it("keep an organization registered while it runs once it is restarted", async () => {
+  it("keep the tenant of an organization registered while it runs, once it is restarted", async () => {
     const storage = await givenServerStorage();
     try {
       const before = await givenServer(storage);
-      await givenRegistered(before, "initech");
+      await givenTenantRegistered(before, "initech");
       await before.stop();
 
       const after = await givenServer(storage);
       try {
-        const initech = create(OrganizationIdSchema, { uuid: "initech" });
+        const initech = create(OrganizationIdSchema, { value: "initech" });
         await givenOrganization(after, initech);
 
         expect((await organizationView(after, initech))?.name).toBe("initech");
@@ -202,7 +149,7 @@ describe("The assembled application should", () => {
   it("refuse what is given in an organization nobody registered", async () => {
     const hosted = await givenServer();
     server = hosted;
-    const initech = create(OrganizationIdSchema, { uuid: "initech" });
+    const initech = create(OrganizationIdSchema, { value: "initech" });
 
     await expect(
       give(
@@ -217,15 +164,15 @@ describe("The assembled application should", () => {
   it("add a person the organization already lists", async () => {
     const hosted = await givenServer();
     server = hosted;
-    const acme = create(OrganizationIdSchema, { uuid: "acme" });
+    const acme = create(OrganizationIdSchema, { value: "acme" });
     await givenOrganization(hosted, acme);
     const person = await givenNoahSignedIn(hosted);
     // An earlier adding got as far as the organization, and no further.
     await give(
       hosted.resources,
-      AddOrganizationMemberSchema,
-      create(AddOrganizationMemberSchema, {
-        organizationId: acme,
+      AddMemberSchema,
+      create(AddMemberSchema, {
+        id: acme,
         person: { uuid: person },
         emailAddress: NOAH,
         role: OrganizationRole.MEMBER,
@@ -242,5 +189,40 @@ describe("The assembled application should", () => {
 
     expect((await noahsMembership(hosted))?.person?.uuid).toBe(person);
     expect((await organizationView(hosted, acme))?.member).toHaveLength(1);
+  });
+
+  it("fail to register a person in a second organization, as the Identity bounded context answers that the first claimed them", async () => {
+    const hosted = await givenServer();
+    server = hosted;
+    const acme = create(OrganizationIdSchema, { value: "acme" });
+    const globex = create(OrganizationIdSchema, { value: "globex" });
+    await givenOrganization(hosted, acme);
+    await givenOrganization(hosted, globex);
+    await givenNoahAdded(hosted, OrganizationRole.MEMBER);
+    await noahsMembership(hosted);
+
+    await givenNoahRegisteredIn(hosted, globex);
+
+    expect(await noahsFailedRegistrationIn(hosted, globex)).toBe(true);
+    expect((await organizationView(hosted, globex))?.member).toEqual([]);
+  });
+
+  it("read an organization's Google Workspace with the access the command carries", async () => {
+    const application = await givenReadingApplication(WORKSPACE);
+
+    const outcome = await prepareFromGoogleWorkspace(application, "access-of-noah");
+
+    expect(AnyPacker.tryUnpack(outcome, GoogleWorkspaceReadSchema)).toBeDefined();
+    expect(application.readWith).toEqual(["access-of-noah"]);
+  });
+
+  it("reject the preparation when Google did not let the import read the Workspace", async () => {
+    const application = await givenReadingApplication(GoogleWorkspaceReadingFailure.NOT_PERMITTED);
+
+    const outcome = await prepareFromGoogleWorkspace(application, "access-of-noah");
+
+    expect(
+      AnyPacker.tryUnpack(outcome, OrganizationReadingFromGoogleWorkspaceFailedSchema)?.reason,
+    ).toBe(GoogleWorkspaceReadingFailure.NOT_PERMITTED);
   });
 });

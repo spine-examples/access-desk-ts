@@ -1,0 +1,198 @@
+/*
+ * Copyright 2026 CodeMatters, Lda.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file
+ * except in compliance with the License. You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+ * either express or implied. See the License for the specific language governing permissions
+ * and limitations under the License.
+ */
+
+
+syntax = "proto3";
+
+package accessdesk.resources.organization.import;
+
+import "google/protobuf/timestamp.proto";
+import "accessdesk/resources/google_workspace.proto";
+import "accessdesk/resources/identifiers.proto";
+import "accessdesk/resources/values.proto";
+import "accessdesk/identity/identifiers.proto";
+import "accessdesk/identity/values.proto";
+import "spine/net/email_address.proto";
+import "spine/options.proto";
+
+option (type_url_prefix) = "type.accessdesk";
+
+// The import of an organization's members and resources from an outside
+// system.
+//
+// 1. An organization administrator prepares the import from the outside
+//    system, with the access they granted there. The import reads what the
+//    system holds, then translates it into the people and resources to
+//    import. Preparing it again before confirming replaces what was prepared.
+// 2. The organization administrator looks it over, and confirms the import:
+//    the people and the resources to import, and the catalog category,
+//    access levels, longest access, and sensitivity of each resource.
+// 3. Every member is registered at once. A person of another organization is
+//    not imported. A person who is a member already counts as imported.
+// 4. Once every member was imported or could not be, every chosen resource is
+//    registered at once. A resource is managed by those of its managers who
+//    were imported, or by the organization administrator who confirmed when
+//    none was. A resource whose name is taken is not imported.
+// 5. Once every resource was imported or could not be, the organization is
+//    imported.
+//
+// The outside systems an organization is imported from:
+// - Google Workspace.
+//
+// An organization is imported once.
+//
+message OrganizationImport {
+    option (entity).kind = PROCESS_MANAGER;
+
+    // The ID of the organization being imported.
+    accessdesk.identity.OrganizationId id = 1 [(validate) = true];
+
+    // The organization's people and resources, as prepared.
+    accessdesk.resources.ImportedOrganization organization = 2;
+
+    // The people to import.
+    repeated Member member = 3;
+
+    // A person to import.
+    message Member {
+
+        // The person's email address, in lower case.
+        spine.net.EmailAddress email_address = 1 [(required) = true];
+
+        // The role the person will hold in the organization.
+        accessdesk.identity.OrganizationRole role = 2 [(required) = true];
+
+        // The progress of the import with the person.
+        Status status = 3 [(required) = true];
+
+        // The person, once imported.
+        accessdesk.identity.PersonId person = 4;
+    }
+
+    // The resources to import.
+    repeated Resource resource = 4;
+
+    // A resource to import.
+    message Resource {
+
+        // The identifier the resource will have.
+        accessdesk.resources.ResourceId id = 1 [(required) = true];
+
+        // The resource's name, unique within the organization and compared
+        // case-insensitively.
+        string name = 2 [(required) = true];
+
+        // The human-readable resource description.
+        string description = 3 [(required) = true];
+
+        // The setting the resource is imported with.
+        accessdesk.resources.ImportedOrganization.ResourceSetting setting = 4 [(required) = true];
+
+        // The people who will manage the resource, by email address.
+        //
+        // Only those imported manage it. When none is imported, the organization
+        // administrator who confirmed the import manages the resource.
+        //
+        repeated spine.net.EmailAddress manager = 5;
+
+        // The progress of the import with the resource.
+        Status status = 6 [(required) = true];
+    }
+
+    // The progress of the import with one member or resource.
+    enum Status {
+        S_UNSPECIFIED = 0;
+
+        // Waiting to be imported.
+        TO_IMPORT = 1;
+
+        // Imported into the organization.
+        IMPORTED = 2;
+
+        // Not imported, with the reason recorded.
+        NOT_IMPORTED = 3;
+    }
+
+    // The organization administrator who prepared the import.
+    accessdesk.identity.PersonId prepared_by = 5;
+
+    // The organization administrator who confirmed the import.
+    accessdesk.identity.PersonId confirmed_by = 6;
+
+    // The time the organization was imported, once it was.
+    google.protobuf.Timestamp when_imported = 7;
+}
+
+// The import of an organization, as its organization administrators look it
+// over and follow it.
+message OrganizationImportView {
+    option (entity).kind = PROJECTION;
+    option (entity).visibility = FULL;
+
+    // The ID of the organization being imported.
+    accessdesk.identity.OrganizationId id = 1 [(validate) = true];
+
+    // The organization's people and resources, as prepared.
+    accessdesk.resources.ImportedOrganization organization = 2 [(required) = true];
+
+    // The time the import was last prepared.
+    google.protobuf.Timestamp when_prepared = 3 [(required) = true];
+
+    // The people to import.
+    repeated Member member = 4;
+
+    // A person to import.
+    message Member {
+
+        // The person's email address.
+        spine.net.EmailAddress email_address = 1 [(required) = true];
+
+        // How far the import got with the person.
+        OrganizationImport.Status status = 2 [(required) = true];
+
+        // The resources the person is to manage.
+        repeated accessdesk.resources.ResourceId managed_resource = 3;
+
+        // The reason the person was not imported.
+        accessdesk.resources.MemberImportFailure reason = 4;
+    }
+
+    // The resources to import.
+    repeated Resource resource = 5;
+
+    // A resource to import.
+    message Resource {
+
+        // The ID of the resource.
+        accessdesk.resources.ResourceId id = 1 [(required) = true];
+
+        // The resource's name.
+        string name = 2 [(required) = true];
+
+        // How far the import got with the resource.
+        OrganizationImport.Status status = 3 [(required) = true];
+
+        // The reason the resource was not imported.
+        accessdesk.resources.ResourceImportFailure reason = 4;
+    }
+
+    // The organization administrator who prepared the import.
+    accessdesk.identity.PersonId prepared_by = 6 [(required) = true];
+
+    // The organization administrator who confirmed the import, once they did.
+    accessdesk.identity.PersonId confirmed_by = 7;
+
+    // The time the organization was imported, once it was.
+    google.protobuf.Timestamp when_imported = 8;
+}

@@ -14,19 +14,20 @@ Runtime baseline: **Node ≥ 24, pnpm 11.9, strict TypeScript, ESM**.
 
 Two contexts (`references/architecture.md`):
 
-| Context    | Owns                                                                                                                                        | Tenancy                  |
+| Context    | Keeps                                                                                                                                       | Tenancy                  |
 | ---------- |---------------------------------------------------------------------------------------------------------------------------------------------| ------------------------ |
 | Identity   | People, the accounts they sign in with, their email addresses, and the organization each belongs to | Global / single-tenant   |
 | Resources  | Organizations, membership, resources, policy, managers, requests, approvals, grants, extensions, revocation, audit projections | Org-scoped (multitenant) |
 
-Resources owns the whole request-and-approval domain. What earlier drafts split
-into separate Access and Audit contexts is now internal to
+The Resources bounded context covers the whole request-and-approval domain.
+What earlier drafts split into separate Access and Audit contexts is now internal to
 Resources; the request-and-approval process reads Resources' read models
 directly rather than mirroring them.
 
 **Organization = tenant:** every tenant-scoped message carries one `OrganizationId`
-as the `TenantId`. `CreateOrganization` is issued in the tenant scope of the org it
-creates, which the framework establishes on the first command.
+as the `TenantId`. The application administrator registers the tenant with
+`register-tenant` first, and the server rejects requests in a tenant it does not
+know. `CreateOrganization` is then given in that tenant.
 
 ## Workspace layout
 
@@ -44,11 +45,13 @@ packages/
 - **`<context>/model`** — `@access-desk/<context>-model`, `spine-proto.json` `mode: "model"`.
   Canonical `.proto` under `proto/accessdesk/<context>/` plus the generated
   `ProtoModule`; pure wire contracts, no behavior. Each context subdivides its
-  protos into per-area folders, each a separate sub-package: Identity into
-  `person/` and `membership/`, Resources into `organization/`, `resource/`,
-  `access/request/`, `access/grant/`, and `audit/`. Shared `identifiers.proto` and
-  `values.proto` stay at the top level; filename conventions are in the
-  `protobuf-style` skill.
+  protos into per-area folders, each a separate sub-package. The Identity
+  bounded context has `person/` and `membership/`, and the Resources bounded
+  context has `organization/` (with `organization/import/`), `resource/`,
+  `access/request/`, `access/grant/`, and `audit/`. Shared `identifiers.proto`
+  and `values.proto` stay at the top level, with a file for each foreign system
+  the context reads, such as `google_workspace.proto`; filename conventions are
+  in the `protobuf-style` skill.
 - **`<context>/server`** — `@access-desk/<context>-server`, `spine-proto.json`
   `mode: "application"`. Its `src/` and `test/` directories mirror the model's
   domain folders; only the context factory, public index, and context-wide test
@@ -61,17 +64,21 @@ packages/
 - **`app`** — `@access-desk/app`, `mode: "application"`, composes **both** context
   models into the complete application `TypeRegistry`. It runs as three servers:
   `src/server/` is the application server, which hosts both contexts in
-  worker processes behind a coordinator;
+  worker processes behind a coordinator; `scripts/administration/` holds the
+  script the application administrator registers a tenant with;
   `src/delivery/` is the delivery server, which keeps the messages until a
   worker handles them;
   `src/gateway/` is the browser-facing gateway
   (sign-in, sessions, authorization), which reaches the server over the
   network. The gateway endpoints live in `src/gateway/routes/`, and
-  are only for signing in and the session; everything else passes through
-  as Spine requests judged by `src/gateway/policy.ts`.
+  are only for signing in, the session, and the access to a Google
+  Workspace; everything else passes through as Spine requests judged by
+  `src/gateway/policy.ts`. A command, query, or subscription the browser may
+  send needs a rule there, a row in "What passes through" of
+  `packages/app/README.md`, and a gateway test.
   `pnpm --dir packages/app run delivery`, `run server`, and `run gateway`
-  start each.
-  Every program is configured in one `.env` in the repository root.
+  start each; `run register-tenant <organization>` registers a tenant.
+  Every server and script is configured in one `.env` in the repository root.
 - **`web`** — `@access-desk/web`, the React/Vite client: `react-router`
   pages in `src/pages/`, the session in `src/session/`, and calls to the
   application in `src/api/`, read through `@spine-event-engine/client-react`.
@@ -82,9 +89,10 @@ packages/
 
 **Dependency rule:** a `server` may depend on another context's `model` (wire
 contracts) but **never** on another context's `server` (behavior). The contexts
-exchange no events: Identity adds a person to an organization's members by a
-Resources command it sends through a client of the application server, which
-`app` gives it.
+exchange no events. The Resources bounded context asks the Identity bounded
+context to claim the person an organization registers as a member. It sends the
+command through a client of the application server, which `app` gives it. The
+Identity bounded context depends on no other context.
 
 ## The Spine Proto pipeline
 
@@ -105,8 +113,8 @@ Generation is dependency-first and reproducible from scripts (never hand-edited)
 - `pnpm run build` — `pnpm -r run build`: each context and `app` generate and
   then `tsc -b`, and `web` runs `tsc` and `vite build`. `testing` has no build.
 - `pnpm run typecheck` — each package's own typecheck.
-- `pnpm run lint` — each package's ESLint, type-aware: `src` and `test`, or
-  `src` alone for `testing` and `web`.
+- `pnpm run lint` — each package's ESLint, type-aware: `src` and `test` for
+  the context servers and `app`, `src` alone for the other packages.
 - `pnpm run test` — builds, then a single central `vitest run` from the root,
   with every test in throwaway PostgreSQL databases made on the server of
   `ACCESS_DESK_DATABASE_HOST` and the rest. Needs the database server running.
@@ -115,8 +123,9 @@ Generation is dependency-first and reproducible from scripts (never hand-edited)
 - `pnpm run postgres:start` / `postgres:stop` / `postgres:delete` — the
   development PostgreSQL server in Docker (the `postgres` service of
   `deploy/compose.yaml`), configured from the root `.env`. Each time it
-  starts, a `post_start` hook makes the databases the settings name that are
-  missing, with `deploy/postgres/initdb/01-databases.sh`. `delete` also
+  starts, a `post_start` hook makes `accessdesk_server` and
+  `accessdesk_gateway` if they are missing, with
+  `deploy/postgres/initdb/01-databases.sh`. `delete` also
   deletes its data.
 - `pnpm run containers:start` / `containers:stop` / `containers:delete` — the
   whole application laid out as in production, as `deploy/README.md`
@@ -142,8 +151,7 @@ Generation is dependency-first and reproducible from scripts (never hand-edited)
   gateway together: settings, storage, sign-in, sessions, authorization, and
   subscriptions through a real gateway. They run the contexts in the test's
   process; only `test/server/application-server.test.ts` runs a coordinator,
-  two worker processes, and a delivery server, as in production. The web
-  client has no tests yet.
+  two worker processes, and a delivery server, as in production.
 - **Every test keeps its data in PostgreSQL**, on the server `.env` names, as
   the application does. The `@access-desk/testing` package (`packages/testing`, TypeScript the tests import
   as it is, with no build) gives every BlackBox, server, and gateway
@@ -151,9 +159,9 @@ Generation is dependency-first and reproducible from scripts (never hand-edited)
   That is a new database for each, and for a multitenant context one
   shared database and one for each tenant, which must be listed up front. The
   application's server tests open the storage the way the server does, through
-  `Storage.openServer`, and register the organizations they work in (`acme`
-  and `globex`) in the server's register. A test creates each organization's
-  database first, as an application administrator does.
+  `Storage.openServer`, and register the tenants of the organizations they
+  work in (`acme` and `globex`) in the server's tenant index. A test creates
+  each organization's database first, as an application administrator does.
 - **Each test builds its own application.** A BlackBox builds one over the
   test's storage and closes it with the storage; the server tests build
   theirs through `AccessDesk.assemble`. A BlackBox does not give out its
@@ -195,7 +203,9 @@ Generation is dependency-first and reproducible from scripts (never hand-edited)
 **Documentation is domain-only.** Proto message and field comments state the
 business meaning in plain language. They do not describe handlers, routing,
 storage, queries, generated code, or other implementation mechanics. Keep them
-short; see the `protobuf-style` skill.
+short; see the `protobuf-style` skill. The wording of every text, TSDoc,
+READMEs, references, commit messages, and PR text included, follows the
+`write-docs` skill; TypeScript follows the `typescript-style` skill.
 
 Message-copying rules live in the `spine-handlers` skill and
 `references/spine-ts.md`.

@@ -1,0 +1,155 @@
+/*
+ * Copyright 2026 CodeMatters, Lda.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file
+ * except in compliance with the License. You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+ * either express or implied. See the License for the specific language governing permissions
+ * and limitations under the License.
+ */
+
+syntax = "proto3";
+
+package accessdesk.resources.organization.import;
+
+import "google/protobuf/timestamp.proto";
+import "accessdesk/resources/google_workspace.proto";
+import "accessdesk/resources/identifiers.proto";
+import "accessdesk/resources/values.proto";
+import "accessdesk/resources/organization/import/organization_import.proto";
+import "accessdesk/identity/identifiers.proto";
+import "spine/net/email_address.proto";
+import "spine/options.proto";
+
+option (type_url_prefix) = "type.accessdesk";
+
+// The import of an organization read its Google Workspace.
+message GoogleWorkspaceRead {
+
+    // The ID of the organization being imported.
+    accessdesk.identity.OrganizationId id = 1 [(required) = true, (validate) = true];
+
+    // The Google Workspace of the organization being imported.
+    accessdesk.resources.GoogleWorkspace workspace = 2 [(required) = true];
+
+    // The organization administrator who prepares the import.
+    accessdesk.identity.PersonId prepared_by = 3 [(required) = true];
+}
+
+// The import of an organization was prepared.
+message OrganizationImportPrepared {
+
+    // The ID of the organization being imported.
+    accessdesk.identity.OrganizationId id = 1 [(required) = true, (validate) = true];
+
+    // The organization's people and resources.
+    accessdesk.resources.ImportedOrganization organization = 2 [(required) = true];
+
+    // The time the import was prepared.
+    google.protobuf.Timestamp when_prepared = 3 [(required) = true];
+
+    // The organization administrator who prepared the import.
+    accessdesk.identity.PersonId prepared_by = 4 [(required) = true];
+}
+
+// The import of an organization was confirmed.
+message OrganizationImportConfirmed {
+
+    // The ID of the organization being imported.
+    accessdesk.identity.OrganizationId id = 1 [(required) = true, (validate) = true];
+
+    // The people to import.
+    repeated OrganizationImport.Member member = 2;
+
+    // The resources to import.
+    repeated OrganizationImport.Resource resource = 3;
+
+    // The organization administrator who confirmed the import.
+    accessdesk.identity.PersonId confirmed_by = 4 [(required) = true];
+}
+
+// A person was imported.
+message OrganizationMemberImported {
+
+    // The ID of the organization being imported.
+    accessdesk.identity.OrganizationId id = 1 [(required) = true, (validate) = true];
+
+    // The person's email address.
+    spine.net.EmailAddress email_address = 2 [(required) = true];
+
+    // The ID of the person.
+    accessdesk.identity.PersonId person = 3 [(required) = true];
+}
+
+// A person was not imported.
+message OrganizationMemberNotImported {
+
+    // The ID of the organization being imported.
+    accessdesk.identity.OrganizationId id = 1 [(required) = true, (validate) = true];
+
+    // The person's email address.
+    spine.net.EmailAddress email_address = 2 [(required) = true];
+
+    // The reason the person was not imported.
+    accessdesk.resources.MemberImportFailure reason = 3 [(required) = true];
+
+    // The chosen resources the person manages where they come from.
+    repeated accessdesk.resources.ResourceId managed_resource = 4;
+}
+
+// The import of the organization's people was completed.
+message OrganizationMembersImportCompleted {
+
+    // The ID of the organization being imported.
+    accessdesk.identity.OrganizationId id = 1 [(required) = true, (validate) = true];
+}
+
+// A resource was imported.
+message OrganizationResourceImported {
+
+    // The ID of the organization being imported.
+    accessdesk.identity.OrganizationId id = 1 [(required) = true, (validate) = true];
+
+    // The ID of the resource.
+    accessdesk.resources.ResourceId resource = 2 [(required) = true];
+}
+
+// A resource was not imported.
+message OrganizationResourceNotImported {
+
+    // The ID of the organization being imported.
+    accessdesk.identity.OrganizationId id = 1 [(required) = true, (validate) = true];
+
+    // The resource.
+    accessdesk.resources.ResourceId resource = 2 [(required) = true];
+
+    // The resource's name.
+    string name = 3 [(required) = true];
+
+    // The reason the resource was not imported.
+    accessdesk.resources.ResourceImportFailure reason = 4 [(required) = true];
+}
+
+// The import of the organization's resources was completed.
+message OrganizationResourcesImportCompleted {
+
+    // The ID of the organization being imported.
+    accessdesk.identity.OrganizationId id = 1 [(required) = true, (validate) = true];
+}
+
+// An organization was imported.
+message OrganizationImported {
+
+    // The ID of the organization that was imported.
+    accessdesk.identity.OrganizationId id = 1 [(required) = true, (validate) = true];
+
+    // The time the organization was imported.
+    google.protobuf.Timestamp when_imported = 2 [(required) = true];
+
+    // The organization administrator who imported the organization.
+    accessdesk.identity.PersonId imported_by = 3 [(required) = true];
+}

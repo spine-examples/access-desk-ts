@@ -17,6 +17,7 @@ import { Closing } from "../closing.js";
 import { Settings } from "../settings.js";
 import { Storage } from "../storage.js";
 import { Gateway } from "./gateway.js";
+import { GoogleWorkspaceAuthorization } from "./routes/google-access-routes.js";
 import { SignInProvider } from "./providers.js";
 import type { ExternalSignIn } from "./routes/sign-in-routes.js";
 
@@ -50,6 +51,11 @@ const gateway = await Gateway.start({
   external,
   sessionKey: settings.sessionKey,
   storage,
+  applicationAdministrators: settings.applicationAdministrators,
+  googleWorkspace: new GoogleWorkspaceAuthorization({
+    application: settings.google,
+    callbackUri: new URL("organization/import/google-workspace", settings.webUrl).href,
+  }),
 });
 
 console.log(`Access Desk gateway: ${gateway.url}`);

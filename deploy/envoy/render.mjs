@@ -20,9 +20,9 @@
  *
  * 1. answers only the page, at `ACCESS_DESK_WEB_HOST` and `_PORT`;
  * 2. passes each Spine method, as `spine-methods.json` lists them,
- *    and each of the gateway's own endpoints, for signing in and the
- *    session, as `gateway-endpoints.json` lists them, on to the gateway: each
- *    by its exact path, as a `POST`;
+ *    and each of the gateway's own endpoints, for signing in, the session,
+ *    and the access to a Google Workspace, as `gateway-endpoints.json` lists
+ *    them, on to the gateway: each by its exact path, as a `POST`;
  * 3. refuses everything else, before it reaches the gateway.
  *
  * Each call has a limit on its size and on how long it takes, so a large or

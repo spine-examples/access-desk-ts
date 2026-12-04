@@ -17,7 +17,7 @@ import { create, type Message, type MessageShape } from "@bufbuild/protobuf";
 import type { GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { Client } from "@spine-event-engine/client-web";
 import { AnyPacker, TypeUrls } from "@spine-event-engine/core";
-import { UserIdSchema } from "@spine-event-engine/proto";
+import { EmailAddressSchema, UserIdSchema } from "@spine-event-engine/proto";
 import {
   QueryIdSchema,
   QuerySchema,
@@ -25,21 +25,23 @@ import {
   type Query,
 } from "@spine-event-engine/proto/client";
 import { type BoundedContext, SignalMetadata } from "@spine-event-engine/server";
-import {
-  MembershipIdSchema,
-  OrganizationIdSchema,
-} from "@access-desk/identity-model/generated/accessdesk/identity/identifiers_pb.js";
-import { MembershipViewSchema } from "@access-desk/identity-model/generated/accessdesk/identity/membership/membership_pb.js";
+import { OrganizationIdSchema } from "@access-desk/identity-model/generated/accessdesk/identity/identifiers_pb.js";
 import { PersonViewSchema } from "@access-desk/identity-model/generated/accessdesk/identity/person/person_pb.js";
-import { AddMemberSchema } from "@access-desk/identity-model/generated/accessdesk/identity/membership/commands_pb.js";
 import {
   IdentityProvider,
   OrganizationRole,
 } from "@access-desk/identity-model/generated/accessdesk/identity/values_pb.js";
 import { CreateOrganizationSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/commands_pb.js";
+import { RegisterMemberSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/member_registration_commands_pb.js";
 import { TestStorages, type TestStorage } from "@access-desk/testing/storage";
 
-import { give, givenServer, tenant as tenantOf, type Hosted } from "../../server/given/hosted.js";
+import {
+  give,
+  givenServer,
+  organizationView,
+  tenant as tenantOf,
+  type Hosted,
+} from "../../server/given/hosted.js";
 import { typeRegistry } from "../../../generated/model-registry.js";
 
 // Imported from compiled output, like the contexts it assembles: vitest cannot
@@ -55,6 +57,9 @@ export const CALLBACK = "https://app.test/signed-in";
 
 /** The key the gateways of the tests sign sessions with. */
 export const SESSION_KEY = await sessionKey();
+
+/** The email address of the application administrator of the tests. */
+export const APPLICATION_ADMINISTRATOR = "ada@access-desk.example";
 
 /**
  * Creates the key the gateways of the tests sign sessions with, as the
@@ -76,13 +81,21 @@ async function sessionKey(): Promise<import("../../../dist/src/index.js").Sessio
 export interface Running {
   /** The address the gateway listens at. */
   readonly url: string;
-  /** The Resources context of the application server, for seeding and for reading what came of a request. */
+  /**
+   * The Resources context of the application server, for seeding and for
+   * reading what came of a request.
+   */
   readonly resources: BoundedContext;
-  /** The Identity context of the application server, for seeding and for reading what came of a request. */
+  /**
+   * The Identity context of the application server, for seeding and for reading
+   * what came of a request.
+   */
   readonly identity: BoundedContext;
+  /** The application server behind the gateway, with the storage it keeps its data in. */
+  readonly hosted: Hosted;
 }
 
-/** Who a browser acts as when it sends a Spine request through the gateway. */
+/** The identity a browser acts as when it sends a Spine request through the gateway. */
 export interface Acting {
   /** The token of the session the browser holds, when it holds one. */
   readonly token?: string;
@@ -92,14 +105,10 @@ export interface Acting {
   readonly organization?: string;
 }
 
-/** What a test has started and must stop, in the order it was started. */
+/** The programs a test has started and must stop, in the order it started them. */
 const started: (() => Promise<void>)[] = [];
 
-/**
- * Has something stopped once the test is over.
- *
- * @param stop Stops what the test started.
- */
+/** Has something stopped once the test is over. */
 export function afterwards(stop: () => Promise<void>): void {
   started.push(stop);
 }
@@ -118,8 +127,6 @@ export async function stopGateways(): Promise<void> {
 /**
  * Returns the identity providers a gateway of the tests signs people in
  * through: one, which confirms whatever the tests say.
- *
- * @param providers The gateway's providers, as built.
  */
 function fakeProviders(providers: ProvidersModule): External {
   return {
@@ -135,10 +142,6 @@ function fakeProviders(providers: ProvidersModule): External {
  * Creates an identity provider that confirms `<subject>:<email>:<name>` codes,
  * for the tests. A code without an email address stands for an account the provider
  * has verified no address for. The name may be left out.
- *
- * @param kind Which provider it stands for.
- * @param issuer The address it vouches under.
- * @param identities Describes a confirmed account, as the gateway's providers do.
  */
 function fakeProvider(
   kind: IdentityProvider,
@@ -169,15 +172,9 @@ function fakeProvider(
 }
 
 /**
- * Creates an organization and adds its first administrator, and waits until
- * Identity shows the administrator in the organization.
- *
- * The application has no way of creating an organization yet, so the tests
- * give the two commands themselves, in the application's name.
- *
- * @param hosted The running application server.
- * @param name The organization's name, which is also its identifier.
- * @param administrator The email address of its first administrator.
+ * Registers an organization with its first organization administrator, as
+ * the application administrator does, and waits until Identity shows the
+ * organization administrator in the organization.
  */
 async function givenOrganization(
   hosted: Hosted,
@@ -191,33 +188,30 @@ async function givenOrganization(
     { organization: organizationId(name) },
   );
   await give(
-    hosted.identity,
-    AddMemberSchema,
-    create(AddMemberSchema, {
+    hosted.resources,
+    RegisterMemberSchema,
+    create(RegisterMemberSchema, {
       id: { emailAddress: { value: administrator } },
-      organization: { uuid: name },
+      organization: organizationId(name),
       role: OrganizationRole.ADMINISTRATOR,
     }),
+    { organization: organizationId(name) },
   );
-  const added = await eventually(
-    () =>
-      hosted.identity
-        .stand()
-        .read(
-          MembershipViewSchema,
-          create(MembershipIdSchema, { emailAddress: { value: administrator } }),
-        ),
-    (view) => view?.person !== undefined,
+  const listed = await eventually(
+    () => organizationView(hosted, organizationId(name)),
+    (view) => view?.member.some((member) => member.emailAddress?.value === administrator) ?? false,
   );
-  const person = added?.person;
+  const person = listed?.member.find(
+    (member) => member.emailAddress?.value === administrator,
+  )?.person;
   if (person === undefined) {
     throw new Error(`${administrator} was not added to ${name}.`);
   }
   const joined = await eventually(
     () => hosted.identity.stand().read(PersonViewSchema, person),
-    (view) => view?.organization?.uuid === name,
+    (view) => view?.organization?.value === name,
   );
-  if (joined?.organization?.uuid !== name) {
+  if (joined?.organization?.value !== name) {
     throw new Error(`${administrator} did not join ${name}.`);
   }
 }
@@ -226,13 +220,12 @@ async function givenOrganization(
  * Starts the application behind a gateway.
  *
  * - The application server holds Acme, which added `noah@acme.example` as
- *   its administrator, and Globex, which added `olivia@acme.example`.
+ *   its organization administrator, and Globex, which added
+ *   `olivia@acme.example`.
  * - The gateway signs people in through a fake identity provider, `fake`,
  *   standing for Google, and answers only {@link ORIGIN}.
  *
  * Both are stopped by {@link stopGateways}.
- *
- * @returns The running application.
  */
 export async function givenGateway(): Promise<Running> {
   const hosted = await givenServer();
@@ -248,9 +241,6 @@ export async function givenGateway(): Promise<Running> {
  * Stops the gateway of a running application, and starts it again over what
  * it kept: the subscriptions people hold, and the sessions they ended. It
  * signs sessions with the same key. The application server keeps running.
- *
- * @param running The application whose gateway restarts.
- * @returns The application behind the restarted gateway.
  */
 export async function restartGateway(running: Running): Promise<Running> {
   const gateway = gateways.get(running);
@@ -261,13 +251,13 @@ export async function restartGateway(running: Running): Promise<Running> {
   return startGateway(gateway.kept);
 }
 
-/** What a gateway of the tests keeps across its restarts. */
+/** The data a gateway of the tests keeps across its restarts. */
 interface Kept {
   /** The application server behind the gateway. */
   readonly hosted: Hosted;
   /**
-   * Where the gateway keeps the subscriptions people hold, the sessions they
-   * ended, and the sign-ins under way.
+   * The storage of the subscriptions people hold, the sessions they ended, and
+   * the sign-ins under way.
    */
   readonly storage: TestStorage;
 }
@@ -287,6 +277,7 @@ async function startGateway(kept: Kept): Promise<Running> {
     external: fakeProviders(providers),
     sessionKey: SESSION_KEY,
     storage: await kept.storage.open(),
+    applicationAdministrators: [create(EmailAddressSchema, { value: APPLICATION_ADMINISTRATOR })],
   });
   // The gateway and the application server are separate, so each is stopped.
   // Closing a gateway twice does nothing more.
@@ -295,25 +286,18 @@ async function startGateway(kept: Kept): Promise<Running> {
     url: gateway.url,
     resources: kept.hosted.resources,
     identity: kept.hosted.identity,
+    hosted: kept.hosted,
   };
   gateways.set(running, { kept, close: () => gateway.close() });
   return running;
 }
 
-/**
- * Builds the identifier of an organization of the tests, which is its name.
- *
- * @param organization The organization's name.
- */
+/** Builds the identifier of an organization of the tests, which is its name. */
 export function organizationId(organization: string) {
-  return create(OrganizationIdSchema, { uuid: organization });
+  return create(OrganizationIdSchema, { value: organization });
 }
 
-/**
- * Builds the tenant an organization of the tests keeps its state in.
- *
- * @param organization The organization's name.
- */
+/** Builds the tenant an organization of the tests keeps its state in. */
 export function tenant(organization: string) {
   return tenantOf(organizationId(organization));
 }
@@ -326,16 +310,7 @@ export interface Answered {
   readonly body: Record<string, unknown>;
 }
 
-/**
- * Sends a body, as it is written, to a sign-in or session endpoint of the gateway.
- *
- * @param running The running application.
- * @param path The endpoint's path.
- * @param body The body, which need not be JSON.
- * @param by The session's token, when the call carries one, and the page the
- *   call comes from. The application's page when left out.
- * @returns The gateway's answer, as it came.
- */
+/** Sends a body, as it is written, to a sign-in or session endpoint of the gateway. */
 export function request(
   running: Running,
   path: string,
@@ -353,16 +328,7 @@ export function request(
   });
 }
 
-/**
- * Calls a sign-in or session endpoint of the gateway from the application's page.
- *
- * @param running The running application.
- * @param path The endpoint's path.
- * @param body What to send. An empty object when left out.
- * @param token The session's token, when the call carries one.
- * @param origin The page the call comes from. The application's when left out.
- * @returns The status and the JSON the gateway answered with.
- */
+/** Calls a sign-in or session endpoint of the gateway from the application's page. */
 export async function call(
   running: Running,
   path: string,
@@ -378,13 +344,7 @@ export async function call(
   };
 }
 
-/**
- * Creates the Spine client a browser sends commands, queries, and subscriptions with.
- *
- * @param running The running application.
- * @param as Who the browser acts as.
- * @returns The client, which the caller closes.
- */
+/** Creates the Spine client a browser sends commands, queries, and subscriptions with. */
 export function browserClient(running: Running, as: Acting) {
   return Client.forGrpcWeb(running.url, {
     ...(as.organization === undefined ? {} : { tenant: as.organization }),
@@ -395,15 +355,7 @@ export function browserClient(running: Running, as: Acting) {
   });
 }
 
-/**
- * Sends a command through the gateway.
- *
- * @param running The running application.
- * @param as Who the browser acts as.
- * @param schema The kind of command.
- * @param command The command.
- * @returns `"ok"` when the gateway let the command through, and why not otherwise.
- */
+/** Sends a command through the gateway. */
 export async function post<Schema extends GenMessage<Message>>(
   running: Running,
   as: Acting,
@@ -420,18 +372,12 @@ export async function post<Schema extends GenMessage<Message>>(
   }
 }
 
-/** What the browser client takes as a request for read models. */
+/** The request for read models the browser client takes. */
 export type Asking = Parameters<
   ReturnType<ReturnType<typeof Client.forGrpcWeb>["onBehalfOf"]>["send"]
 >[0];
 
-/**
- * Asks for everything there is of one kind of read model, naming nobody.
- *
- * @param schema The kind of read model.
- * @param as Who asks, and in which organization.
- * @returns The request.
- */
+/** Asks for everything there is of one kind of read model, naming nobody. */
 export function everything(
   schema: GenMessage<Message>,
   as: { readonly person: string; readonly organization: string },
@@ -449,16 +395,7 @@ export function everything(
   });
 }
 
-/**
- * Reads read models through the gateway as the browser client does.
- *
- * @param running The running application.
- * @param as Who the browser acts as.
- * @param schema The kind of read model.
- * @param asking What to ask for.
- * @returns The read models, or `"refused"` when the gateway or the application
- *   server did not answer the request.
- */
+/** Reads read models through the gateway as the browser client does. */
 export async function read<Schema extends GenMessage<Message>>(
   running: Running,
   as: Acting,
@@ -479,14 +416,7 @@ export async function read<Schema extends GenMessage<Message>>(
   }
 }
 
-/**
- * Reads until the value is accepted, for outcomes that become visible later.
- *
- * @param read The asynchronous read to repeat.
- * @param accept Whether the latest read is the awaited outcome.
- * @param patienceMs How long to keep reading. Fifteen seconds when left out.
- * @returns The accepted value, or the last one read when none was accepted in time.
- */
+/** Reads until the value is accepted, for outcomes that become visible later. */
 export async function eventually<Value>(
   read: () => Promise<Value>,
   accept: (value: Value) => boolean,

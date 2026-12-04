@@ -7,7 +7,9 @@ Review changed Access Desk TypeScript and Protobuf contracts read-only. Scope to
 public/package-internal exports, declarations, generated/runtime agreement,
 field-number and schema compatibility, validation/rejections, handler metadata,
 TypeRegistry composition, Any type URLs, model-package ownership, and API/TSDoc
-claims.
+claims. Check TSDoc and `.proto` comments against
+`.agents/skills/write-docs/SKILL.md` and code against
+`.agents/skills/typescript-style/SKILL.md`.
 
 Prioritize incompatible wire changes, accidental public leaks, false type
 guarantees, missing generated steps, mixed Spine snapshot versions, and hand-

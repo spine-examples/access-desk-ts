@@ -13,6 +13,8 @@
  */
 
 import { BlockList, isIP } from "node:net";
+import { create } from "@bufbuild/protobuf";
+import { EmailAddressSchema, type EmailAddress } from "@spine-event-engine/proto";
 import { SessionKey } from "./gateway/session-key.js";
 
 /** The addresses that are reached only from the same machine. */
@@ -25,7 +27,7 @@ const EVERY_ADDRESS = new BlockList();
 EVERY_ADDRESS.addAddress("0.0.0.0", "ipv4");
 EVERY_ADDRESS.addAddress("::", "ipv6");
 
-/** Where a program listens. */
+/** The address a program listens on. */
 export interface Listening {
   /** The address to listen on. */
   readonly host: string;
@@ -33,7 +35,7 @@ export interface Listening {
   readonly port: number;
 }
 
-/** How Access Desk is registered with an identity provider. */
+/** The registration of Access Desk with an identity provider. */
 export interface ProviderSettings {
   /** The client identifier the provider gave the application. */
   readonly clientId: string;
@@ -53,12 +55,18 @@ export interface DatabaseServer {
   readonly password: string;
 }
 
-/** How the application server is set up. */
+/** The setup of the application server. */
 export interface ServerSettings {
-  /** Where the application server listens. */
+  /** The address the application server listens on. */
   readonly listening: Listening;
   /** The address of the delivery server, which keeps the Inbox the workers share. */
   readonly deliveryUrl: string;
+  /** The PostgreSQL server the application server keeps its data on. */
+  readonly database: DatabaseServer;
+}
+
+/** The setup of the registration of a tenant. */
+export interface TenantRegistrationSettings {
   /** The PostgreSQL server the application server keeps its data on. */
   readonly database: DatabaseServer;
 }
@@ -69,18 +77,20 @@ export interface DeliverySettings {
   readonly listening: Listening;
 }
 
-/** How the gateway is set up. */
+/** The setup of the gateway. */
 export interface GatewaySettings {
-  /** Where the gateway listens. */
+  /** The address the gateway listens on. */
   readonly listening: Listening;
   /** The address of the application server. */
   readonly serverUrl: string;
+  /** The email addresses of the application administrators. */
+  readonly applicationAdministrators: readonly EmailAddress[];
   /**
    * The HTTPS address people open the application at. Identity providers
    * send people back there, and only that page may call the gateway.
    */
   readonly webUrl: string;
-  /** How Access Desk is registered with Google, which people sign in through. */
+  /** The registration of Access Desk with Google, which people sign in through. */
   readonly google: ProviderSettings;
   /**
    * The PostgreSQL server the gateway keeps the subscriptions people hold and
@@ -205,6 +215,22 @@ class Reading {
     return key;
   }
 
+  /** Reads a list of at least one email address, separated by commas, that must be set. */
+  emailAddresses(name: string): EmailAddress[] {
+    const text = this.text(name);
+    const addresses = text
+      .split(",")
+      .map((address) => address.trim())
+      .filter((address) => address !== "");
+    const unfit = addresses.filter((address) => !/^[^\s@]+@[^\s@]+$/.test(address));
+    if (unfit.length > 0) {
+      this.#problems.push(`${name} must list email addresses, and has "${unfit.join('", "')}".`);
+    } else if (text !== "" && addresses.length === 0) {
+      this.#problems.push(`${name} must list email addresses, separated by commas.`);
+    }
+    return addresses.map((address) => create(EmailAddressSchema, { value: address }));
+  }
+
   /**
    * Returns the settings, or throws one error that lists every problem.
    *
@@ -227,7 +253,10 @@ class Reading {
 /** Settings as they are read, where a value that could not be read is `undefined`. */
 type Unread<Settings> = { readonly [Name in keyof Settings]: Settings[Name] | undefined };
 
-/** The settings of the application server, the delivery server, and the gateway. */
+/**
+ * The settings of the application server, the delivery server, the gateway,
+ * and the registration of a tenant.
+ */
 export const Settings = {
   /**
    * Reads the application server's settings from the environment.
@@ -244,6 +273,17 @@ export const Settings = {
       deliveryUrl: Settings.urlOf(delivery),
       database: reading.databaseServer(),
     });
+  },
+
+  /**
+   * Reads the settings of the registration of a tenant from the environment.
+   *
+   * @param environment The environment the registration runs in.
+   * @returns The settings of the registration.
+   */
+  ofTenantRegistration(environment: NodeJS.ProcessEnv): TenantRegistrationSettings {
+    const reading = new Reading(environment);
+    return reading.done({ database: reading.databaseServer() });
   },
 
   /**
@@ -271,6 +311,7 @@ export const Settings = {
     return reading.done({
       listening,
       serverUrl: Settings.urlOf(server),
+      applicationAdministrators: reading.emailAddresses("ACCESS_DESK_APPLICATION_ADMINISTRATORS"),
       webUrl: `https://${web.host}:${web.port.toString()}/`,
       google: reading.provider("GOOGLE"),
       database: reading.databaseServer(),
@@ -287,7 +328,7 @@ export const Settings = {
    * address it listens on names no machine to connect to. An IPv6 address is
    * put in brackets.
    *
-   * @param listening Where the server listens.
+   * @param listening The address the server listens on.
    * @returns The address to reach it at, such as `http://127.0.0.1:8090`.
    */
   urlOf(listening: Listening): string {

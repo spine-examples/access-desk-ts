@@ -17,6 +17,8 @@ syntax = "proto3";
 package accessdesk.resources.resource;
 
 import "accessdesk/resources/identifiers.proto";
+import "accessdesk/resources/values.proto";
+import "accessdesk/identity/identifiers.proto";
 import "spine/options.proto";
 
 option (type_url_prefix) = "type.accessdesk";
@@ -33,6 +35,20 @@ message ResourceRegistered {
 
     // The resource that was registered.
     accessdesk.resources.ResourceId id = 1 [(required) = true];
+
+    // The organization that registered the resource.
+    accessdesk.identity.OrganizationId organization = 2 [(required) = true, (validate) = true];
+
+    // Who asked for the registration.
+    //
+    // This field is empty when an organization administrator registered the
+    // resource directly.
+    //
+    oneof invoker {
+
+        // The organization being imported, which imports the resource.
+        accessdesk.identity.OrganizationId organization_import = 3;
+    }
 }
 
 // A resource could not be entered into its organization's registry.
@@ -40,4 +56,21 @@ message ResourceRegistrationFailed {
 
     // The resource whose registration failed.
     accessdesk.resources.ResourceId id = 1 [(required) = true];
+
+    // The organization that tried to register the resource.
+    accessdesk.identity.OrganizationId organization = 2 [(required) = true, (validate) = true];
+
+    // The reason the resource could not be registered.
+    accessdesk.resources.ResourceRegistrationFailure reason = 3 [(required) = true];
+
+    // Who asked for the registration.
+    //
+    // This field is empty when an organization administrator registered the
+    // resource directly.
+    //
+    oneof invoker {
+
+        // The organization being imported, which imports the resource.
+        accessdesk.identity.OrganizationId organization_import = 4;
+    }
 }

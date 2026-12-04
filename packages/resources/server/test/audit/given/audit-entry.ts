@@ -31,25 +31,20 @@ import {
 import { ResourceIdSchema } from "@access-desk/resources-model/generated/accessdesk/resources/identifiers_pb.js";
 import { RegisterResourceSchema } from "@access-desk/resources-model/generated/accessdesk/resources/resource/resource_registration_commands_pb.js";
 import { ResourceRegisteredSchema } from "@access-desk/resources-model/generated/accessdesk/resources/resource/resource_registration_events_pb.js";
-import { readAll, readWhere, tenant, testActorContext } from "../../given/resources-context.js";
+import {
+  organizationId,
+  readAll,
+  readWhere,
+  tenant,
+  testActorContext,
+} from "../../given/resources-context.js";
 
-/**
- * Reads the whole audit trail of the organization.
- *
- * @param reader The actor scope that reads.
- * @returns Every entry of the audit trail.
- */
+/** Reads the whole audit trail of the organization. */
 export function readAuditTrail(reader: BlackBoxScope): Promise<AuditEntry[]> {
   return readAll(reader, AuditEntrySchema, "audit-trail");
 }
 
-/**
- * Reads the audit trail of one resource.
- *
- * @param reader The actor scope that reads.
- * @param resource The identifier of the resource.
- * @returns The entries about what happened to the resource.
- */
+/** Reads the audit trail of one resource. */
 export function readAuditTrailOf(reader: BlackBoxScope, resource: string): Promise<AuditEntry[]> {
   return readWhere(
     reader,
@@ -69,12 +64,7 @@ export interface Recorded<Schema extends GenMessage<Message>> {
   readonly event: MessageShape<Schema>;
 }
 
-/**
- * The names of the events some entries keep, such as `AccessGrantRevoked`.
- *
- * @param entries The entries.
- * @returns The name of each entry's event, in the order of the entries.
- */
+/** The names of the events some entries keep, such as `AccessGrantRevoked`. */
 export function eventsOf(entries: readonly AuditEntry[]): string[] {
   return entries.map((entry) => {
     const url = entry.event?.typeUrl ?? "";
@@ -82,12 +72,7 @@ export function eventsOf(entries: readonly AuditEntry[]): string[] {
   });
 }
 
-/**
- * The entries that keep an event of one type, each with that event.
- *
- * @param rows The entries to look through.
- * @param schema The type of the event.
- */
+/** The entries that keep an event of one type, each with that event. */
 function recordedOf<Schema extends GenMessage<Message>>(
   rows: readonly AuditEntry[],
   schema: Schema,
@@ -98,15 +83,7 @@ function recordedOf<Schema extends GenMessage<Message>>(
   });
 }
 
-/**
- * Waits until the audit trail holds an entry of an event.
- *
- * @param box The BlackBox whose bounded waiting backs the read.
- * @param reader The actor scope that reads.
- * @param schema The type of the event.
- * @param accept Whether an entry of that kind is the awaited one. Any, when left out.
- * @returns The entry, and the event it keeps.
- */
+/** Waits until the audit trail holds an entry of an event. */
 export async function awaitEntry<Schema extends GenMessage<Message>>(
   box: BlackBox,
   reader: BlackBoxScope,
@@ -127,15 +104,7 @@ export async function awaitEntry<Schema extends GenMessage<Message>>(
   return found;
 }
 
-/**
- * Waits until the audit trail holds a number of entries of one kind of event.
- *
- * @param box The BlackBox whose bounded waiting backs the read.
- * @param reader The actor scope that reads.
- * @param schema The type of the events.
- * @param times How many entries of that kind to wait for.
- * @returns The entries of that kind.
- */
+/** Waits until the audit trail holds a number of entries of one kind of event. */
 export async function awaitEntries(
   box: BlackBox,
   reader: BlackBoxScope,
@@ -152,11 +121,7 @@ export async function awaitEntries(
   );
 }
 
-/**
- * A command to register a resource, to use as what led to an action.
- *
- * @param uuid The identifier of the command.
- */
+/** A command to register a resource, to use as what led to an action. */
 export function registrationCommand(uuid: string): MessageId {
   return create(MessageIdSchema, {
     id: AnyPacker.pack(CommandIdSchema, create(CommandIdSchema, { uuid })),
@@ -164,27 +129,22 @@ export function registrationCommand(uuid: string): MessageId {
   });
 }
 
-/** Which change of which resource an action records. */
+/** The change of a resource an action records. */
 export interface Recording {
   /** The identifier of the resource that changed. */
   readonly by: string;
-  /** How many times the resource had changed before. */
+  /** The number of times the resource had changed before. */
   readonly version: number;
-  /** What led to the change. */
+  /** The cause of the change. */
   readonly cause: MessageId;
 }
 
-/** How long to wait for the audit trail of a built context, in milliseconds. */
+/** The time to wait for the audit trail of a built context, in milliseconds. */
 const PATIENCE_MS = 20_000;
 
 /**
  * Waits until the audit trail of a built context holds a number of entries of
  * one kind of event, reading the context's views directly.
- *
- * @param context The Resources context, built through `builtResources`.
- * @param schema The type of the events.
- * @param times How many entries of that kind to wait for.
- * @returns The entries of that kind, as many as there were when the wait ended.
  */
 export async function awaitRecorded(
   context: BoundedContext,
@@ -210,11 +170,6 @@ export async function awaitRecorded(
  *
  * The test picks the change and its cause, to set up cases the real flow
  * never produces.
- *
- * @param context The Resources context, built through `builtResources`, that
- *   records the event.
- * @param resource The identifier of the registered resource.
- * @param recording Which change records the event.
  */
 export async function recordRegistered(
   context: BoundedContext,
@@ -234,7 +189,10 @@ export async function recordRegistered(
         },
       }),
       schema: ResourceRegisteredSchema,
-      message: create(ResourceRegisteredSchema, { id: { uuid: resource } }),
+      message: create(ResourceRegisteredSchema, {
+        id: { uuid: resource },
+        organization: { value: organizationId },
+      }),
     }),
   );
 }

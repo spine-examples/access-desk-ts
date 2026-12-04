@@ -36,7 +36,7 @@ export function sessionRoutes(
 ): BrowserAuthRoute[] {
   return [
     /**
-     * Tells who is signed in and which organization they belong to.
+     * Answers with who is signed in and which organization they belong to.
      *
      * The page calls it when it opens, and again after the person signs in.
      *
@@ -76,7 +76,7 @@ export function sessionRoutes(
             view === undefined || session.organization === undefined
               ? null
               : {
-                  id: session.organization.uuid,
+                  id: session.organization.value,
                   name: view.name,
                   role: member === undefined ? null : OrganizationRole[member.role].toLowerCase(),
                 },

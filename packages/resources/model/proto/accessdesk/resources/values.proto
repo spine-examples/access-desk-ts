@@ -59,7 +59,7 @@ message AccessLevel {
     // The level's strength within its resource.
     uint32 rank = 2 [(min).value = "1"];
 
-    // What the level permits.
+    // The permissions the level gives, in words.
     string description = 3;
 }
 
@@ -212,4 +212,132 @@ message AccessRequestSnapshot {
         // A request to extend access already granted.
         AccessExtension extension = 4 [(validate) = true];
     }
+}
+
+// An organization as its source describes it.
+message ImportedOrganization {
+
+    // The source the organization comes from.
+    Source source = 1 [(required) = true, (validate) = true];
+
+    // A source an organization comes from.
+    message Source {
+
+        // The service the organization comes from.
+        ImportService service = 1 [(required) = true];
+
+        // The organization's name in the service, such as `example.com`.
+        string name = 2 [(required) = true];
+    }
+
+    // The people to import.
+    repeated Member member = 2 [(validate) = true];
+
+    // A person to import.
+    message Member {
+
+        // The person's email address.
+        spine.net.EmailAddress email_address = 1 [(required) = true];
+
+        // The role the person will hold in the organization.
+        accessdesk.identity.OrganizationRole role = 2 [(required) = true];
+    }
+
+    // The types of the resources.
+    repeated ResourceType resource_type = 3 [(validate) = true];
+
+    // A type of resource, such as a group or a shared drive.
+    message ResourceType {
+
+        // The type's name, unique within the organization.
+        Name name = 1 [(required) = true];
+
+        // The name of a type of resource, such as `group` or `shared-drive`.
+        message Name {
+
+            string value = 1 [(required) = true];
+        }
+
+        // The setting the import suggests for the resources of the type.
+        ResourceSetting setting = 2 [(required) = true, (validate) = true];
+    }
+
+    // The setting a resource is imported with.
+    message ResourceSetting {
+
+        // The catalog category the resource goes to.
+        string category = 1 [(required) = true];
+
+        // The access levels the resource offers, ordered from weakest to strongest.
+        repeated AccessLevel access_level = 2 [(required) = true, (validate) = true];
+
+        // The rules that govern access to the resource.
+        Policy policy = 3 [(required) = true, (validate) = true];
+
+        // The rules that govern access to a resource.
+        message Policy {
+
+            // The maximum permitted access duration, at one-minute granularity.
+            google.protobuf.Duration maximum_duration = 1 [(required) = true];
+
+            // The data-sensitivity classification of the resource.
+            Sensitivity sensitivity = 2 [(required) = true];
+        }
+    }
+
+    // The resources to choose from.
+    repeated Resource resource = 4 [(validate) = true];
+
+    // A resource to choose from.
+    message Resource {
+
+        // The identifier the resource will have.
+        ResourceId id = 1 [(required) = true];
+
+        // The resource's name.
+        string name = 2 [(required) = true];
+
+        // The human-readable resource description.
+        string description = 3;
+
+        // The name of the resource's type.
+        ResourceType.Name type = 4 [(required) = true];
+
+        // The people who manage the resource in the source, by email address.
+        repeated spine.net.EmailAddress manager = 5;
+    }
+}
+
+// A service an organization can be imported from.
+enum ImportService {
+    IS_UNSPECIFIED = 0;
+
+    GOOGLE_WORKSPACE = 1;
+}
+
+// The reason a person could not be imported into an organization.
+enum MemberImportFailure {
+    MIF_UNSPECIFIED = 0;
+
+    // The person belongs to another organization.
+    MEMBER_OF_OTHER_ORGANIZATION = 1;
+}
+
+// The reason a resource could not be imported into an organization.
+enum ResourceImportFailure {
+    RIF_UNSPECIFIED = 0;
+
+    // Another resource of the organization has the name.
+    RESOURCE_NAME_ALREADY_USED = 1;
+}
+
+// The reason a resource could not be entered into its organization's registry.
+enum ResourceRegistrationFailure {
+    RRF_UNSPECIFIED = 0;
+
+    // Another resource of the organization has the name.
+    NAME_ALREADY_USED = 1;
+
+    // A resource with the identifier exists already.
+    RESOURCE_ALREADY_EXISTS = 2;
 }
