@@ -71,8 +71,8 @@ export function googleAccessRoutes(
      * Google did not grant. Answers `401` without a session, and `403` when
      * getting the access was never started or was already finished, when the
      * secret does not match, or when Google granted it for another account.
-     * Answers `503` when Google could not be reached, and getting the access
-     * starts again.
+     * Answers `503` when Google could not be reached or limited how often it
+     * is asked, and getting the access starts again.
      */
     route("/auth/google/access/complete", async (body, session) => {
       if (session === undefined) {
@@ -194,7 +194,10 @@ export interface AccessRefused {
   readonly kind: "refused";
 }
 
-/** The answer at Google that could not be exchanged, as Google could not be reached. */
+/**
+ * The answer at Google that could not be exchanged, as Google could not be
+ * reached or limited how often it is asked.
+ */
 export interface AccessUnavailable {
   readonly kind: "unavailable";
 }
@@ -358,7 +361,7 @@ export class GoogleWorkspaceAuthorization {
         }),
         signal: AbortSignal.timeout(EXCHANGE_MS),
       });
-      if (response.status >= 500) {
+      if (response.status === 408 || response.status === 429 || response.status >= 500) {
         console.warn(`Google answered the exchange of a code with ${response.status.toString()}.`);
         return "unavailable";
       }

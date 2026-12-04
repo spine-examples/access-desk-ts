@@ -52,8 +52,11 @@ export class FakeGoogleOAuth {
   readonly exchanges: URLSearchParams[] = [];
   /** The answer to the next exchanges. */
   answer: TokenAnswer | undefined;
-  /** Whether the next exchanges fail, as when Google is down. */
-  down = false;
+  /**
+   * The status the next exchanges fail with, as when Google is down or limits
+   * how often it is asked.
+   */
+  down: number | undefined;
   /** Whether the next exchanges are refused with a page that is not JSON. */
   refusesWithPage = false;
 
@@ -97,8 +100,8 @@ export class FakeGoogleOAuth {
     }
     const form = new URLSearchParams(body);
     this.exchanges.push(form);
-    if (this.down) {
-      response.writeHead(503);
+    if (this.down !== undefined) {
+      response.writeHead(this.down);
       response.end();
       return;
     }

@@ -97,13 +97,15 @@ describe("The Google access endpoints of the gateway should give the access to a
     expect(google.exchanges).toHaveLength(1);
   });
 
-  it("answer 'try again' when Google cannot exchange the code", async () => {
-    const { start, grant, complete } = givenGoogleAccessRoutes(google);
-    const address = await start();
-    grant(address);
-    google.down = true;
+  it("answer 'try again' when Google cannot exchange the code, or limits how often it is asked", async () => {
+    for (const status of [503, 429, 408]) {
+      const { start, grant, complete } = givenGoogleAccessRoutes(google);
+      const address = await start();
+      grant(address);
+      google.down = status;
 
-    expect((await complete(address)).status).toBe(503);
+      expect((await complete(address)).status).toBe(503);
+    }
   });
 
   it("refuse a code Google refuses with a page that is not JSON", async () => {
