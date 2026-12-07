@@ -43,7 +43,7 @@ export interface ApplicationServerSetup {
  *    server. It passes each command and query to one worker, and each
  *    subscription to every worker, since any worker may handle what a
  *    subscription watches.
- * 2. Each worker is a separate process with both bounded contexts. It takes
+ * 2. Each worker is a separate process with the three bounded contexts. It takes
  *    their messages from the delivery server, one shard at a time. The
  *    coordinator starts the workers, and starts a worker again if it stops.
  *

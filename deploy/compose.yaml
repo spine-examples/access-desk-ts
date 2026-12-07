@@ -28,8 +28,8 @@
 #   gateway   The framework's browser server: signs people in through Google
 #             and passes their allowed gRPC-Web calls on to the server.
 #             Not published.
-#   server    The gRPC server of the Identity and Resources bounded contexts:
-#             a coordinator and its workers. Not published.
+#   server    The gRPC server of the Identity, Resources, and Tenants bounded
+#             contexts: a coordinator and its workers. Not published.
 #   delivery  The delivery server, which keeps the Inbox that the workers of
 #             `server` share. Not published.
 #   postgres  The databases of the application server and the gateway.
@@ -120,7 +120,7 @@ services:
       timeout: 2s
       retries: 30
 
-  # The application server, with the Identity and Resources contexts.
+  # The application server, with the Identity, Resources, and Tenants contexts.
   # It is not published: only the gateway calls it.
   server:
     image: access-desk:local
