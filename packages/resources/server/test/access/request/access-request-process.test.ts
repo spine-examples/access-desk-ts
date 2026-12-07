@@ -15,7 +15,7 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { create } from "@bufbuild/protobuf";
 import { type BlackBox, type BlackBoxScope } from "@spine-event-engine/testing";
-import { eventRecording } from "../../given/event-recording.js";
+import { EventRecording } from "@access-desk/testing/event-recording";
 import {
   AccessExtensionRequestSubmissionFailedSchema,
   AccessExtensionRequestSubmittedSchema,
@@ -76,7 +76,7 @@ import {
   testClock,
 } from "../grant/given/resource-access.js";
 
-const { expectRejection, recordEvents } = eventRecording(testActorContext);
+const { expectRejection, recordEvents } = EventRecording.of(testActorContext);
 
 // Each handler is observed through the facts it emits and the rejections it
 // throws. A malformed command fails without emitting either, so its failure is

@@ -13,7 +13,7 @@
  */
 
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { eventRecording } from "../given/event-recording.js";
+import { EventRecording } from "@access-desk/testing/event-recording";
 
 import { ResourceAddedSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/events_pb.js";
 import { ResourceCreatedSchema } from "@access-desk/resources-model/generated/accessdesk/resources/resource/events_pb.js";
@@ -36,7 +36,7 @@ import {
 import { awaitOrganizationView, createOrganization } from "../organization/given/organization.js";
 import { awaitCatalogItem, registerResource } from "./given/resource.js";
 
-const { expectRejection, recordEvents } = eventRecording(testActorContext);
+const { expectRejection, recordEvents } = EventRecording.of(testActorContext);
 
 // The process manager is NONE-visibility, so each handler is observed through
 // the domain facts and projections it produces.

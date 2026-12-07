@@ -14,6 +14,7 @@
 
 import { create } from "@bufbuild/protobuf";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { EventRecording } from "@access-desk/testing/event-recording";
 import { OrganizationRole } from "@access-desk/identity-model/generated/accessdesk/identity/values_pb.js";
 import { ConfirmOrganizationImportSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/commands_pb.js";
 import { MemberRegisteredSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/member_registration_events_pb.js";
@@ -44,7 +45,6 @@ import {
   Sensitivity,
 } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 
-import { eventRecording } from "../../given/event-recording.js";
 import {
   actor,
   closeResourcesBlackBoxes,
@@ -69,7 +69,7 @@ import {
   prepareImport,
 } from "./given/organization-import.js";
 
-const { expectRejection, recordEvents } = eventRecording(testActorContext);
+const { expectRejection, recordEvents } = EventRecording.of(testActorContext);
 
 beforeAll(loadResourcesContext, 30_000);
 afterEach(closeResourcesBlackBoxes);

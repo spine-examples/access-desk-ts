@@ -13,11 +13,11 @@
  */
 
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { EventRecording } from "@access-desk/testing/event-recording";
 import { OrganizationRole } from "@access-desk/identity-model/generated/accessdesk/identity/values_pb.js";
 import { MemberRegisteredSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/member_registration_events_pb.js";
 import { OrganizationImportedSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/events_pb.js";
 
-import { eventRecording } from "../../given/event-recording.js";
 import { ImportItemStatus } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 import {
   actor,
@@ -38,7 +38,7 @@ import {
   importOrganization,
 } from "./given/organization-import.js";
 
-const { recordEvents } = eventRecording(testActorContext);
+const { recordEvents } = EventRecording.of(testActorContext);
 
 beforeAll(loadResourcesContext, 30_000);
 afterEach(closeResourcesBlackBoxes);

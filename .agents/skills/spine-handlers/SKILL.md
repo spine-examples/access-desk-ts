@@ -110,7 +110,7 @@ unlikely.
 
 - **Business rejections ack `ok`.** Delivery is deferred; a thrown generated
   rejection fires async and never reaches the post outcome. Prove it with
-  `expectRejection` of `test/given/event-recording.ts`, not by the ack.
+  `expectRejection` of `@access-desk/testing/event-recording`, not by the ack.
   Validation errors ack `error`.
 - **Clean build after cross-package contract changes.** `tsc -b` won't recompile
   a dependent when only a dependency's generated types changed; force-rebuild or

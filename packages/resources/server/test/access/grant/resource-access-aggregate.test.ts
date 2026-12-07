@@ -13,6 +13,7 @@
  */
 
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { EventRecording } from "@access-desk/testing/event-recording";
 import { type BlackBox, type BlackBoxScope } from "@spine-event-engine/testing";
 import {
   AccessGrantCreatedSchema,
@@ -29,7 +30,6 @@ import {
   AccessAlreadyHeldSchema,
   RequestedDurationTooLongSchema,
 } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/rejections_pb.js";
-import { eventRecording } from "../../given/event-recording.js";
 import {
   actor,
   closeResourcesBlackBoxes,
@@ -55,7 +55,7 @@ import {
   type GrantOptions,
 } from "./given/resource-access.js";
 
-const { expectRejection, recordEvents } = eventRecording(testActorContext);
+const { expectRejection, recordEvents } = EventRecording.of(testActorContext);
 
 // The aggregate's commands are posted directly, so each handler is
 // exercised alone. All of them address the requester's access to the payroll

@@ -14,7 +14,7 @@
 
 import { create } from "@bufbuild/protobuf";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { eventRecording } from "../given/event-recording.js";
+import { EventRecording } from "@access-desk/testing/event-recording";
 
 import {
   OrganizationCreatedSchema,
@@ -47,7 +47,7 @@ import {
 } from "./given/organization.js";
 import { registerResource } from "../resource/given/resource.js";
 
-const { expectRejection, recordEvents } = eventRecording(testActorContext);
+const { expectRejection, recordEvents } = EventRecording.of(testActorContext);
 
 // The Organization aggregate is NONE-visibility, so each command handler is
 // verified through the fact it publishes.

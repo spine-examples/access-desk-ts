@@ -13,6 +13,7 @@
  */
 
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { EventRecording } from "@access-desk/testing/event-recording";
 import { OrganizationRole } from "@access-desk/identity-model/generated/accessdesk/identity/values_pb.js";
 import {
   MemberRegisteredSchema,
@@ -20,7 +21,6 @@ import {
 } from "@access-desk/resources-model/generated/accessdesk/resources/organization/member_registration_events_pb.js";
 import { MemberAlreadyRegisteredSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/member_registration_rejections_pb.js";
 
-import { eventRecording } from "../given/event-recording.js";
 import {
   actor,
   closeResourcesBlackBoxes,
@@ -32,7 +32,7 @@ import {
 import { registerMember, awaitMember } from "./given/member-registration.js";
 import { awaitOrganizationView, createOrganization } from "./given/organization.js";
 
-const { expectRejection, recordEvents } = eventRecording(testActorContext);
+const { expectRejection, recordEvents } = EventRecording.of(testActorContext);
 
 beforeAll(loadResourcesContext, 30_000);
 afterEach(closeResourcesBlackBoxes);
