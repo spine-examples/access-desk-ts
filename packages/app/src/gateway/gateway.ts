@@ -107,7 +107,8 @@ export const Gateway = {
    * every command only the application itself may give.
    *
    * An application administrator signs in like anybody else, and names the
-   * organization they act in with each request.
+   * organization they act in with each request. A request that names none
+   * works with the tenants.
    *
    * @param options The setup of the gateway.
    * @returns The running gateway.
@@ -154,7 +155,7 @@ export const Gateway = {
       registry: options.registry,
       authRoutes: [
         ...signIn.routes,
-        ...sessionRoutes(route, desk, sessions, ended),
+        ...sessionRoutes(route, desk, sessions, ended, administrators),
         ...(options.googleWorkspace === undefined
           ? []
           : googleAccessRoutes(route, options.googleWorkspace)),
@@ -182,7 +183,8 @@ export const Gateway = {
  *
  * The context names the signed-in person as the actor, and the organization
  * they belong to as the tenant. For an application administrator, it names
- * the organization the request acts in, or else the one they belong to.
+ * the organization the request acts in. A request about the tenants names no
+ * organization, so it gets no tenant.
  *
  * @param administrators The email addresses of the application
  *   administrators, in lower case.
@@ -198,10 +200,10 @@ function trusted(
   request: IncomingRequest | undefined,
   timestamp: ReturnType<typeof Time.currentTime>,
 ): AuthorizedRequestContext {
-  const own = principal.attributes?.organization;
+  const { email, organization: own } = principal.attributes ?? {};
   const organization =
-    request !== undefined && Policy.administersApplication(administrators, principal)
-      ? (Policy.organizationNamed(request)?.value ?? own)
+    request !== undefined && Policy.administersApplication(administrators, email)
+      ? Policy.organizationNamed(request)?.value
       : own;
   return {
     actor: create(UserIdSchema, { value: principal.id }),

@@ -67,6 +67,13 @@ import {
   type ResourceId,
 } from "@access-desk/resources-model/generated/accessdesk/resources/identifiers_pb.js";
 import { OrganizationRole } from "@access-desk/identity-model/generated/accessdesk/identity/values_pb.js";
+import { RegisterTenantSchema } from "@access-desk/tenants-model/generated/accessdesk/tenants/commands_pb.js";
+import { TenantRegisteredSchema } from "@access-desk/tenants-model/generated/accessdesk/tenants/events_pb.js";
+import {
+  TenantAlreadyRegisteredSchema,
+  TenantDatabaseMissingSchema,
+} from "@access-desk/tenants-model/generated/accessdesk/tenants/rejections_pb.js";
+import { TenantViewSchema } from "@access-desk/tenants-model/generated/accessdesk/tenants/tenant_pb.js";
 import type { AccessDesk } from "./access-desk.js";
 
 /** The person signed in, as the session says. */
@@ -346,13 +353,24 @@ const APPLICATION_ADMINISTRATOR_EVENTS: ReadonlySet<string> = new Set(
   ].map((schema) => TypeUrls.derive(schema)),
 );
 
+/** The events that tell the application administrator how registering a tenant ended. */
+const TENANT_EVENTS: ReadonlySet<string> = new Set(
+  [TenantRegisteredSchema, TenantAlreadyRegisteredSchema, TenantDatabaseMissingSchema].map(
+    (schema) => TypeUrls.derive(schema),
+  ),
+);
+
 /**
  * Decides whether the application administrator may make a request.
  *
- * 1. Everything requires the request to name the organization it acts in.
- * 2. A command must be one the application administrator may give there.
- * 3. A subscription must be to the events that tell how such a command ended.
- * 4. A query and an application query are refused.
+ * 1. A request that names no organization works with the tenants. It may
+ *    register a tenant, watch how the registration ended, and read the
+ *    registered tenants.
+ * 2. A command in the organization the request names must be one the
+ *    application administrator may send there.
+ * 3. A subscription there must be to the events that tell how such a command
+ *    ended.
+ * 4. A query and an application query there are refused.
  *
  * @param request The request.
  * @param desk Looks up what a rule needs to know.
@@ -363,7 +381,7 @@ async function applicationAdministratorMay(
 ): Promise<boolean> {
   const organization = Policy.organizationNamed(request);
   if (organization === undefined) {
-    return false;
+    return mayWorkWithTenants(request);
   }
   switch (request.kind) {
     case "command": {
@@ -387,6 +405,23 @@ async function applicationAdministratorMay(
   }
 }
 
+/** Decides whether the application administrator may make a request about the tenants. */
+function mayWorkWithTenants(request: IncomingRequest): boolean {
+  switch (request.kind) {
+    case "command":
+      return request.message !== undefined && isMessage(request.message, RegisterTenantSchema);
+    case "subscribe":
+      return TENANT_EVENTS.has(request.target.type);
+    case "query":
+      return request.target.type === TypeUrls.derive(TenantViewSchema);
+    case "app-query":
+      return false;
+    case "activate":
+    case "cancel":
+      return true;
+  }
+}
+
 /**
  * The rules of the gateway on the actions of a signed-in person and of an
  * application administrator.
@@ -395,9 +430,11 @@ export const Policy = {
   /**
    * Decides whether a signed-in person may make a request.
    *
-   * An application administrator may also set organizations up, in the
-   * organization the request names. Otherwise, a request of an application
-   * administrator must act in the organization they belong to. For a person:
+   * An application administrator may also register tenants and set
+   * organizations up. A request about the tenants names no organization, and a
+   * request that sets an organization up names it. Any other request of an
+   * application administrator names the organization they belong to. For a
+   * person:
    *
    * 1. Everything requires belonging to an organization, and being listed
    *    among its members.
@@ -417,12 +454,11 @@ export const Policy = {
   ): (principal: AuthenticatedPrincipal, request: IncomingRequest) => Promise<boolean> {
     return async (principal, request) => {
       const { email, name, organization } = principal.attributes ?? {};
-      if (Policy.administersApplication(administrators, principal)) {
+      if (Policy.administersApplication(administrators, email)) {
         if (await applicationAdministratorMay(request, desk)) {
           return true;
         }
-        const named = Policy.organizationNamed(request);
-        if (named !== undefined && named.value !== organization) {
+        if (Policy.organizationNamed(request)?.value !== organization) {
           return false;
         }
       }
@@ -477,13 +513,13 @@ export const Policy = {
 
   /**
    * Checks whether the person a session belongs to is an application
-   * administrator.
+   * administrator, by the email address the session names.
+   *
+   * @param administrators The email addresses of the application
+   *   administrators, in lower case.
+   * @param email The email address the session names, in any case.
    */
-  administersApplication(
-    administrators: ReadonlySet<string>,
-    principal: AuthenticatedPrincipal,
-  ): boolean {
-    const email = principal.attributes?.email;
+  administersApplication(administrators: ReadonlySet<string>, email: string | undefined): boolean {
     return email !== undefined && administrators.has(email.toLowerCase());
   },
 

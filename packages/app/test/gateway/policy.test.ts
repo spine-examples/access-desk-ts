@@ -44,6 +44,13 @@ import { RegisterResourceSchema } from "@access-desk/resources-model/generated/a
 import { OrganizationViewSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/organization_pb.js";
 import { CancelAccessRequestSchema } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/commands_pb.js";
 import { OpenResourceForRequestsSchema } from "@access-desk/resources-model/generated/accessdesk/resources/resource/commands_pb.js";
+import { RegisterTenantSchema } from "@access-desk/tenants-model/generated/accessdesk/tenants/commands_pb.js";
+import { TenantRegisteredSchema } from "@access-desk/tenants-model/generated/accessdesk/tenants/events_pb.js";
+import {
+  TenantAlreadyRegisteredSchema,
+  TenantDatabaseMissingSchema,
+} from "@access-desk/tenants-model/generated/accessdesk/tenants/rejections_pb.js";
+import { TenantViewSchema } from "@access-desk/tenants-model/generated/accessdesk/tenants/tenant_pb.js";
 import type { AccessDesk } from "../../src/gateway/access-desk.js";
 import { Policy } from "../../src/gateway/policy.js";
 import {
@@ -704,7 +711,7 @@ describe("Gateway policy, for the application administrator, should", () => {
     }
   });
 
-  it("let an application administrator who belongs to an organization act as its member only there", async () => {
+  it("let an application administrator who belongs to an organization act as its member only there, and only in a request that names it", async () => {
     const authorize = Policy.authorization(
       desk(OrganizationRole.ADMINISTRATOR) as unknown as AccessDesk,
       ADMINISTRATORS,
@@ -719,7 +726,7 @@ describe("Gateway policy, for the application administrator, should", () => {
     });
 
     expect(await authorize(inAcme, inOrganization(registeringResource("acme"), "acme"))).toBe(true);
-    expect(await authorize(inAcme, inOrganization(registeringResource("acme")))).toBe(true);
+    expect(await authorize(inAcme, inOrganization(registeringResource("acme")))).toBe(false);
     expect(await authorize(inAcme, inOrganization(registeringResource("acme"), "globex"))).toBe(
       false,
     );
@@ -738,14 +745,89 @@ describe("Gateway policy, for the application administrator, should", () => {
   });
 
   it("know an application administrator by the email address their session names, whatever its case", () => {
+    expect(Policy.administersApplication(ADMINISTRATORS, "ADA@access-desk.example")).toBe(true);
+    expect(Policy.administersApplication(ADMINISTRATORS, principal.attributes?.email)).toBe(false);
+    expect(Policy.administersApplication(ADMINISTRATORS, undefined)).toBe(false);
+  });
+
+  it("let the application administrator register tenants, watch how it ends, and read them, in a request that names no organization", async () => {
+    const application = desk();
+    const authorize = Policy.authorization(application as unknown as AccessDesk, ADMINISTRATORS);
+    const registering = {
+      kind: "command",
+      message: create(RegisterTenantSchema, { id: { organization: { value: "initech" } } }),
+    };
+
+    expect(await authorize(applicationAdministrator, inOrganization(registering))).toBe(true);
+    expect(await authorize(applicationAdministrator, inOrganization(registering, "initech"))).toBe(
+      false,
+    );
+    for (const schema of [
+      TenantRegisteredSchema,
+      TenantAlreadyRegisteredSchema,
+      TenantDatabaseMissingSchema,
+    ]) {
+      expect(
+        await authorize(
+          applicationAdministrator,
+          inOrganization({ kind: "subscribe", target: everythingOf(schema) }),
+        ),
+      ).toBe(true);
+    }
     expect(
-      Policy.administersApplication(ADMINISTRATORS, {
-        id: "person-ada",
-        attributes: { email: "ADA@access-desk.example" },
-      }),
+      await authorize(
+        applicationAdministrator,
+        inOrganization({ kind: "query", target: everythingOf(TenantViewSchema) }),
+      ),
     ).toBe(true);
-    expect(Policy.administersApplication(ADMINISTRATORS, principal)).toBe(false);
-    expect(Policy.administersApplication(ADMINISTRATORS, { id: "person-ada" })).toBe(false);
+    expect(
+      await authorize(
+        applicationAdministrator,
+        inOrganization({ kind: "query", target: everythingOf(OrganizationViewSchema) }),
+      ),
+    ).toBe(false);
+    expect(
+      await authorize(
+        applicationAdministrator,
+        inOrganization({
+          kind: "command",
+          message: create(CreateOrganizationSchema, { id: { value: "initech" } }),
+        }),
+      ),
+    ).toBe(false);
+    expect(application.member).not.toHaveBeenCalled();
+  });
+
+  it("refuse a person every request about the tenants", async () => {
+    const authorize = Policy.authorization(
+      desk(OrganizationRole.ADMINISTRATOR) as unknown as AccessDesk,
+      NOBODY,
+    );
+
+    expect(
+      await authorize(
+        principal,
+        inOrganization(
+          {
+            kind: "command",
+            message: create(RegisterTenantSchema, { id: { organization: { value: "acme" } } }),
+          },
+          "acme",
+        ),
+      ),
+    ).toBe(false);
+    expect(
+      await authorize(
+        principal,
+        inOrganization({ kind: "query", target: everythingOf(TenantViewSchema) }, "acme"),
+      ),
+    ).toBe(false);
+    expect(
+      await authorize(
+        principal,
+        inOrganization({ kind: "subscribe", target: everythingOf(TenantRegisteredSchema) }, "acme"),
+      ),
+    ).toBe(false);
   });
 
   it("find the organization a request names as its tenant, and none when it names none", () => {

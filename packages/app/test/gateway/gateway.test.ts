@@ -15,8 +15,13 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { OrganizationRole } from "@access-desk/identity-model/generated/accessdesk/identity/values_pb.js";
 
-import { givenTenantRegistered, organizationView } from "../server/given/hosted.js";
+import {
+  givenDatabaseOf,
+  givenTenantRegistered,
+  organizationView,
+} from "../server/given/hosted.js";
 import { createOrganization, registerOrganizationAdministrator } from "./given/organization.js";
+import { readTenants, registerTenant, registerTenantAndWatch } from "./given/tenant.js";
 import {
   call,
   eventually,
@@ -73,7 +78,16 @@ describe("The gateway should", () => {
         person: { id: noah.person, email: "noah@acme.example", name: "Noah Reyes" },
         accounts: [{ provider: "google", subject: "noah" }],
         organization: { id: "acme", name: "acme", role: "administrator" },
+        applicationAdministrator: false,
       });
+    });
+
+    it("tell an application administrator that they are one", async () => {
+      const running = await givenGateway();
+
+      const ada = await signIn(running, "ada");
+
+      expect((await session(running, ada.token)).body.applicationAdministrator).toBe(true);
     });
 
     it("tell a person nobody added anywhere that they belong to no organization", async () => {
@@ -739,6 +753,44 @@ describe("The gateway should", () => {
       expect(
         view?.member.find((one) => one.emailAddress?.value === "olena@initech.example")?.role,
       ).toBe(OrganizationRole.ADMINISTRATOR);
+    });
+
+    it("let a person whose email address is listed register the tenant of an organization, read it, and create the organization in it", async () => {
+      const running = await givenGateway();
+      await givenDatabaseOf(running.hosted.storage, "initech");
+      const ada = await signIn(running, "ada");
+
+      expect(await registerTenant(running, ada, "initech")).toBe("ok");
+
+      const tenants = await eventually(
+        () => readTenants(running, ada),
+        (found) => found !== "refused" && found.length > 0,
+      );
+      expect(tenants).toMatchObject([{ id: { organization: { value: "initech" } } }]);
+      expect(await createOrganization(running, ada, "initech")).toBe("ok");
+      await eventually(
+        () => organizationView(running.hosted, organizationId("initech")),
+        (view) => view !== undefined,
+      );
+    });
+
+    it("let the application administrator watch how registering a tenant ends", async () => {
+      const running = await givenGateway();
+      const ada = await signIn(running, "ada");
+
+      expect(await registerTenantAndWatch(running, ada, "initech")).toBe("TenantDatabaseMissing");
+      await givenDatabaseOf(running.hosted.storage, "initech");
+      expect(await registerTenantAndWatch(running, ada, "initech")).toBe("TenantRegistered");
+      expect(await registerTenantAndWatch(running, ada, "initech")).toBe("TenantAlreadyRegistered");
+    });
+
+    it("refuse registering a tenant, and reading the tenants, to a person whose email address is not listed", async () => {
+      const running = await givenGateway();
+      await givenDatabaseOf(running.hosted.storage, "initech");
+      const noah = await signIn(running, "noah");
+
+      expect(await registerTenant(running, noah, "initech")).not.toBe("ok");
+      expect(await readTenants(running, noah)).toBe("refused");
     });
 
     it("refuse setting an organization up to a person whose email address is not listed", async () => {
