@@ -56,16 +56,16 @@ import {
   type OrganizationResourcesImportCompleted,
 } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/events_pb.js";
 import {
+  ImportItemStatus,
   MemberImportFailure,
   ResourceImportFailure,
   ResourceRegistrationFailure,
   type ImportedOrganization,
-  type ImportedOrganization_ResourceSetting,
+  type ImportedOrganization_ResourceType,
 } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 import {
   OrganizationImport_MemberSchema,
   OrganizationImport_ResourceSchema,
-  OrganizationImport_Status,
   OrganizationImportSchema,
   type OrganizationImport,
   type OrganizationImport_Resource,
@@ -257,7 +257,7 @@ export class OrganizationImportProcessManager extends ProcessManager<
         create(OrganizationImport_MemberSchema, {
           emailAddress,
           role,
-          status: OrganizationImport_Status.TO_IMPORT,
+          status: ImportItemStatus.TO_IMPORT,
         }),
       );
     this.update((state) => {
@@ -275,16 +275,16 @@ export class OrganizationImportProcessManager extends ProcessManager<
 
   /**
    * Collects the resources the organization administrator chose to import,
-   * each with the setting of its type: the one chosen at the confirmation, the
-   * one the import suggested, or its own.
+   * each with the category and the policy of its type: the type as chosen at
+   * the confirmation, as the import suggested it, or a type of its own.
    */
   #chosen(
     organization: ImportedOrganization,
     choices: ConfirmOrganizationImport,
   ): OrganizationImport_Resource[] {
     const picked = new Map(choices.resource.map((choice) => [choice.id?.uuid ?? "", choice]));
-    const types = new Map<string, ImportedOrganization_ResourceSetting | undefined>(
-      organization.resourceType.map((type) => [type.name?.value ?? "", type.setting]),
+    const types = new Map<string, ImportedOrganization_ResourceType>(
+      organization.resourceType.map((type) => [type.name?.value ?? "", type]),
     );
     for (const type of choices.resourceType) {
       const name = type.name?.value ?? "";
@@ -293,7 +293,7 @@ export class OrganizationImportProcessManager extends ProcessManager<
           `The confirmation sets the type ${name}, which the preparation of the import does not offer.`,
         );
       }
-      types.set(name, type.setting);
+      types.set(name, type);
     }
     const candidates = new Set(organization.resource.map((resource) => resource.id?.uuid ?? ""));
     for (const id of picked.keys()) {
@@ -314,15 +314,15 @@ export class OrganizationImportProcessManager extends ProcessManager<
           `The confirmation imports the resource ${candidate.id?.uuid ?? ""} as the type ${choice.type.value.value}, which the preparation of the import does not offer.`,
         );
       }
-      const setting =
+      const type =
         choice.type.case === "own"
           ? choice.type.value
           : choice.type.case === "imported"
             ? types.get(choice.type.value.value)
             : undefined;
-      if (setting === undefined) {
+      if (type === undefined) {
         throw new Error(
-          `The confirmation imports the resource ${candidate.id?.uuid ?? ""} with no setting.`,
+          `The confirmation imports the resource ${candidate.id?.uuid ?? ""} as no type.`,
         );
       }
       resources.push(
@@ -330,9 +330,10 @@ export class OrganizationImportProcessManager extends ProcessManager<
           id: candidate.id,
           name: candidate.name,
           description: candidate.description.trim() === "" ? candidate.name : candidate.description,
-          setting,
+          category: type.category,
+          policy: type.policy,
           manager: candidate.manager,
-          status: OrganizationImport_Status.TO_IMPORT,
+          status: ImportItemStatus.TO_IMPORT,
         }),
       );
     }
@@ -344,7 +345,7 @@ export class OrganizationImportProcessManager extends ProcessManager<
   onOrganizationImportConfirmed(_event: OrganizationImportConfirmed): RegisterMember[] {
     const { confirmedBy } = this.state;
     return this.state.member
-      .filter((member) => member.status === OrganizationImport_Status.TO_IMPORT)
+      .filter((member) => member.status === ImportItemStatus.TO_IMPORT)
       .map((member) =>
         create(RegisterMemberSchema, {
           id: { emailAddress: member.emailAddress },
@@ -382,7 +383,7 @@ export class OrganizationImportProcessManager extends ProcessManager<
     const draft = this.update((state) => {
       const changed = state.member[member];
       if (changed !== undefined) {
-        changed.status = OrganizationImport_Status.IMPORTED;
+        changed.status = ImportItemStatus.IMPORTED;
         changed.person = person;
       }
     });
@@ -399,15 +400,14 @@ export class OrganizationImportProcessManager extends ProcessManager<
     const address = addressOf(email);
     const index = this.state.member.findIndex(
       (member) =>
-        member.status === OrganizationImport_Status.TO_IMPORT &&
-        addressOf(member.emailAddress) === address,
+        member.status === ImportItemStatus.TO_IMPORT && addressOf(member.emailAddress) === address,
     );
     return index < 0 ? undefined : index;
   }
 
   /** Records that every member was imported or could not be, once the last of them was. */
   #afterMembers(state: OrganizationImport): readonly [OrganizationMembersImportCompleted?] {
-    return state.member.some((member) => member.status === OrganizationImport_Status.TO_IMPORT)
+    return state.member.some((member) => member.status === ImportItemStatus.TO_IMPORT)
       ? []
       : [create(OrganizationMembersImportCompletedSchema, { id: this.id })];
   }
@@ -439,7 +439,7 @@ export class OrganizationImportProcessManager extends ProcessManager<
     const draft = this.update((state) => {
       const changed = state.member[member];
       if (changed !== undefined) {
-        changed.status = OrganizationImport_Status.NOT_IMPORTED;
+        changed.status = ImportItemStatus.NOT_IMPORTED;
       }
     });
     const address = addressOf(draft.member[member]?.emailAddress);
@@ -470,19 +470,14 @@ export class OrganizationImportProcessManager extends ProcessManager<
   ): RegisterResource[] {
     const people = new Map<string, PersonId>();
     for (const member of this.state.member) {
-      if (member.status === OrganizationImport_Status.IMPORTED && member.person !== undefined) {
+      if (member.status === ImportItemStatus.IMPORTED && member.person !== undefined) {
         people.set(addressOf(member.emailAddress), member.person);
       }
     }
     const { confirmedBy } = this.state;
     return this.state.resource.flatMap((resource) => {
-      const { id, name, description, setting } = resource;
-      const policy = setting?.policy;
-      if (
-        resource.status !== OrganizationImport_Status.TO_IMPORT ||
-        setting === undefined ||
-        policy === undefined
-      ) {
+      const { id, name, description, category, policy } = resource;
+      if (resource.status !== ImportItemStatus.TO_IMPORT || policy === undefined) {
         return [];
       }
       const managers = new Map<string, PersonId>();
@@ -501,10 +496,10 @@ export class OrganizationImportProcessManager extends ProcessManager<
           organization: this.id,
           name,
           description,
-          category: setting.category,
+          category,
           sensitivity: policy.sensitivity,
           manager: [...managers.values()],
-          accessLevel: setting.accessLevel,
+          accessLevel: policy.accessLevel,
           maximumDuration: policy.maximumDuration,
           invoker: { case: "organizationImport", value: this.id },
         }),
@@ -534,7 +529,7 @@ export class OrganizationImportProcessManager extends ProcessManager<
     const draft = this.update((state) => {
       const changed = state.resource[index];
       if (changed !== undefined) {
-        changed.status = OrganizationImport_Status.IMPORTED;
+        changed.status = ImportItemStatus.IMPORTED;
       }
     });
     const imported = create(OrganizationResourceImportedSchema, {
@@ -547,16 +542,14 @@ export class OrganizationImportProcessManager extends ProcessManager<
   /** Finds the resource yet to import. */
   #resourceToImport(resource: string | undefined): number | undefined {
     const index = this.state.resource.findIndex(
-      (each) => each.status === OrganizationImport_Status.TO_IMPORT && each.id?.uuid === resource,
+      (each) => each.status === ImportItemStatus.TO_IMPORT && each.id?.uuid === resource,
     );
     return index < 0 ? undefined : index;
   }
 
   /** Records that every resource was imported or could not be, once the last of them was. */
   #afterResources(state: OrganizationImport): readonly [OrganizationResourcesImportCompleted?] {
-    return state.resource.some(
-      (resource) => resource.status === OrganizationImport_Status.TO_IMPORT,
-    )
+    return state.resource.some((resource) => resource.status === ImportItemStatus.TO_IMPORT)
       ? []
       : [create(OrganizationResourcesImportCompletedSchema, { id: this.id })];
   }
@@ -584,7 +577,7 @@ export class OrganizationImportProcessManager extends ProcessManager<
     const draft = this.update((state) => {
       const changed = state.resource[resource];
       if (changed !== undefined) {
-        changed.status = OrganizationImport_Status.NOT_IMPORTED;
+        changed.status = ImportItemStatus.NOT_IMPORTED;
       }
     });
     const notImported = create(OrganizationResourceNotImportedSchema, {

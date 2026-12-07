@@ -33,7 +33,6 @@ import {
   type ImportedOrganization,
   type ImportedOrganization_Member,
   type ImportedOrganization_Resource,
-  type ImportedOrganization_ResourceSetting,
   type ImportedOrganization_ResourceType,
   ImportService,
 } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
@@ -43,10 +42,11 @@ import { organizationId, readAll } from "../../../given/resources-context.js";
 /** The one type of resource the tests import: a group, restricted, for a day. */
 export const GROUP = create(ImportedOrganization_ResourceTypeSchema, {
   name: { value: "group" },
-  setting: {
-    category: "Google group",
+  category: "Google group",
+  policy: {
     accessLevel: [create(AccessLevelSchema, { name: "Member", rank: 1 })],
-    policy: { maximumDuration: { seconds: 86_400n }, sensitivity: Sensitivity.RESTRICTED },
+    maximumDuration: { seconds: 86_400n },
+    sensitivity: Sensitivity.RESTRICTED,
   },
 });
 
@@ -109,8 +109,8 @@ export interface ImportChoices {
   /** The resources to import as the type the import gave them. */
   readonly resources: readonly string[];
   /** The resources to import as a type of their own, by identifier. None when left out. */
-  readonly own?: ReadonlyMap<string, ImportedOrganization_ResourceSetting>;
-  /** The types with the setting the organization administrator chose. None when left out. */
+  readonly own?: ReadonlyMap<string, ImportedOrganization_ResourceType>;
+  /** The types with the category and policy the organization administrator chose. None when left out. */
   readonly resourceType?: readonly ImportedOrganization_ResourceType[];
 }
 
@@ -127,9 +127,9 @@ export function confirmImport(scope: BlackBoxScope, confirmedBy: string, choices
           id: { uuid },
           type: { case: "imported" as const, value: GROUP.name ?? { value: "" } },
         })),
-        ...[...(choices.own ?? [])].map(([uuid, setting]) => ({
+        ...[...(choices.own ?? [])].map(([uuid, type]) => ({
           id: { uuid },
-          type: { case: "own" as const, value: setting },
+          type: { case: "own" as const, value: type },
         })),
       ],
       resourceType: [...(choices.resourceType ?? [])],
@@ -138,19 +138,17 @@ export function confirmImport(scope: BlackBoxScope, confirmedBy: string, choices
 }
 
 /**
- * Builds the type {@link GROUP} with the setting an organization administrator
+ * Builds the type {@link GROUP} with the policy an organization administrator
  * chose for it: internal, for some days at most.
  */
 export function groupType(days: number): ImportedOrganization_ResourceType {
   return create(ImportedOrganization_ResourceTypeSchema, {
     name: GROUP.name,
-    setting: {
-      category: GROUP.setting?.category ?? "",
-      accessLevel: GROUP.setting?.accessLevel ?? [],
-      policy: {
-        maximumDuration: { seconds: BigInt(days * 86_400) },
-        sensitivity: Sensitivity.INTERNAL,
-      },
+    category: GROUP.category,
+    policy: {
+      accessLevel: GROUP.policy?.accessLevel ?? [],
+      maximumDuration: { seconds: BigInt(days * 86_400) },
+      sensitivity: Sensitivity.INTERNAL,
     },
   });
 }

@@ -37,7 +37,7 @@ import {
 } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/rejections_pb.js";
 import { GoogleWorkspaceReadingFailure } from "@access-desk/resources-model/generated/accessdesk/resources/google_workspace_pb.js";
 import {
-  ImportedOrganization_ResourceSettingSchema,
+  ImportedOrganization_ResourceTypeSchema,
   MemberImportFailure,
   ResourceImportFailure,
   ImportService,
@@ -228,7 +228,7 @@ describe("OrganizationImportProcessManager should", () => {
   });
 
   describe("handle 'ConfirmOrganizationImport', and", () => {
-    it("import a resource with a setting of its own, and the others with the setting chosen for their type", async () => {
+    it("import a resource as a type of its own, and the others with the policy chosen for their type", async () => {
       const box = await resourcesBlackBox();
       const scope = box.onBehalfOf(actor);
       await createOrganization(scope);
@@ -240,13 +240,14 @@ describe("OrganizationImportProcessManager should", () => {
           [importedResource("payroll", "Payroll"), importedResource("vpn", "VPN")],
         ),
       );
-      const own = create(ImportedOrganization_ResourceSettingSchema, {
+      const own = create(ImportedOrganization_ResourceTypeSchema, {
+        name: { value: "payroll-system" },
         category: "Payroll systems",
-        accessLevel: [
-          { name: "Reader", rank: 1 },
-          { name: "Editor", rank: 2 },
-        ],
         policy: {
+          accessLevel: [
+            { name: "Reader", rank: 1 },
+            { name: "Editor", rank: 2 },
+          ],
           maximumDuration: { seconds: 7n * 86_400n },
           sensitivity: Sensitivity.CONFIDENTIAL,
         },
@@ -278,7 +279,7 @@ describe("OrganizationImportProcessManager should", () => {
       });
     });
 
-    it("emit 'OrganizationImportConfirmed' with the people and the resources to import, each resource with its setting", async () => {
+    it("emit 'OrganizationImportConfirmed' with the people and the resources to import, each resource with its category and policy", async () => {
       const box = await resourcesBlackBox();
       const scope = box.onBehalfOf(actor);
       await createOrganization(scope);
@@ -308,7 +309,7 @@ describe("OrganizationImportProcessManager should", () => {
           {
             id: { uuid: "payroll" },
             name: "Payroll",
-            setting: { category: "Google group" },
+            category: "Google group",
           },
         ],
         confirmedBy: { uuid: "person-olivia" },
@@ -404,7 +405,13 @@ describe("OrganizationImportProcessManager should", () => {
           resource: [
             { id: { uuid: "vpn" }, type: { case: "imported", value: { value: "drive" } } },
           ],
-          resourceType: [{ name: { value: "drive" }, setting: groupType(14).setting }],
+          resourceType: [
+            {
+              name: { value: "drive" },
+              category: groupType(14).category,
+              policy: groupType(14).policy,
+            },
+          ],
         }),
       );
 

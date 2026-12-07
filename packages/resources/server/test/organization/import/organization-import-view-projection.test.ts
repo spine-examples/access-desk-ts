@@ -13,8 +13,8 @@
  */
 
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { OrganizationImport_Status } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/organization_import_pb.js";
 import {
+  ImportItemStatus,
   MemberImportFailure,
   ResourceImportFailure,
 } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
@@ -99,23 +99,23 @@ describe("OrganizationImportViewProjection should", () => {
         member: [
           {
             emailAddress: { value: "noah@globex.example" },
-            status: OrganizationImport_Status.NOT_IMPORTED,
+            status: ImportItemStatus.NOT_IMPORTED,
             managedResource: [{ uuid: "vpn" }],
             reason: MemberImportFailure.MEMBER_OF_OTHER_ORGANIZATION,
           },
           {
             emailAddress: { value: "maya@acme.example" },
-            status: OrganizationImport_Status.IMPORTED,
+            status: ImportItemStatus.IMPORTED,
           },
         ],
         resource: [
           {
             id: { uuid: "payroll" },
             name: "Payroll",
-            status: OrganizationImport_Status.NOT_IMPORTED,
+            status: ImportItemStatus.NOT_IMPORTED,
             reason: ResourceImportFailure.RESOURCE_NAME_ALREADY_USED,
           },
-          { id: { uuid: "vpn" }, name: "VPN", status: OrganizationImport_Status.IMPORTED },
+          { id: { uuid: "vpn" }, name: "VPN", status: ImportItemStatus.IMPORTED },
         ],
       });
     });

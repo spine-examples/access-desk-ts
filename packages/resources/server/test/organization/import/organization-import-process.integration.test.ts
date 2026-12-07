@@ -18,7 +18,7 @@ import { MemberRegisteredSchema } from "@access-desk/resources-model/generated/a
 import { OrganizationImportedSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/events_pb.js";
 
 import { eventRecording } from "../../given/event-recording.js";
-import { OrganizationImport_Status } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/organization_import_pb.js";
+import { ImportItemStatus } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 import {
   actor,
   closeResourcesBlackBoxes,
@@ -119,12 +119,12 @@ describe("OrganizationImportProcessManager should", () => {
     await done.cancel();
     const view = await awaitImportView(box, scope);
     expect(view.member.map((member) => [member.emailAddress?.value, member.status])).toEqual([
-      ["noah@globex.example", OrganizationImport_Status.NOT_IMPORTED],
-      ["maya@acme.example", OrganizationImport_Status.IMPORTED],
+      ["noah@globex.example", ImportItemStatus.NOT_IMPORTED],
+      ["maya@acme.example", ImportItemStatus.IMPORTED],
     ]);
     expect(view.resource.map((resource) => [resource.name, resource.status])).toEqual([
-      ["PAYROLL", OrganizationImport_Status.NOT_IMPORTED],
-      ["VPN", OrganizationImport_Status.IMPORTED],
+      ["PAYROLL", ImportItemStatus.NOT_IMPORTED],
+      ["VPN", ImportItemStatus.IMPORTED],
     ]);
   });
 });

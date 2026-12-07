@@ -25,8 +25,8 @@ import type {
   OrganizationResourceImported,
   OrganizationResourceNotImported,
 } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/events_pb.js";
+import { ImportItemStatus } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 import {
-  OrganizationImport_Status,
   OrganizationImportView_MemberSchema,
   OrganizationImportView_ResourceSchema,
   OrganizationImportViewSchema,
@@ -65,7 +65,7 @@ export class OrganizationImportViewProjection extends Projection<
           .flatMap(({ id }) => (id === undefined ? [] : [id]));
         return create(OrganizationImportView_MemberSchema, {
           emailAddress,
-          status: OrganizationImport_Status.TO_IMPORT,
+          status: ImportItemStatus.TO_IMPORT,
           managedResource,
         });
       });
@@ -73,7 +73,7 @@ export class OrganizationImportViewProjection extends Projection<
         create(OrganizationImportView_ResourceSchema, {
           id,
           name,
-          status: OrganizationImport_Status.TO_IMPORT,
+          status: ImportItemStatus.TO_IMPORT,
         }),
       );
     });
@@ -85,7 +85,7 @@ export class OrganizationImportViewProjection extends Projection<
     this.update((draft) => {
       const member = memberOf(draft, event.emailAddress);
       if (member !== undefined) {
-        member.status = OrganizationImport_Status.IMPORTED;
+        member.status = ImportItemStatus.IMPORTED;
       }
     });
   }
@@ -96,7 +96,7 @@ export class OrganizationImportViewProjection extends Projection<
     this.update((draft) => {
       const member = memberOf(draft, event.emailAddress);
       if (member !== undefined) {
-        member.status = OrganizationImport_Status.NOT_IMPORTED;
+        member.status = ImportItemStatus.NOT_IMPORTED;
         member.reason = event.reason;
       }
     });
@@ -108,7 +108,7 @@ export class OrganizationImportViewProjection extends Projection<
     this.update((draft) => {
       const resource = resourceOf(draft, event.resource?.uuid);
       if (resource !== undefined) {
-        resource.status = OrganizationImport_Status.IMPORTED;
+        resource.status = ImportItemStatus.IMPORTED;
       }
     });
   }
@@ -119,7 +119,7 @@ export class OrganizationImportViewProjection extends Projection<
     this.update((draft) => {
       const resource = resourceOf(draft, event.resource?.uuid);
       if (resource !== undefined) {
-        resource.status = OrganizationImport_Status.NOT_IMPORTED;
+        resource.status = ImportItemStatus.NOT_IMPORTED;
         resource.reason = event.reason;
       }
     });
