@@ -22,6 +22,10 @@ state of a resource". Framework detail, such as routing, tenancy, delivery, or
 the decorator a handler carries, comes after the domain sentence or is left to
 the code.
 
+- The first paragraph of a doc is always one sentence, and the rest goes to
+  the paragraphs after it. `Prepares the storage of a tenant.` stands alone,
+  and `From then on, Access Desk takes the work of its organization.` starts
+  the next paragraph. A one-line doc holds one sentence.
 - A process manager documents its course as numbered steps in domain terms.
   Aggregates and projections describe their behavior in plain paragraphs, one
   aspect a paragraph.
@@ -71,6 +75,12 @@ A doc says what the thing is or does and stops.
   it is not one.
 - No explanatory colon in the middle of a sentence; two sentences, "because",
   or "so" read better. A colon that introduces a list is fine.
+- Few clauses hung on a noun with ", which", ", where", or "as … does". A doc
+  reads as a person would say it, with a plain phrase or a second short
+  sentence: `The storage each registered tenant keeps its data in.`, not
+  `The storage of the tenants, which registering a tenant prepares.`, and
+  `The ID of the tenant's organization.`, not `The ID of the organization the
+  tenant is of.`
 - No appeal to the framework's procedure, such as "in the steps the framework
   sets for…". The action itself is described.
 - A bare field comment like `// The grant.` says a few words more: `// The

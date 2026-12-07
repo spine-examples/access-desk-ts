@@ -22,8 +22,10 @@ import "spine/options.proto";
 
 option (type_url_prefix) = "type.accessdesk";
 
-// The tenant of an organization, where Access Desk keeps the organization's
-// data and takes its work.
+// The tenant of an organization.
+//
+// Access Desk keeps the organization's data in it and takes its work there.
+//
 message Tenant {
     option (entity).kind = AGGREGATE;
 
