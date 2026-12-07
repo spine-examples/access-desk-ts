@@ -35,6 +35,7 @@ import {
 import {
   eventually,
   give,
+  givenDatabaseOf,
   givenOrganization,
   givenTenantRegistered,
   givenServer,
@@ -51,6 +52,7 @@ import {
   noahsFailedRegistrationIn,
   noahsMembership,
 } from "./given/person.js";
+import { registerTenant, tenantViewOf } from "./given/tenants.js";
 
 let server: Hosted | undefined;
 afterEach(async () => {
@@ -60,13 +62,28 @@ afterEach(async () => {
 });
 
 describe("The assembled application should", () => {
-  it("hold the Identity context, which has no tenants, and the Resources context, which has", async () => {
+  it("hold the single-tenant Identity and Tenants contexts, and the multitenant Resources context", async () => {
     server = await givenServer();
 
     expect(server.identity.name.value).toBe("Identity");
     expect(server.identity.isMultitenant).toBe(false);
     expect(server.resources.name.value).toBe("Resources");
     expect(server.resources.isMultitenant).toBe(true);
+    expect(server.tenants.name.value).toBe("Tenants");
+    expect(server.tenants.isMultitenant).toBe(false);
+  });
+
+  it("register the tenant of an organization, and take the organization's work at once", async () => {
+    const hosted = await givenServer();
+    server = hosted;
+    const initech = create(OrganizationIdSchema, { value: "initech" });
+    await givenDatabaseOf(hosted.storage, "initech");
+
+    await registerTenant(hosted, initech);
+
+    expect((await tenantViewOf(hosted, initech))?.whenRegistered).toBeDefined();
+    await givenOrganization(hosted, initech);
+    expect((await organizationView(hosted, initech))?.name).toBe("initech");
   });
 
   it("list a person among the organization's members as soon as they are added", async () => {

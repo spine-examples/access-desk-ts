@@ -17,6 +17,7 @@ import type { GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { SignalEnvelopes } from "@spine-event-engine/core";
 import { TenantIdSchema, UserIdSchema } from "@spine-event-engine/proto";
 import {
+  type Application,
   type BoundedContext,
   Server,
   SignalMetadata,
@@ -62,6 +63,10 @@ export interface Hosted {
   readonly identity: BoundedContext;
   /** The organization-scoped Resources context. */
   readonly resources: BoundedContext;
+  /** The global, single-tenant Tenants context. */
+  readonly tenants: BoundedContext;
+  /** The application the server serves. */
+  readonly application: Application;
   /**
    * Stops the server, and closes the application with its contexts.
    *
@@ -161,7 +166,7 @@ const NO_GOOGLE: GoogleWorkspaceClient = {
 };
 
 /**
- * Starts both application contexts on a free port, without creating an organization.
+ * Starts the application contexts on a free port, without creating an organization.
  *
  * The server keeps the organizations the tests work in, registered before it
  * starts, and its data in the storage of the run.
@@ -186,9 +191,9 @@ export async function givenServer(
     .setApplication(assembled.application)
     .start();
   url = server.baseUrl;
-  const [identity, resources] = assembled.application.contexts();
-  if (identity === undefined || resources === undefined) {
-    throw new Error("The application was built without both of its contexts.");
+  const [identity, resources, tenants] = assembled.application.contexts();
+  if (identity === undefined || resources === undefined || tenants === undefined) {
+    throw new Error("The application was built without its three contexts.");
   }
   return {
     url,
@@ -196,6 +201,8 @@ export async function givenServer(
     tenantIndex: assembled.tenantIndex,
     identity,
     resources,
+    tenants,
+    application: assembled.application,
     stop: async () => {
       await server.close();
       await assembled.application.close();
