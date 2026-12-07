@@ -86,6 +86,10 @@ message CreateOrganization {
   file keeps the entity's name (`resource.proto`, `organization.proto`,
   `access_request.proto`); its role files are the bare `commands.proto` /
   `events.proto` / `rejections.proto`.
+- **A context of one entity keeps it at the root.** The Tenants bounded context
+  has the `Tenant` alone, so its files are `accessdesk/tenants/tenant.proto`,
+  `commands.proto`, `events.proto`, and `rejections.proto`, in
+  `package accessdesk.tenants;`, with no directory of their own.
 - **A non-main entity in the same directory keeps its full prefix.**
   `ResourceRegistration` is not the main entity of `resource/`, so its files stay
   `resource_registration.proto`, `resource_registration_commands.proto`, and
@@ -94,7 +98,8 @@ message CreateOrganization {
   and `ResourceAdded` are the Organization's, so they live in `organization/`'s
   `commands.proto` and `events.proto`). Shared `identifiers.proto` and
   `values.proto` at the package root are the only unprefixed top-level files,
-  apart from the file of a foreign system described below.
+  apart from the file of a foreign system described below and the files of a
+  context of one entity.
 - **Value objects stay at the root.** A top-level value object goes to the root
   `values.proto`, `ImportedOrganization` of the organization import included. A
   foreign system the context reads, such as Google Workspace, gets a root file
