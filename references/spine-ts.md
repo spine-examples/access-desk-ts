@@ -148,8 +148,8 @@ is delivered. (`box.assertEvents()` does not include rejection events; subscribe
 ## Bounded contexts and handlers
 
 Choose `BoundedContext.singleTenant()` or `.multiTenant()` explicitly. Access
-Desk uses a single-tenant Identity bounded context and a multitenant Resources
-bounded context.
+Desk uses single-tenant Identity and Tenants bounded contexts and a
+multitenant Resources bounded context.
 
 Use generated handler metadata with bare `@Assign`, `@Command`, `@React`, and
 `@Subscribe` decorators. Aggregates protect one consistency boundary;

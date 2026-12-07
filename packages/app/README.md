@@ -2,7 +2,8 @@
 
 The application runs as three servers.
 
-- **The application server** hosts the Identity and Resources bounded contexts
+- **The application server** hosts the Identity, Resources, and Tenants bounded
+  contexts.
   It knows nothing of browsers, sessions, or identity providers.
 - **The delivery server** keeps the messages for the contexts until a worker
   handles them.
@@ -21,26 +22,26 @@ The file is ignored by Git.
 Every setting is required. Nothing is assumed. A server or a script that
 misses settings does not start, and names every one missing.
 
-| Variable                                 | Read by                            | Meaning                                                                     |
-| ---------------------------------------- | ---------------------------------- | --------------------------------------------------------------------------- |
-| `ACCESS_DESK_SERVER_HOST`                | server, gateway                    | The address the application server listens on.                              |
-| `ACCESS_DESK_SERVER_PORT`                | server, gateway                    | The port the application server listens on.                                 |
-| `ACCESS_DESK_DELIVERY_HOST`              | delivery, server                   | The address the delivery server listens on.                                 |
-| `ACCESS_DESK_DELIVERY_PORT`              | delivery, server                   | The port the delivery server listens on.                                    |
-| `ACCESS_DESK_GATEWAY_HOST`               | gateway, web client                | The address the gateway listens on.                                         |
-| `ACCESS_DESK_GATEWAY_PORT`               | gateway, web client                | The port the gateway listens on.                                            |
-| `ACCESS_DESK_WEB_HOST`                   | gateway, web client                | The address the web client listens on, where Google sends people back.      |
-| `ACCESS_DESK_WEB_PORT`                   | gateway, web client                | The port the web client listens on.                                         |
-| `ACCESS_DESK_API_HOST`                   | web client                         | The address the page calls the application at.                              |
-| `ACCESS_DESK_API_PORT`                   | web client                         | The port the page calls the application at.                                 |
-| `GOOGLE_CLIENT_ID`                       | gateway                            | The client identifier of the Google OAuth application.                      |
-| `GOOGLE_CLIENT_SECRET`                   | gateway                            | The client secret of the Google OAuth application.                          |
-| `ACCESS_DESK_DATABASE_HOST`              | server, gateway, `register-tenant` | The address of the PostgreSQL server.                                       |
-| `ACCESS_DESK_DATABASE_PORT`              | server, gateway, `register-tenant` | The port of the PostgreSQL server.                                          |
-| `ACCESS_DESK_DATABASE_USER`              | server, gateway, `register-tenant` | The account to connect to it with.                                          |
-| `ACCESS_DESK_DATABASE_PASSWORD`          | server, gateway, `register-tenant` | The password of that account, written as it is.                             |
-| `ACCESS_DESK_SESSION_KEY`                | gateway                            | The P-256 key sessions are signed with, in base64.                          |
-| `ACCESS_DESK_APPLICATION_ADMINISTRATORS` | gateway                            | The email addresses of the application administrators, separated by commas. |
+| Variable                                 | Read by             | Meaning                                                                     |
+| ---------------------------------------- | ------------------- | --------------------------------------------------------------------------- |
+| `ACCESS_DESK_SERVER_HOST`                | server, gateway     | The address the application server listens on.                              |
+| `ACCESS_DESK_SERVER_PORT`                | server, gateway     | The port the application server listens on.                                 |
+| `ACCESS_DESK_DELIVERY_HOST`              | delivery, server    | The address the delivery server listens on.                                 |
+| `ACCESS_DESK_DELIVERY_PORT`              | delivery, server    | The port the delivery server listens on.                                    |
+| `ACCESS_DESK_GATEWAY_HOST`               | gateway, web client | The address the gateway listens on.                                         |
+| `ACCESS_DESK_GATEWAY_PORT`               | gateway, web client | The port the gateway listens on.                                            |
+| `ACCESS_DESK_WEB_HOST`                   | gateway, web client | The address the web client listens on, where Google sends people back.      |
+| `ACCESS_DESK_WEB_PORT`                   | gateway, web client | The port the web client listens on.                                         |
+| `ACCESS_DESK_API_HOST`                   | web client          | The address the page calls the application at.                              |
+| `ACCESS_DESK_API_PORT`                   | web client          | The port the page calls the application at.                                 |
+| `GOOGLE_CLIENT_ID`                       | gateway             | The client identifier of the Google OAuth application.                      |
+| `GOOGLE_CLIENT_SECRET`                   | gateway             | The client secret of the Google OAuth application.                          |
+| `ACCESS_DESK_DATABASE_HOST`              | server, gateway     | The address of the PostgreSQL server.                                       |
+| `ACCESS_DESK_DATABASE_PORT`              | server, gateway     | The port of the PostgreSQL server.                                          |
+| `ACCESS_DESK_DATABASE_USER`              | server, gateway     | The account to connect to it with.                                          |
+| `ACCESS_DESK_DATABASE_PASSWORD`          | server, gateway     | The password of that account, written as it is.                             |
+| `ACCESS_DESK_SESSION_KEY`                | gateway             | The P-256 key sessions are signed with, in base64.                          |
+| `ACCESS_DESK_APPLICATION_ADMINISTRATORS` | gateway             | The email addresses of the application administrators, separated by commas. |
 
 People sign in through Google. If the gateway cannot reach Google when it
 starts, it does not start.
@@ -68,7 +69,7 @@ its data.
 
 | Database                              | Used by            | What it stores                                                                                       |
 | ------------------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------- |
-| `accessdesk_server`                   | application server | The organizations it keeps, and people and their accounts.                                           |
+| `accessdesk_server`                   | application server | The tenants it keeps, and people and their accounts.                                                 |
 | `accessdesk_resources_<organization>` | application server | The data of a single organization: its members, resources, access requests, grants, and audit trail. |
 | `accessdesk_gateway`                  | gateway            | Who opened each subscription, the sessions people signed out of, and the sign-ins under way.         |
 
@@ -183,23 +184,19 @@ instead, see [`deploy/README.md`](../../deploy/README.md).
 ## Setting up an organization
 
 An organization comes in three stages. The first two are the application
-administrator's.
+administrator's, who signs in with Google under an address
+`ACCESS_DESK_APPLICATION_ADMINISTRATORS` lists.
 
-1. Create the organization's database by hand, and register its tenant:
+1. Create the organization's database by hand, `accessdesk_resources_<organization>`,
+   then register its tenant through the gateway: `RegisterTenant`, a command
+   any client sends in a request that names no organization. The web client
+   has no page for it. The application server creates the tables of the
+   tenant in the organization's database, checks them against the model, and
+   adds the tenant to the tenant index, while it runs. The registration ends
+   with `TenantRegistered`, or is rejected with `TenantAlreadyRegistered`, or
+   with `TenantDatabaseMissing` when the database is not there yet.
 
-   ```bash
-   pnpm --dir packages/app run register-tenant example-com
-   ```
-
-   The script reads the settings of the database from `.env`, and may run
-   while the application server runs. It creates the tables of the tenant in
-   the organization's database, checks them against the model, and adds the
-   tenant to the tenant index. It reports a refused identifier or a missing
-   database, and exits with `1` then. Registering a tenant again changes
-   nothing.
-
-2. Sign in with Google under an address `ACCESS_DESK_APPLICATION_ADMINISTRATORS`
-   lists, create the organization, and register its first organization
+2. Create the organization, and register its first organization
    administrator, through the gateway: `CreateOrganization` and
    `RegisterMember`, commands any client gives. The web client has no page for
    them. When the person belongs to another organization, the registration
@@ -216,8 +213,9 @@ administrator's.
 
 The gateway knows an application administrator by the email address their
 session names. It takes from them, beyond what they may do as a member of
-their own organization, only those two commands, in the organization each
-request names, and the events that tell how they ended. The list is kept in
+their own organization, `RegisterTenant` in a request that names no
+organization, those two commands in the organization each request names, and
+the events that tell how they ended. The list is kept in
 the settings for now, so changing it means restarting the gateway.
 
 ## The gateway's endpoints
@@ -336,15 +334,17 @@ Answers `200`:
 {
   "person": { "id": "…", "email": "noah@acme.example", "name": "Noah Reyes" },
   "accounts": [{ "provider": "google", "subject": "1001" }],
-  "organization": { "id": "acme", "name": "acme", "role": "administrator" }
+  "organization": { "id": "acme", "name": "acme", "role": "administrator" },
+  "applicationAdministrator": false
 }
 ```
 
-| Field          | Value                                                                                                                                                               |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `person`       | The signed-in person.                                                                                                                                               |
-| `accounts`     | The accounts the person signs in with, each by its provider and the name the provider gives it.                                                                     |
-| `organization` | The organization the session works in, or `null` when the person belongs to none: its `id`, its `name`, and the person's `role` there, `member` or `administrator`. |
+| Field                      | Value                                                                                                                                                               |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `person`                   | The signed-in person.                                                                                                                                               |
+| `accounts`                 | The accounts the person signs in with, each by its provider and the name the provider gives it.                                                                     |
+| `organization`             | The organization the session works in, or `null` when the person belongs to none: its `id`, its `name`, and the person's `role` there, `member` or `administrator`. |
+| `applicationAdministrator` | Whether the person is an application administrator.                                                                                                                 |
 
 A person who was added to an organization after they signed in sees it from
 their next sign-in.
@@ -427,7 +427,7 @@ here.
 
 A request names the organization it acts in, which must be the one the person
 belongs to. An application administrator also sets up the organization a
-request names.
+request names, and registers tenants in a request that names no organization.
 
 | Request                                                             | Who may send it                                                            |
 | ------------------------------------------------------------------- | -------------------------------------------------------------------------- |
@@ -444,6 +444,9 @@ request names.
 | `CreateOrganization`                                                | An application administrator, for the organization the request names.      |
 | `RegisterMember` of an organization administrator, in nobody's name | An application administrator, for the organization the request names.      |
 | Subscription to how those two end                                   | An application administrator, in the organization the request names.       |
+| `RegisterTenant`                                                    | An application administrator, in a request that names no organization.     |
+| Subscription to how registering a tenant ends                       | An application administrator, in a request that names no organization.     |
+| Query on `TenantView`                                               | An application administrator, in a request that names no organization.     |
 
 ### What a member may read
 

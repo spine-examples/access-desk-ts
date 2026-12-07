@@ -105,6 +105,12 @@ Architecture details belong in `references/architecture.md`.
 | Resource Access | Access Request (PM), at approval   | Extend Access Grant       | Access Grant Extended       | Access Grant Not Active                                                   |
 | Resource Access | Resource Manager                   | Revoke Access Grant       | Access Grant Revoked        | Access Grant Not Active; Not Resource Manager                             |
 
+## Tenants bounded context
+
+| Owner  | Trigger (actor/event)     | Command         | Event(s)          | Rejections                                         |
+| ------ | ------------------------- | --------------- | ----------------- | -------------------------------------------------- |
+| Tenant | Application Administrator | Register Tenant | Tenant Registered | Tenant Already Registered; Tenant Database Missing |
+
 ## Projections
 
 | Projection                 | Receives                                                                                                                                                                                               |
@@ -118,4 +124,5 @@ Architecture details belong in `references/architecture.md`.
 | Access Request View        | Access Request Submitted, Access Extension Request Submitted, Access Request Approval Started, Access Request Approved, Access Request Approval Failed, Access Request Denied, Access Request Canceled |
 | Access Decision Assignment | Access Request Submitted, Access Extension Request Submitted, Access Request Approved, Access Request Approval Failed, Access Request Denied, Access Request Canceled, Access Grant Revoked            |
 | Access Grant View          | Access Grant Created, Access Grant Extended, Access Grant Revoked                                                                                                                                      |
+| Tenant View                | Tenant Registered                                                                                                                                                                                      |
 | Audit Entry                | The events of creating the organization, member registration, resource registration, the import, opening and closing resources, requests, and grants                                                   |

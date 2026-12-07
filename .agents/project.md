@@ -12,12 +12,13 @@ Runtime baseline: **Node ≥ 24, pnpm 11.9, strict TypeScript, ESM**.
 
 ## Bounded contexts
 
-Two contexts (`references/architecture.md`):
+Three contexts (`references/architecture.md`):
 
 | Context    | Keeps                                                                                                                                       | Tenancy                  |
 | ---------- |---------------------------------------------------------------------------------------------------------------------------------------------| ------------------------ |
 | Identity   | People, the accounts they sign in with, their email addresses, and the organization each belongs to | Global / single-tenant   |
 | Resources  | Organizations, membership, resources, policy, managers, requests, approvals, grants, extensions, revocation, audit projections | Org-scoped (multitenant) |
+| Tenants    | The tenants of the organizations | Global / single-tenant   |
 
 The Resources bounded context covers the whole request-and-approval domain.
 What earlier drafts split into separate Access and Audit contexts is now internal to
@@ -25,9 +26,10 @@ Resources; the request-and-approval process reads Resources' read models
 directly rather than mirroring them.
 
 **Organization = tenant:** every tenant-scoped message carries one `OrganizationId`
-as the `TenantId`. The application administrator registers the tenant with
-`register-tenant` first, and the server rejects requests in a tenant it does not
-know. `CreateOrganization` is then given in that tenant.
+as the `TenantId`. The application administrator registers the tenant first,
+with `RegisterTenant` of the Tenants bounded context, and the server rejects
+requests in a tenant it does not know. `CreateOrganization` is then sent in
+that tenant.
 
 ## Workspace layout
 
@@ -37,6 +39,7 @@ Each context is **two packages** under `packages/<context>/`:
 packages/
   identity/    { model, server }      # global / single-tenant
   resources/   { model, server }
+  tenants/     { model, server }      # global / single-tenant
   app/                                # composition root: complete registry, organization setup, gateway
   web/                                # React + Vite browser client: sign-in and reading one's organization
   testing/                            # what the tests of every package share
@@ -61,11 +64,11 @@ packages/
   `spine-proto handlers` discovers decorated classes only in the package that runs it.
   The factory's module imports the generated `spine-bootstrap.js` first, so the
   context finds its handlers.
-- **`app`** — `@access-desk/app`, `mode: "application"`, composes **both** context
-  models into the complete application `TypeRegistry`. It runs as three servers:
-  `src/server/` is the application server, which hosts both contexts in
-  worker processes behind a coordinator; `scripts/administration/` holds the
-  script the application administrator registers a tenant with;
+- **`app`** — `@access-desk/app`, `mode: "application"`, composes **all three**
+  context models into the complete application `TypeRegistry`. It runs as three
+  servers: `src/server/` is the application server. It hosts the contexts in
+  worker processes behind a coordinator, and prepares the storage of each tenant
+  the Tenants bounded context registers;
   `src/delivery/` is the delivery server, which keeps the messages until a
   worker handles them;
   `src/gateway/` is the browser-facing gateway
@@ -77,7 +80,7 @@ packages/
   send needs a rule there, a row in "What passes through" of
   `packages/app/README.md`, and a gateway test.
   `pnpm --dir packages/app run delivery`, `run server`, and `run gateway`
-  start each; `run register-tenant <organization>` registers a tenant.
+  start each.
   Every server and script is configured in one `.env` in the repository root.
 - **`web`** — `@access-desk/web`, the React/Vite client: `react-router`
   pages in `src/pages/`, the session in `src/session/`, and calls to the

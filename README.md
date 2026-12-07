@@ -20,6 +20,7 @@ and the web client does not show them yet.
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
 | [`packages/identity`](packages/identity)   | The Identity bounded context: people, their accounts, and their memberships.                                        |
 | [`packages/resources`](packages/resources) | The Resources bounded context: organizations, resources, requests, and grants.                                      |
+| [`packages/tenants`](packages/tenants)     | The Tenants bounded context: the tenants of the organizations.                                                      |
 | [`packages/app`](packages/app/README.md)   | The application server, its delivery server, and the gateway browsers call it through.                              |
 | [`packages/web`](packages/web/README.md)   | The web client.                                                                                                     |
 | [`packages/testing`](packages/testing)     | The setup the tests of the application server and the bounded contexts share.                                       |

@@ -27,16 +27,17 @@ baseline: Node.js 24 or newer, pnpm 11.9, strict TypeScript, and ESM.
 
 ## System shape
 
-The system has two bounded contexts:
+The system has three bounded contexts:
 
 | Bounded context | Keeps                                                                                                                                                                                  | Tenant mode          |
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
 | Identity        | People, the accounts they sign in with, their email addresses, and the organization each belongs to                                                                                    | Global/single-tenant |
 | Resources       | Organizations, their members, resources, ordered access levels, resource managers, request policy, requests, approval decisions, grants, extensions, revocation, and audit projections | Organization-scoped  |
+| Tenants         | The tenants of the organizations                                                                                                                                                       | Global/single-tenant |
 
 The application runs as three servers. The application server hosts the
 contexts, as a coordinator and its workers: each worker is a separate process
-with both contexts. The delivery server keeps the messages for the contexts
+with all three contexts. The delivery server keeps the messages for the contexts
 until a worker handles them. The gateway is a separate server that reaches
 the application server over the network, and it is the only one a browser
 talks to.
@@ -44,7 +45,8 @@ talks to.
 The application server and the gateway store their data in PostgreSQL, and so
 do the tests. The application server stores each organization in a separate
 database. Everything that belongs to no single organization goes into one
-shared database: people, their accounts, email addresses, and memberships.
+shared database: people, their accounts, email addresses, memberships, and
+the tenants.
 The server works only with the organizations whose tenants are registered in
 the shared database, each with a database of its own. An organization's
 database is named after its identifier, `accessdesk_resources_<organization>`.
@@ -54,7 +56,7 @@ subscription, the sessions people signed out of, and the sign-ins under way in
 a separate database. The delivery server keeps the messages that wait in
 memory only, and the application server keeps the subscriptions in memory.
 
-Each worker of the application server hosts both contexts.
+Each worker of the application server hosts all three contexts.
 Co-location does not weaken the boundaries: each context must have a separate model
 package, generated module, `BoundedContext` instance, repositories, storage
 layout, handlers, and ownership. Direct cross-context entity, repository, or
@@ -64,7 +66,10 @@ The contexts exchange no events. The one cross-context step is the Resources
 bounded context asking the Identity bounded context to claim the person an
 organization registers as a member. It sends a command there through a client
 of the application server, and waits for the person, as the membership flow
-below describes. The Identity bounded context depends on no other. Shared
+below describes. The Tenants bounded context registers the tenants the
+Resources bounded context takes work in, through the tenant index of the
+application, not through messages. The Identity and Tenants bounded contexts
+depend on no other. Shared
 packages may contain wire contracts and value types, but never another
 context's behavior or mutable state. A context that sends another a command
 depends on that context's model package for its schema.
@@ -114,9 +119,9 @@ Organization is the tenant.
 - A trusted gateway resolves the session it signed into the actor and their
   organization. Client command fields must not be trusted as actor or
   tenant authority.
-- The Resources bounded context is multitenant, and the Identity bounded
-  context is single-tenant. The gateway carries the signed-in person into the
-  Resources bounded context as the actor.
+- The Resources bounded context is multitenant, and the Identity and Tenants
+  bounded contexts are single-tenant. The gateway carries the signed-in person
+  into the Resources bounded context as the actor.
 - Roles and permissions are organization-scoped. A role in one organization
   gives no authority in another.
 - Storage namespaces and context-prefixed kinds provide defense in depth; they
@@ -206,26 +211,30 @@ invariant, and a caller-supplied identifier is never authority.
 
 ## Organizations coming in
 
-An organization comes in three stages. The first is done next to the
-databases; the other two go through the gateway.
+An organization comes in three stages, each through the gateway. Only the
+organization's database is created by hand, before the first stage.
 
-1. **Tenant registration.** The application administrator creates the
-   organization's database and registers its tenant with the
-   `register-tenant` script, which creates the tenant's tables, checks them
-   against the model, and adds the tenant to the tenant index in the shared
-   database.
-   Every worker of a running application server takes the tenant's messages
-   from then on, with no restart. Tenant registration is not a fact of the
-   domain.
+1. **Tenant registration.** The application administrator sends
+   `RegisterTenant` with the organization's identifier, in a request that
+   names no organization. The `Tenant` aggregate of the Tenants bounded
+   context creates the tenant's tables in the organization's database, checks
+   them against the model, and adds the tenant to the tenant index in the
+   shared database. Every worker of a
+   running application server takes the tenant's messages from then on, with
+   no restart. A tenant is registered once. When the organization has no
+   database yet, the registration is rejected with `TenantDatabaseMissing`.
 2. **Organization and its first organization administrator.** The
    application administrator gives `CreateOrganization`, with the
    organization's identifier and name, and then `RegisterMember` for its
    first organization administrator by email address, as a separate act.
    These are ordinary commands, sent through the gateway. The application
    administrator signs in with Google like anybody else, and the gateway
-   knows them by an email address the settings list, for now. It takes from
-   them only these two commands beyond what they may do as a member, in the
-   organization the request names, and the events that tell how they ended.
+   knows them by an email address the settings list, for now. Beyond what
+   they may do as a member, it takes from them only these two commands, in
+   the organization the request names, and the events that tell how they
+   ended. A request of theirs that names no organization works with the
+   tenants: it registers one, watches how the registration ended, or reads
+   the registered tenants.
    An organization may wait for its first organization administrator. When
    the person belongs to another organization, the application administrator
    registers another one.
