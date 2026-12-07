@@ -65,12 +65,6 @@ export interface ServerSettings {
   readonly database: DatabaseServer;
 }
 
-/** The setup of the registration of a tenant. */
-export interface TenantRegistrationSettings {
-  /** The PostgreSQL server the application server keeps its data on. */
-  readonly database: DatabaseServer;
-}
-
 /** The setup of the delivery server. */
 export interface DeliverySettings {
   /** The address the delivery server listens on. */
@@ -253,10 +247,7 @@ class Reading {
 /** Settings as they are read, where a value that could not be read is `undefined`. */
 type Unread<Settings> = { readonly [Name in keyof Settings]: Settings[Name] | undefined };
 
-/**
- * The settings of the application server, the delivery server, the gateway,
- * and the registration of a tenant.
- */
+/** The settings of the application server, the delivery server, and the gateway. */
 export const Settings = {
   /**
    * Reads the application server's settings from the environment.
@@ -273,17 +264,6 @@ export const Settings = {
       deliveryUrl: Settings.urlOf(delivery),
       database: reading.databaseServer(),
     });
-  },
-
-  /**
-   * Reads the settings of the registration of a tenant from the environment.
-   *
-   * @param environment The environment the registration runs in.
-   * @returns The settings of the registration.
-   */
-  ofTenantRegistration(environment: NodeJS.ProcessEnv): TenantRegistrationSettings {
-    const reading = new Reading(environment);
-    return reading.done({ database: reading.databaseServer() });
   },
 
   /**

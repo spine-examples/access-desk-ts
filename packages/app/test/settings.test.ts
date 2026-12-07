@@ -62,12 +62,6 @@ describe("The settings should", () => {
     });
   });
 
-  it("give where the registration of a tenant reaches the data of the application server", () => {
-    expect(Settings.ofTenantRegistration(database)).toEqual({
-      database: { host: "127.0.0.1", port: 5432, user: "desk", password: "secret" },
-    });
-  });
-
   it("give where the delivery server listens", () => {
     expect(Settings.ofDelivery(delivery)).toEqual({
       listening: { host: "127.0.0.1", port: 8484 },
@@ -117,9 +111,6 @@ describe("The settings should", () => {
   it("refuse to assume anything, and name every setting that is missing", () => {
     expect(() => Settings.ofServer({})).toThrow(
       /ACCESS_DESK_SERVER_HOST is not set[\s\S]*ACCESS_DESK_SERVER_PORT is not set[\s\S]*ACCESS_DESK_DELIVERY_HOST is not set[\s\S]*ACCESS_DESK_DELIVERY_PORT is not set[\s\S]*ACCESS_DESK_DATABASE_HOST is not set[\s\S]*ACCESS_DESK_DATABASE_PORT is not set[\s\S]*ACCESS_DESK_DATABASE_USER is not set[\s\S]*ACCESS_DESK_DATABASE_PASSWORD is not set/,
-    );
-    expect(() => Settings.ofTenantRegistration({})).toThrow(
-      /ACCESS_DESK_DATABASE_HOST is not set[\s\S]*ACCESS_DESK_DATABASE_PORT is not set[\s\S]*ACCESS_DESK_DATABASE_USER is not set[\s\S]*ACCESS_DESK_DATABASE_PASSWORD is not set/,
     );
     expect(() => Settings.ofDelivery({})).toThrow(
       /ACCESS_DESK_DELIVERY_HOST is not set[\s\S]*ACCESS_DESK_DELIVERY_PORT is not set/,
