@@ -120,31 +120,27 @@ describe("The translation of a Google Workspace should", () => {
     ]);
   });
 
-  it("describe each type with the setting it suggests", () => {
+  it("describe each type with the category and the policy it suggests", () => {
     const [group, drive] = organization.resourceType;
 
     expect(group).toMatchObject({
       name: { value: "group" },
-      setting: {
-        category: "Google group",
-        policy: {
-          sensitivity: Sensitivity.RESTRICTED,
-          maximumDuration: { seconds: 2_592_000n },
-        },
+      category: "Google group",
+      policy: {
+        sensitivity: Sensitivity.RESTRICTED,
+        maximumDuration: { seconds: 2_592_000n },
       },
     });
-    expect(group?.setting?.accessLevel.map((level) => level.name)).toEqual(["Member"]);
+    expect(group?.policy?.accessLevel.map((level) => level.name)).toEqual(["Member"]);
     expect(drive).toMatchObject({
       name: { value: "shared-drive" },
-      setting: {
-        category: "Shared drive",
-        policy: {
-          sensitivity: Sensitivity.INTERNAL,
-          maximumDuration: { seconds: 7_776_000n },
-        },
+      category: "Shared drive",
+      policy: {
+        sensitivity: Sensitivity.INTERNAL,
+        maximumDuration: { seconds: 7_776_000n },
       },
     });
-    expect(drive?.setting?.accessLevel.map((level) => level.rank)).toEqual([1, 2, 3, 4, 5]);
+    expect(drive?.policy?.accessLevel.map((level) => level.rank)).toEqual([1, 2, 3, 4, 5]);
   });
 
   it("name Google Workspace as the source, under the domain most of its users have", () => {

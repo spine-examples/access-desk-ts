@@ -59,13 +59,11 @@ const GROUP_TYPE: ImportedOrganization_ResourceType = create(
   ImportedOrganization_ResourceTypeSchema,
   {
     name: { value: "group" },
-    setting: {
-      category: "Google group",
+    category: "Google group",
+    policy: {
       accessLevel: [{ name: "Member", rank: 1, description: "A member of the group." }],
-      policy: {
-        maximumDuration: { seconds: BigInt(30 * 24 * 60 * 60) },
-        sensitivity: Sensitivity.RESTRICTED,
-      },
+      maximumDuration: { seconds: BigInt(30 * 24 * 60 * 60) },
+      sensitivity: Sensitivity.RESTRICTED,
     },
   },
 );
@@ -75,8 +73,8 @@ const DRIVE_TYPE: ImportedOrganization_ResourceType = create(
   ImportedOrganization_ResourceTypeSchema,
   {
     name: { value: "shared-drive" },
-    setting: {
-      category: "Shared drive",
+    category: "Shared drive",
+    policy: {
       accessLevel: [
         { name: "Viewer", rank: 1, description: "Sees the files." },
         { name: "Commenter", rank: 2, description: "Sees the files and comments on them." },
@@ -88,10 +86,8 @@ const DRIVE_TYPE: ImportedOrganization_ResourceType = create(
           description: "Manages the files, the members, and the settings.",
         },
       ],
-      policy: {
-        maximumDuration: { seconds: BigInt(90 * 24 * 60 * 60) },
-        sensitivity: Sensitivity.INTERNAL,
-      },
+      maximumDuration: { seconds: BigInt(90 * 24 * 60 * 60) },
+      sensitivity: Sensitivity.INTERNAL,
     },
   },
 );
