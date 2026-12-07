@@ -24,6 +24,6 @@ option (type_url_prefix) = "type.accessdesk";
 // Identifies the tenant of an organization.
 message TenantId {
 
-    // The ID of the organization the tenant is of.
+    // The ID of the tenant's organization.
     accessdesk.identity.OrganizationId organization = 1 [(required) = true, (validate) = true];
 }

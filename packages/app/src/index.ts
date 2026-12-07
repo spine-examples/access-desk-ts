@@ -22,7 +22,7 @@ export { typeRegistry } from "../generated/model-registry.js";
 export { AccessDesk, type AccessDeskOptions } from "./server/access-desk.js";
 export { ApplicationServer, type ApplicationServerSetup } from "./server/application-server.js";
 export { AccessDeskTenantIndex } from "./server/tenant-index.js";
-export { TenantRegistrationRefused, TenantRegistration } from "./server/tenant-registration.js";
+export { ApplicationTenantStorage } from "./server/tenant-storage.js";
 export { Gateway, type GatewayOptions } from "./gateway/gateway.js";
 export { SessionKey } from "./gateway/session-key.js";
 export { Storage, type ServerDatabases } from "./storage.js";

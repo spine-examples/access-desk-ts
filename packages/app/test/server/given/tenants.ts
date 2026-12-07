@@ -12,14 +12,22 @@
  * and limitations under the License.
  */
 
-import { execFile } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import { create } from "@bufbuild/protobuf";
 import type { TenantIndex } from "@spine-event-engine/server";
 import { Client } from "pg";
+import type { TenantStorage } from "@access-desk/tenants-server";
+import type { OrganizationId } from "@access-desk/identity-model/generated/accessdesk/identity/identifiers_pb.js";
+import { RegisterTenantSchema } from "@access-desk/tenants-model/generated/accessdesk/tenants/commands_pb.js";
+import {
+  TenantIdSchema,
+  type TenantId,
+} from "@access-desk/tenants-model/generated/accessdesk/tenants/identifiers_pb.js";
+import {
+  TenantViewSchema,
+  type TenantView,
+} from "@access-desk/tenants-model/generated/accessdesk/tenants/tenant_pb.js";
 
-import type { ServerStorage } from "./hosted.js";
-
-type ServerDatabases = import("../../../dist/src/index.js").ServerDatabases;
+import { eventually, give, type Hosted, type ServerStorage } from "./hosted.js";
 
 // Imported from compiled output, like the contexts the server assembles.
 type AppModule = typeof import("../../../dist/src/index.js");
@@ -64,19 +72,6 @@ export async function refusalOf(attempt: Promise<unknown>): Promise<Error | unde
 }
 
 /**
- * Points the databases of an application server at a port where no
- * PostgreSQL server listens.
- *
- * @param storage The storage of the application server.
- * @returns The same databases, out of reach.
- */
-export function outOfReach(storage: ServerStorage): ServerDatabases {
-  const url = new URL(storage.settings.url);
-  url.port = "1";
-  return { ...storage.settings, url: url.toString() };
-}
-
-/**
  * Lists how many times the tenant index of a running application server keeps
  * an organization.
  *
@@ -94,24 +89,34 @@ export async function keptTimes(
   ).length;
 }
 
-/** The `register-tenant` script of the application administrator. */
-const REGISTER_TENANT = fileURLToPath(
-  new URL("../../../scripts/administration/register-tenant.mjs", import.meta.url),
-);
+/** Creates the storage of the tenants of a running application server. */
+export async function tenantStorageOf(hosted: Hosted): Promise<TenantStorage> {
+  const app: AppModule = await import("../../../dist/src/index.js");
+  return app.ApplicationTenantStorage.of(() => hosted.application);
+}
 
-/** Runs the `register-tenant` script with the arguments, and returns how it ended. */
-export function runRegisterTenant(
-  ...args: string[]
-): Promise<{ readonly code: number; readonly error: string }> {
-  return new Promise((resolve) => {
-    execFile(
-      process.execPath,
-      [REGISTER_TENANT, ...args],
-      { env: process.env },
-      (failure, _output, error) => {
-        const code = failure === null ? 0 : typeof failure.code === "number" ? failure.code : -1;
-        resolve({ code, error });
-      },
-    );
-  });
+/** Builds the ID of an organization's tenant. */
+export function tenantIdOf(organization: OrganizationId): TenantId {
+  return create(TenantIdSchema, { organization });
+}
+
+/** Sends `RegisterTenant` for an organization to a running application server. */
+export async function registerTenant(hosted: Hosted, organization: OrganizationId): Promise<void> {
+  await give(
+    hosted.tenants,
+    RegisterTenantSchema,
+    create(RegisterTenantSchema, { id: tenantIdOf(organization) }),
+    { actor: "application-administrator" },
+  );
+}
+
+/** Waits until the tenant of an organization is listed, and returns its view. */
+export async function tenantViewOf(
+  hosted: Hosted,
+  organization: OrganizationId,
+): Promise<TenantView | undefined> {
+  return await eventually(
+    () => hosted.tenants.stand().read(TenantViewSchema, tenantIdOf(organization), {}),
+    (view) => view !== undefined,
+  );
 }
