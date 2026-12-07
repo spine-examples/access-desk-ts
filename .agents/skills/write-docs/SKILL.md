@@ -29,6 +29,9 @@ the code.
   "Marks… as…", "Sets…", never "Lists…" or "Shows…".
 - An event says what happened, not who did it: `The import of an organization
   was confirmed.`
+- A command says what it does, not what is done with its outcome later:
+  `Prepares the import of an organization from its Google Workspace.`, not
+  `…, to look over before confirming it.`
 - A field holding an identifier says so: `The ID of the organization being
   imported.`
 - A field of an enum type says what the field is in its message, without
