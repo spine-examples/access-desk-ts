@@ -17,6 +17,7 @@ import { Time } from "@spine-event-engine/core/time";
 import type { BrowserAuthRoute } from "@spine-event-engine/server/browser";
 import { OrganizationRole } from "@access-desk/identity-model/generated/accessdesk/identity/values_pb.js";
 import type { AccessDesk } from "../access-desk.js";
+import { Policy } from "../policy.js";
 import { SessionToken, UNAUTHENTICATED, UNAVAILABLE, type Route } from "./route.js";
 
 /**
@@ -27,12 +28,15 @@ import { SessionToken, UNAUTHENTICATED, UNAVAILABLE, type Route } from "./route.
  * @param sessions The sessions of the people who have signed in.
  * @param ended The sessions people ended, kept while their tokens would
  *   still be taken.
+ * @param administrators The email addresses of the application
+ *   administrators, in lower case.
  */
 export function sessionRoutes(
   route: Route,
   desk: AccessDesk,
   sessions: Pick<SignedSessions, "logout">,
   ended: Pick<PersistentTokenRevocations, "purgeExpired">,
+  administrators: ReadonlySet<string>,
 ): BrowserAuthRoute[] {
   return [
     /**
@@ -47,7 +51,9 @@ export function sessionRoutes(
      * - `person: { id, email, name }`, the signed-in person;
      * - `accounts: [{ provider, subject }]`, the accounts they sign in with;
      * - `organization: { id, name, role }`, the organization the session
-     *   works in, or `null`. `role` is `member` or `administrator`.
+     *   works in, or `null`. `role` is `member` or `administrator`;
+     * - `applicationAdministrator`, whether the person is an application
+     *   administrator.
      *
      * Answers `401` without a session.
      */
@@ -80,6 +86,10 @@ export function sessionRoutes(
                   name: view.name,
                   role: member === undefined ? null : OrganizationRole[member.role].toLowerCase(),
                 },
+          applicationAdministrator: Policy.administersApplication(
+            administrators,
+            session.person.email.value,
+          ),
         },
       ];
     }),

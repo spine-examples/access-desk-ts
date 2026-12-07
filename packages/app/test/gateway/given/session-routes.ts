@@ -61,6 +61,7 @@ export function sessionRoutesFixture() {
     desk as unknown as AccessDesk,
     sessions,
     ended,
+    new Set(["ada@access-desk.example"]),
   );
   /**
    * Calls a route, with a session token unless told otherwise.
