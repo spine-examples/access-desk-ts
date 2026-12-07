@@ -24,8 +24,7 @@ import "spine/options.proto";
 
 option (type_url_prefix) = "type.accessdesk";
 
-// Prepares the import of an organization from its Google Workspace, to look
-// over before confirming it.
+// Prepares the import of an organization from its Google Workspace.
 //
 // Preparing the import again before it is confirmed replaces what was prepared.
 //
@@ -41,7 +40,8 @@ message PrepareOrganizationImportFromGoogleWorkspace {
     accessdesk.identity.PersonId prepared_by = 3 [(required) = true];
 }
 
-// Prepares the import of an organization, as translated from its source.
+// Prepares the import of an organization with its people and resources,
+// whatever source they come from.
 message PrepareOrganizationImport {
 
     // The ID of the organization to import.
@@ -64,8 +64,8 @@ message ConfirmOrganizationImport {
     // The people to import.
     repeated spine.net.EmailAddress member = 2 [(required) = true];
 
-    // The types of resources, with the setting the organization administrator
-    // gives each.
+    // The types of resources, each with the category and the policy the
+    // organization administrator chose for it.
     repeated accessdesk.resources.ImportedOrganization.ResourceType resource_type = 3 [(validate) = true];
 
     // The resources to import.
@@ -84,8 +84,8 @@ message ConfirmOrganizationImport {
             // A type the import brought, by its name.
             accessdesk.resources.ImportedOrganization.ResourceType.Name imported = 2;
 
-            // A type of the resource's own, given by its setting.
-            accessdesk.resources.ImportedOrganization.ResourceSetting own = 3 [(validate) = true];
+            // A type of the resource's own.
+            accessdesk.resources.ImportedOrganization.ResourceType own = 3 [(validate) = true];
         }
     }
 
