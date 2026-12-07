@@ -66,7 +66,7 @@ settings. A reader of settings throws one error that names every missing one.
 
 ## Infrastructure
 
-An infrastructure piece, such as tenant registration, a storage group, or a
+An infrastructure piece, such as the tenant index, a storage group, or a
 small server, follows Spine's guides and examples: `docs/USER_GUIDE.md`,
 `docs/STORAGE_LAYOUT.md`, and `examples/*` on `origin/master` of the Spine TS
 checkout. When asked to study and propose, options with a recommendation come

@@ -116,8 +116,8 @@ changed lines for each of them.
 | Identity, Resources, bare in prose     | the Identity bounded context, the Resources bounded context |
 | Spine in PR text                       | the framework                                               |
 
-- "Refused" stays where nothing rejects a command: the gateway authorizing a
-  request, or a tenant registration that fails.
+- "Refused" stays where nothing rejects a command, as when the gateway
+  authorizes a request.
 - Package, class, and other identifiers stay as they are, such as
   `OrganizationRole.ADMINISTRATOR` or `@access-desk/resources-model`.
 - Actions are named in the words of whoever does them, as the business says
