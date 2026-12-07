@@ -258,30 +258,23 @@ message ImportedOrganization {
             string value = 1 [(required) = true];
         }
 
-        // The setting the import suggests for the resources of the type.
-        ResourceSetting setting = 2 [(required) = true, (validate) = true];
-    }
+        // The catalog category the resources of the type go to.
+        string category = 2 [(required) = true];
 
-    // The setting a resource is imported with.
-    message ResourceSetting {
-
-        // The catalog category the resource goes to.
-        string category = 1 [(required) = true];
-
-        // The access levels the resource offers, ordered from weakest to strongest.
-        repeated AccessLevel access_level = 2 [(required) = true, (validate) = true];
-
-        // The rules that govern access to the resource.
+        // The rules that govern access to the resources of the type.
         Policy policy = 3 [(required) = true, (validate) = true];
 
-        // The rules that govern access to a resource.
+        // The rules that govern access to an imported resource.
         message Policy {
 
+            // The access levels the resource offers, ordered from weakest to strongest.
+            repeated AccessLevel access_level = 1 [(required) = true, (validate) = true];
+
             // The maximum permitted access duration, at one-minute granularity.
-            google.protobuf.Duration maximum_duration = 1 [(required) = true];
+            google.protobuf.Duration maximum_duration = 2 [(required) = true];
 
             // The data-sensitivity classification of the resource.
-            Sensitivity sensitivity = 2 [(required) = true];
+            Sensitivity sensitivity = 3 [(required) = true];
         }
     }
 
@@ -313,6 +306,23 @@ enum ImportService {
     IS_UNSPECIFIED = 0;
 
     GOOGLE_WORKSPACE = 1;
+}
+
+// The progress of an item of an organization's import.
+//
+// An item is a person or a resource the import brings into the organization.
+//
+enum ImportItemStatus {
+    IIS_UNSPECIFIED = 0;
+
+    // Waiting to be imported.
+    TO_IMPORT = 1;
+
+    // Imported into the organization.
+    IMPORTED = 2;
+
+    // Not imported, with the reason recorded.
+    NOT_IMPORTED = 3;
 }
 
 // The reason a person could not be imported into an organization.

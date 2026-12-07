@@ -74,7 +74,7 @@ message OrganizationImport {
         accessdesk.identity.OrganizationRole role = 2 [(required) = true];
 
         // The progress of the import with the person.
-        Status status = 3 [(required) = true];
+        accessdesk.resources.ImportItemStatus status = 3 [(required) = true];
 
         // The person, once imported.
         accessdesk.identity.PersonId person = 4;
@@ -96,32 +96,21 @@ message OrganizationImport {
         // The human-readable resource description.
         string description = 3 [(required) = true];
 
-        // The setting the resource is imported with.
-        accessdesk.resources.ImportedOrganization.ResourceSetting setting = 4 [(required) = true];
+        // The catalog category the resource goes to.
+        string category = 4 [(required) = true];
+
+        // The rules that govern access to the resource.
+        accessdesk.resources.ImportedOrganization.ResourceType.Policy policy = 5 [(required) = true];
 
         // The people who will manage the resource, by email address.
         //
         // Only those imported manage it. When none is imported, the organization
         // administrator who confirmed the import manages the resource.
         //
-        repeated spine.net.EmailAddress manager = 5;
+        repeated spine.net.EmailAddress manager = 6;
 
         // The progress of the import with the resource.
-        Status status = 6 [(required) = true];
-    }
-
-    // The progress of the import with one member or resource.
-    enum Status {
-        S_UNSPECIFIED = 0;
-
-        // Waiting to be imported.
-        TO_IMPORT = 1;
-
-        // Imported into the organization.
-        IMPORTED = 2;
-
-        // Not imported, with the reason recorded.
-        NOT_IMPORTED = 3;
+        accessdesk.resources.ImportItemStatus status = 7 [(required) = true];
     }
 
     // The organization administrator who prepared the import.
@@ -159,7 +148,7 @@ message OrganizationImportView {
         spine.net.EmailAddress email_address = 1 [(required) = true];
 
         // How far the import got with the person.
-        OrganizationImport.Status status = 2 [(required) = true];
+        accessdesk.resources.ImportItemStatus status = 2 [(required) = true];
 
         // The resources the person is to manage.
         repeated accessdesk.resources.ResourceId managed_resource = 3;
@@ -181,7 +170,7 @@ message OrganizationImportView {
         string name = 2 [(required) = true];
 
         // How far the import got with the resource.
-        OrganizationImport.Status status = 3 [(required) = true];
+        accessdesk.resources.ImportItemStatus status = 3 [(required) = true];
 
         // The reason the resource was not imported.
         accessdesk.resources.ResourceImportFailure reason = 4;
