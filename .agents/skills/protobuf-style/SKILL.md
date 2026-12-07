@@ -111,30 +111,36 @@ message CreateOrganization {
   `.Resource`, not `ImportedMember` or `ResourceCandidate`; a choice in a
   command is `ConfirmOrganizationImport.Resource`; a row of an entity's state
   is `OrganizationImport.Resource`. Nest deeper when a part has parts of its
-  own: the maximum duration and sensitivity form the
-  `ImportedOrganization.ResourceSetting.Policy`. A part stays nested even when
-  other messages hold it, as a confirmation and an import's state hold
-  `ImportedOrganization.ResourceSetting` by its full name. Generated TS names it
+  own: the access levels, the maximum duration, and the sensitivity form the
+  `ImportedOrganization.ResourceType.Policy`. A part stays nested even when
+  other messages hold it, as an import's state holds
+  `ImportedOrganization.ResourceType.Policy` by its full name. Generated TS names it
   `Parent_Child` with schema `Parent_ChildSchema`; its type URL becomes
   `pkg.Parent.Child`. Another message may still use a nested value by its full
-  name. An enum both events and a view use stays top-level too.
+  name. An enum that the state of a process, its events, and a view all use
+  is top-level in `values.proto`, as `ImportItemStatus` is.
 - **Identifiers are of entities only.** `identifiers.proto` holds the IDs of
   aggregates, process managers, and projections. A value that only tells apart
   the parts of one message, such as the name of an imported type of resource, is
   a nested value object of that message (`ImportedOrganization.ResourceType.Name`).
 - **One concept, one message.** A message that repeats an existing one under
   another name is not added: a confirmation carries the types with the chosen
-  settings as `ImportedOrganization.ResourceType`, the same field name
-  `resource_type` included, not a `TypeSetting` of its own. The options of a
-  `oneof` are named as a pair of the same kind, such as `imported` and `own`.
+  category and policy as `ImportedOrganization.ResourceType`, the same field
+  name `resource_type` included, and a resource of a type of its own carries an
+  `ImportedOrganization.ResourceType` too, not a message of its own. The
+  options of a `oneof` are named as a pair of the same kind, such as `imported`
+  and `own`.
+- **Names from the domain.** A message is named after what it is in the
+  domain, as `references/architecture.md` names it, not after a word of the
+  software such as "setting": a type of resource has a catalog category and a
+  policy, as a resource does.
 - **A `oneof` that must hold a value says so** with `option (choice).required = true;`
   as its first line, and its docs describe no case where none is set. The
   deprecated `(is_required)` is not used.
 - **The place of a nested type.** Right under the field that first uses it:
   `ImportedOrganization.Member` under `member`,
   `ConfirmOrganizationImport.Resource` under `resource`. A type only nested
-  types use goes right after the last of them, as `OrganizationImport.Status`
-  follows `Member` and `Resource`.
+  types use goes right after the last of them.
 
 ## Field naming & order
 
