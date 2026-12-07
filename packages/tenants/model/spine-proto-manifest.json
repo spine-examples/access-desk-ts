@@ -1,0 +1,25 @@
+{
+  "formatVersion": 2,
+  "generationId": "b1473649-c517-423e-86b5-bbc539356040",
+  "packageName": "@access-desk/tenants-model",
+  "packageVersion": "0.0.0",
+  "protoFiles": [
+    "accessdesk/tenants/commands.proto",
+    "accessdesk/tenants/events.proto",
+    "accessdesk/tenants/identifiers.proto",
+    "accessdesk/tenants/rejections.proto",
+    "accessdesk/tenants/tenant.proto"
+  ],
+  "generatedExports": {
+    "accessdesk/tenants/commands.proto": "generated/accessdesk/tenants/commands_pb.js",
+    "accessdesk/tenants/events.proto": "generated/accessdesk/tenants/events_pb.js",
+    "accessdesk/tenants/identifiers.proto": "generated/accessdesk/tenants/identifiers_pb.js",
+    "accessdesk/tenants/rejections.proto": "generated/accessdesk/tenants/rejections_pb.js",
+    "accessdesk/tenants/tenant.proto": "generated/accessdesk/tenants/tenant_pb.js"
+  },
+  "dependencies": [
+    "@access-desk/identity-model",
+    "@spine-event-engine/proto"
+  ],
+  "moduleExport": "tenantsProtoModule"
+}

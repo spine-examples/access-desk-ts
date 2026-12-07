@@ -1,0 +1,10 @@
+{
+  "formatVersion": 1,
+  "mode": "model",
+  "packageName": "@access-desk/tenants-model",
+  "protoRoot": "proto",
+  "generatedRoot": "generated",
+  "exportRoot": "generated",
+  "dependencies": ["@spine-event-engine/proto", "@access-desk/identity-model"],
+  "moduleExport": "tenantsProtoModule"
+}
