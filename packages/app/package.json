@@ -39,8 +39,7 @@
     "@spine-event-engine/server": "2.0.0-snapshot.31",
     "@spine-event-engine/storage": "2.0.0-snapshot.31",
     "@spine-event-engine/storage-postgres": "2.0.0-snapshot.31",
-    "p-retry": "9.0.0",
-    "pg": "8.23.0"
+    "p-retry": "9.0.0"
   },
   "devDependencies": {
     "@access-desk/testing": "0.0.0",
@@ -48,6 +47,7 @@
     "@spine-event-engine/proto-tools": "2.0.0-snapshot.31",
     "@types/node": "24.13.2",
     "@types/pg": "8.23.1",
+    "pg": "8.23.0",
     "typescript": "6.0.3",
     "vitest": "5.0.3"
   }

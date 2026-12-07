@@ -134,9 +134,6 @@ importers:
       p-retry:
         specifier: 9.0.0
         version: 9.0.0
-      pg:
-        specifier: 8.23.0
-        version: 8.23.0
     devDependencies:
       '@access-desk/testing':
         specifier: 0.0.0
@@ -153,6 +150,9 @@ importers:
       '@types/pg':
         specifier: 8.23.1
         version: 8.23.1
+      pg:
+        specifier: 8.23.0
+        version: 8.23.0
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -323,9 +323,6 @@ importers:
 
   packages/tenants/server:
     dependencies:
-      '@access-desk/identity-model':
-        specifier: 0.0.0
-        version: link:../../identity/model
       '@access-desk/tenants-model':
         specifier: 0.0.0
         version: link:../model
