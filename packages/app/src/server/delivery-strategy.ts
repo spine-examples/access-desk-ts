@@ -46,6 +46,9 @@ export const WORKERS = 4;
 /** The part every type URL of a receiver of the Identity bounded context contains. */
 const IDENTITY_TYPE_URL_PART = "/accessdesk.identity.";
 
+/** The part every type URL of a receiver of the Tenants bounded context contains. */
+const TENANTS_TYPE_URL_PART = "/accessdesk.tenants.";
+
 /** The type URL of the registration of a person as a member of an organization. */
 const MEMBER_REGISTRATION_TYPE_URL = TypeUrls.derive(MemberRegistrationSchema);
 
@@ -141,8 +144,16 @@ const RESOURCES = new ShardRange(ORGANIZATION_IMPORTS.next, WORKERS);
  */
 const RESOURCES_VIEWS = new ShardRange(RESOURCES.next, WORKERS);
 
+/**
+ * The tenants of the Tenants bounded context, and their view.
+ *
+ * Registering a tenant creates the tables of the organization, so the tenants
+ * are kept apart and hold up no other receiver while their tables are created.
+ */
+const TENANTS = new ShardRange(RESOURCES_VIEWS.next, 1);
+
 /** The number of shards in all ranges. */
-const SHARD_COUNT = RESOURCES_VIEWS.next;
+const SHARD_COUNT = TENANTS.next;
 
 /**
  * The shards the messages of Access Desk are delivered in.
@@ -150,7 +161,7 @@ const SHARD_COUNT = RESOURCES_VIEWS.next;
  * A shard is a group of receivers, such as aggregates and views, whose
  * messages are delivered one after another by one worker at a time. A receiver
  * always stays in the same shard, so it gets its messages in order. The
- * receivers are grouped into five ranges:
+ * receivers are grouped into six ranges:
  *
  * 1. Identity: the people of the Identity bounded context, their accounts,
  *    email addresses, and views; one shard.
@@ -163,6 +174,8 @@ const SHARD_COUNT = RESOURCES_VIEWS.next;
  *    for each of the `WORKERS`.
  * 5. Resources views: the views of the Resources bounded context, with the
  *    audit trail; a shard for each of the `WORKERS`.
+ * 6. Tenants: the tenants of the Tenants bounded context, and their view; one
+ *    shard.
  *
  * Every process that shares the delivery server must split the messages the
  * same way, and the split must not change while messages wait.
@@ -185,6 +198,9 @@ function rangeOf(targetType: string): ShardRange {
   }
   if (targetType.includes(IDENTITY_TYPE_URL_PART)) {
     return IDENTITY;
+  }
+  if (targetType.includes(TENANTS_TYPE_URL_PART)) {
+    return TENANTS;
   }
   return RESOURCES_VIEW_TYPE_URLS.has(targetType) ? RESOURCES_VIEWS : RESOURCES;
 }

@@ -49,6 +49,10 @@ import {
   OrganizationImportSchema,
   OrganizationImportViewSchema,
 } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/organization_import_pb.js";
+import {
+  TenantSchema,
+  TenantViewSchema,
+} from "@access-desk/tenants-model/generated/accessdesk/tenants/tenant_pb.js";
 import { ResourceRegistrationSchema } from "@access-desk/resources-model/generated/accessdesk/resources/resource/resource_registration_pb.js";
 import {
   ResourceCatalogItemSchema,
@@ -101,6 +105,9 @@ export const RESOURCES_VIEWS = [
   AccessGrantViewSchema,
   AuditEntrySchema,
 ];
+
+/** The receivers of the Tenants range: the tenants, and their view. */
+export const TENANTS = [TenantSchema, TenantViewSchema];
 
 /** The number of receivers of each kind the tests place, to see where all of them go. */
 const RECEIVERS = 300;

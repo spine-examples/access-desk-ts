@@ -26,14 +26,15 @@ import {
   RESOURCES,
   RESOURCES_VIEWS,
   STRATEGY,
+  TENANTS,
   placed,
   receiverId,
   shardsOf,
 } from "./given/receivers.js";
 
 describe("The shards of Access Desk should", () => {
-  it("give Identity, the member registrations, and the organization imports one shard each, and Resources and Resources views four each", () => {
-    expect(STRATEGY.shardCount).toBe(11);
+  it("give Identity, the member registrations, the organization imports, and Tenants one shard each, and Resources and Resources views four each", () => {
+    expect(STRATEGY.shardCount).toBe(12);
     expect(
       placed([
         ...IDENTITY,
@@ -41,13 +42,15 @@ describe("The shards of Access Desk should", () => {
         ...ORGANIZATION_IMPORTS,
         ...RESOURCES,
         ...RESOURCES_VIEWS,
-      ]).every((shard) => shard.ofTotal === 11),
+        ...TENANTS,
+      ]).every((shard) => shard.ofTotal === 12),
     ).toBe(true);
     expect(shardsOf(IDENTITY).size).toBe(1);
     expect(shardsOf(MEMBER_REGISTRATIONS).size).toBe(1);
     expect(shardsOf(ORGANIZATION_IMPORTS).size).toBe(1);
     expect(shardsOf(RESOURCES).size).toBe(4);
     expect(shardsOf(RESOURCES_VIEWS).size).toBe(4);
+    expect(shardsOf(TENANTS).size).toBe(1);
   });
 
   it("keep every range apart from the others", () => {
@@ -57,6 +60,7 @@ describe("The shards of Access Desk should", () => {
       ORGANIZATION_IMPORTS,
       RESOURCES,
       RESOURCES_VIEWS,
+      TENANTS,
     ].map(shardsOf);
 
     const all = ranges.flatMap((range) => [...range]);
