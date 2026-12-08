@@ -16,7 +16,6 @@ syntax = "proto3";
 
 package accessdesk.resources.access.request;
 
-import "google/protobuf/duration.proto";
 import "accessdesk/resources/identifiers.proto";
 import "accessdesk/resources/values.proto";
 import "accessdesk/identity/identifiers.proto";
@@ -43,7 +42,7 @@ message SubmitAccessRequest {
     string justification = 5 [(required) = true];
 
     // The requested period.
-    accessdesk.resources.AccessPeriod period = 6 [(required) = true];
+    accessdesk.resources.AccessPeriod period = 6 [(required) = true, (validate) = true];
 }
 
 // Submits a request to extend access to a protected resource.
@@ -62,7 +61,7 @@ message SubmitAccessExtensionRequest {
     accessdesk.resources.ResourceId resource = 4 [(required) = true];
 
     // The additional access duration requested.
-    google.protobuf.Duration duration = 5 [(required) = true];
+    accessdesk.resources.AccessDuration duration = 5 [(required) = true, (validate) = true];
 
     // The requester's business reason for extending access.
     string justification = 6 [(required) = true];

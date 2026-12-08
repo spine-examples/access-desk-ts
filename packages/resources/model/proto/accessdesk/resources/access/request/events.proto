@@ -16,7 +16,6 @@ syntax = "proto3";
 
 package accessdesk.resources.access.request;
 
-import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
 import "accessdesk/resources/identifiers.proto";
 import "accessdesk/resources/values.proto";
@@ -52,7 +51,7 @@ message AccessExtensionRequestSubmissionStarted {
     accessdesk.resources.AccessRequestId id = 1 [(required) = true];
 
     // The time the request asks to add to the grant's end.
-    google.protobuf.Duration duration = 2 [(required) = true];
+    accessdesk.resources.AccessDuration duration = 2 [(required) = true, (validate) = true];
 }
 
 // The submission of an access extension request failed.

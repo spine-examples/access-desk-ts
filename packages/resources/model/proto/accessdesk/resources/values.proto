@@ -16,7 +16,6 @@ syntax = "proto3";
 
 package accessdesk.resources;
 
-import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
 import "accessdesk/resources/identifiers.proto";
 import "accessdesk/identity/identifiers.proto";
@@ -63,6 +62,12 @@ message AccessLevel {
     string description = 3;
 }
 
+// A length of access, of a minute at least.
+message AccessDuration {
+
+    int64 seconds = 1 [(min).value = "60"];
+}
+
 // The rules that govern access to a resource.
 message ResourcePolicy {
 
@@ -78,8 +83,8 @@ message ResourcePolicy {
     // The access levels the resource offers, ordered from weakest to strongest.
     repeated AccessLevel access_level = 4 [(required) = true, (validate) = true];
 
-    // The longest access grant the resource permits, at one-minute granularity.
-    google.protobuf.Duration maximum_duration = 5 [(required) = true];
+    // The longest access grant the resource permits.
+    AccessDuration maximum_duration = 5 [(required) = true, (validate) = true];
 }
 
 // The data-sensitivity classification of a resource.
@@ -151,7 +156,7 @@ message AccessPeriod {
         ScheduledAccessPeriod scheduled = 1;
 
         // The requested duration for access beginning after approval.
-        google.protobuf.Duration immediate_duration = 2;
+        AccessDuration immediate_duration = 2 [(validate) = true];
     }
 }
 
@@ -270,8 +275,8 @@ message ImportedOrganization {
             // The access levels the resource offers, ordered from weakest to strongest.
             repeated AccessLevel access_level = 1 [(required) = true, (validate) = true];
 
-            // The maximum permitted access duration, at one-minute granularity.
-            google.protobuf.Duration maximum_duration = 2 [(required) = true];
+            // The maximum permitted access duration.
+            AccessDuration maximum_duration = 2 [(required) = true, (validate) = true];
 
             // The data-sensitivity classification of the resource.
             Sensitivity sensitivity = 3 [(required) = true];

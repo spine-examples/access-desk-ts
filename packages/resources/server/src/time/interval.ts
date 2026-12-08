@@ -19,6 +19,7 @@ import {
   DurationSchema,
   TimestampSchema,
 } from "@bufbuild/protobuf/wkt";
+import type { AccessDuration } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 
 const NANOS_PER_SECOND = 1_000_000_000n;
 
@@ -39,8 +40,8 @@ export function compare(a: Timestamp, b: Timestamp): number {
 }
 
 /** The point in time `duration` after `time`. */
-export function plus(time: Timestamp, duration: Duration): Timestamp {
-  const total = nanosOf(time) + nanosOf(duration);
+export function plus(time: Timestamp, duration: AccessDuration): Timestamp {
+  const total = nanosOf(time) + nanosIn(duration);
   return create(TimestampSchema, {
     seconds: total / NANOS_PER_SECOND,
     nanos: Number(total % NANOS_PER_SECOND),
@@ -57,8 +58,8 @@ export function between(start: Timestamp, end: Timestamp): Duration {
 }
 
 /** Whether `duration` is longer than `maximum`. */
-export function longerThan(duration: Duration, maximum: Duration): boolean {
-  return nanosOf(duration) > nanosOf(maximum);
+export function longerThan(duration: Duration, maximum: AccessDuration): boolean {
+  return nanosOf(duration) > nanosIn(maximum);
 }
 
 /**
@@ -72,4 +73,8 @@ export function overlaps(a: Interval, b: Interval): boolean {
 
 function nanosOf(value: Timestamp | Duration): bigint {
   return value.seconds * NANOS_PER_SECOND + BigInt(value.nanos);
+}
+
+function nanosIn(duration: AccessDuration): bigint {
+  return duration.seconds * NANOS_PER_SECOND;
 }

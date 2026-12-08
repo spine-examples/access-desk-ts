@@ -500,6 +500,43 @@ describe("OrganizationImportProcessManager should", () => {
       expect(withoutResources.kind).toBe("error");
     });
 
+    it("refuse a confirmation with a type whose longest access is shorter than a minute", async () => {
+      const box = await resourcesBlackBox();
+      const scope = box.onBehalfOf(actor);
+      await createOrganization(scope);
+      await prepareImport(
+        scope,
+        "person-olivia",
+        importedOrganization(
+          [importedMember("noah@acme.example")],
+          [importedResource("vpn", "VPN")],
+        ),
+      );
+      const brief = create(ImportedOrganization_ResourceTypeSchema, {
+        name: { value: "group" },
+        category: "Google group",
+        policy: {
+          accessLevel: [{ name: "Member", rank: 1 }],
+          maximumDuration: { seconds: 59n },
+          sensitivity: Sensitivity.INTERNAL,
+        },
+      });
+
+      const chosen = await confirmImport(scope, "person-olivia", {
+        members: ["noah@acme.example"],
+        resources: ["vpn"],
+        resourceType: [brief],
+      });
+      const own = await confirmImport(scope, "person-olivia", {
+        members: ["noah@acme.example"],
+        resources: [],
+        own: new Map([["vpn", brief]]),
+      });
+
+      expect(chosen.kind).toBe("error");
+      expect(own.kind).toBe("error");
+    });
+
     it("reject an import that was not prepared with 'OrganizationImportNotPrepared'", async () => {
       const box = await resourcesBlackBox();
       const scope = box.onBehalfOf(actor);

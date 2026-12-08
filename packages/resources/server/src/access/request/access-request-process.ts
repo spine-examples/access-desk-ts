@@ -14,7 +14,6 @@
 
 import { Time } from "@spine-event-engine/core/time";
 import { create } from "@bufbuild/protobuf";
-import { type Duration, DurationSchema } from "@bufbuild/protobuf/wkt";
 import { Assign, Command, ProcessManager, React, Throws } from "@spine-event-engine/server";
 import { equals } from "../../proto/equals.js";
 import {
@@ -22,6 +21,7 @@ import {
   type PersonId,
 } from "@access-desk/identity-model/generated/accessdesk/identity/identifiers_pb.js";
 import {
+  type AccessDuration,
   type AccessExtension,
   type AccessLevel,
   type NewAccessRequest,
@@ -105,10 +105,7 @@ import {
   ResourceNotOpenForRequests,
 } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/rejections.js";
 import { effectiveInterval, requestedInterval } from "../access-period.js";
-import { compare, longerThan } from "../../time/interval.js";
-
-/** No time at all, which every extension must exceed. */
-const NO_TIME = create(DurationSchema, {});
+import { compare } from "../../time/interval.js";
 
 /**
  * One request for access to a resource, from its submission to a final
@@ -198,9 +195,6 @@ export class AccessRequestProcessManager extends ProcessManager<
       throw new Error(
         "`SubmitAccessExtensionRequest` names no requester, grant, duration, or resource.",
       );
-    }
-    if (!longerThan(duration, NO_TIME)) {
-      throw new Error("The extension adds no time to the access.");
     }
     this.assertUnclaimed();
     const policy = await this.requestablePolicy(id, resource);
@@ -559,7 +553,9 @@ export class AccessRequestProcessManager extends ProcessManager<
   }
 
   /** The longest total access the resource permits now, from its catalog entry. */
-  private async maximumDuration(resource: ResourceId | undefined): Promise<Duration | undefined> {
+  private async maximumDuration(
+    resource: ResourceId | undefined,
+  ): Promise<AccessDuration | undefined> {
     return resource === undefined
       ? undefined
       : (await this.select(ResourceCatalogItemSchema, {}).findById(resource as never))?.policy

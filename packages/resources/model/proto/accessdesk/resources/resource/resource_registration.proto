@@ -16,7 +16,6 @@ syntax = "proto3";
 
 package accessdesk.resources.resource;
 
-import "google/protobuf/duration.proto";
 import "accessdesk/resources/identifiers.proto";
 import "accessdesk/resources/values.proto";
 import "accessdesk/identity/identifiers.proto";
@@ -53,7 +52,7 @@ message ResourceRegistration {
     repeated accessdesk.resources.AccessLevel access_level = 8;
 
     // The requested maximum access duration.
-    google.protobuf.Duration maximum_duration = 9;
+    accessdesk.resources.AccessDuration maximum_duration = 9;
 
     // Who asked for the registration.
     //

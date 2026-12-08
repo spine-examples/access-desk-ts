@@ -399,8 +399,8 @@ Revocation authority is scoped to that resource, not the organization.
 An extension:
 
 - submission requires a grant that gives access now;
-- adds a positive duration to the grant's end, proposing the later end it
-  would have, and changes no other grant field;
+- adds a duration of a minute at least to the grant's end, proposing the
+  later end it would have, and changes no other grant field;
 - requires a separate approval task and decision;
 - is capped by the resource's maximum **total grant lifetime**, not an
   independent duration per extension, checked when the extension is submitted.
@@ -412,7 +412,8 @@ in history.
 ## Time semantics
 
 Canonical timestamps are UTC and business precision is one minute. Every
-interval is half-open `[start, end)`.
+interval is half-open `[start, end)`. Every duration of access, the maximum
+a resource permits included, lasts a minute at least.
 
 ### Immediate access
 

@@ -134,7 +134,9 @@ delivery is deferred through the entity inbox, so a thrown generated rejection
 fires asynchronously and never reaches the post outcome. Validation errors ack
 `error` synchronously; business rejections do not. A validation rule sees
 one message alone, so it cannot compare a command with the state of the entity
-that handles it.
+that handles it. `(validate)` skips a nested message equal to its default, so
+the rules of that message, such as `(min)` on its fields, do not run for it.
+Only `(required)` on the field refuses such a message.
 
 **Declare every rejection a command handler may throw with `@Throws(Companion)`**
 — the generated rejection companion, e.g. `@Throws(ResourceNameAlreadyUsed)`, on

@@ -80,6 +80,18 @@ describe("ResourceRegistrationProcessManager should", () => {
         await failed.cancel();
       }
     });
+
+    it("refuse a resource whose longest access is shorter than a minute", async () => {
+      const box = await resourcesBlackBox();
+      const scope = box.onBehalfOf(actor);
+      expect((await createOrganization(scope)).kind).toBe("ok");
+
+      const posted = await registerResource(scope, "payroll", "payroll", {
+        maximumDuration: { seconds: 59n },
+      });
+
+      expect(posted.kind).toBe("error");
+    });
   });
 
   describe("handle 'RegisterResource' for a resource registered already, and", () => {
