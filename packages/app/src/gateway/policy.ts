@@ -331,11 +331,12 @@ const APPLICATION_ADMINISTRATOR_COMMANDS: readonly CommandRule<OrganizationId>[]
   ),
   rule(
     RegisterMemberSchema,
-    (command, organization: OrganizationId) =>
+    async (command, organization: OrganizationId, desk) =>
       command.organization?.value === organization.value &&
       command.role === OrganizationRole.ADMINISTRATOR &&
       command.registeredBy === undefined &&
-      command.invoker.case === undefined,
+      command.invoker.case === undefined &&
+      (await desk.organization(organization)) !== undefined,
   ),
 ];
 

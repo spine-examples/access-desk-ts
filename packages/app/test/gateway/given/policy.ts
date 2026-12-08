@@ -21,6 +21,7 @@ import { vi } from "vitest";
 import { PersonIdSchema } from "@access-desk/identity-model/generated/accessdesk/identity/identifiers_pb.js";
 import { OrganizationRole } from "@access-desk/identity-model/generated/accessdesk/identity/values_pb.js";
 import { ResourceIdSchema } from "@access-desk/resources-model/generated/accessdesk/resources/identifiers_pb.js";
+import { OrganizationViewSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/organization_pb.js";
 import { OrganizationMemberSchema } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 
 /** The application administrators of the tests of a person: nobody. */
@@ -61,7 +62,10 @@ export function desk(role: OrganizationRole = OrganizationRole.MEMBER) {
     .mockResolvedValue(create(OrganizationMemberSchema, { person: { uuid: "person-1" }, role }));
   const manages = vi.fn().mockResolvedValue(true);
   const requested = vi.fn().mockResolvedValue(true);
-  return { member, manages, requested };
+  const organization = vi
+    .fn()
+    .mockResolvedValue(create(OrganizationViewSchema, { id: { value: "acme" }, name: "Acme" }));
+  return { member, manages, requested, organization };
 }
 
 /** Builds the request of a command. */

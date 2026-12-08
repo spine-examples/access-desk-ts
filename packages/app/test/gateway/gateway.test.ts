@@ -755,6 +755,16 @@ describe("The gateway should", () => {
       ).toBe(OrganizationRole.ADMINISTRATOR);
     });
 
+    it("refuse registering the first organization administrator of an organization not created yet", async () => {
+      const running = await givenGateway();
+      await givenTenantRegistered(running.hosted, "initech");
+      const ada = await signIn(running, "ada");
+
+      expect(
+        await registerOrganizationAdministrator(running, ada, "initech", "olena@initech.example"),
+      ).not.toBe("ok");
+    });
+
     it("let a person whose email address is listed register the tenant of an organization, read it, and create the organization in it", async () => {
       const running = await givenGateway();
       await givenDatabaseOf(running.hosted.storage, "initech");

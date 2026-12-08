@@ -225,8 +225,9 @@ organization's database is created by hand, before the first stage.
    database yet, the registration is rejected with `TenantDatabaseMissing`.
 2. **Organization and its first organization administrator.** The
    application administrator gives `CreateOrganization`, with the
-   organization's identifier and name, and then `RegisterMember` for its
-   first organization administrator by email address, as a separate act.
+   organization's identifier and name, and then, once the organization is
+   created, `RegisterMember` for its first organization administrator by
+   email address, as a separate act.
    These are ordinary commands, sent through the gateway. The application
    administrator signs in with Google like anybody else, and the gateway
    knows them by an email address the settings list, for now. Beyond what

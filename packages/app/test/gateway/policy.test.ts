@@ -654,6 +654,27 @@ describe("Gateway policy, for the application administrator, should", () => {
     ).toBe(false);
   });
 
+  it("let the application administrator register the first organization administrator only once the organization is created", async () => {
+    const application = desk();
+    application.organization.mockResolvedValue(undefined);
+    const authorize = Policy.authorization(application as unknown as AccessDesk, ADMINISTRATORS);
+    const registering = {
+      kind: "command",
+      message: create(RegisterMemberSchema, {
+        id: { emailAddress: { value: "noah@example.com" } },
+        organization: { value: "acme" },
+        role: OrganizationRole.ADMINISTRATOR,
+      }),
+    };
+
+    expect(await authorize(applicationAdministrator, inOrganization(registering, "acme"))).toBe(
+      false,
+    );
+    expect(application.organization).toHaveBeenCalledWith(
+      expect.objectContaining({ value: "acme" }),
+    );
+  });
+
   it("let the application administrator watch only how their commands end, and read nothing", async () => {
     const authorize = Policy.authorization(desk() as unknown as AccessDesk, ADMINISTRATORS);
     const watching = (schema: Parameters<typeof everythingOf>[0]) =>

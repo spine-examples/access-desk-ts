@@ -199,8 +199,10 @@ administrator's, who signs in with Google under an address
 2. Create the organization, and register its first organization
    administrator, through the gateway: `CreateOrganization` and
    `RegisterMember`, commands any client gives. The web client has no page for
-   them. When the person belongs to another organization, the registration
-   fails, so register another person. Giving a command again changes nothing. An organization keeps its
+   them. The gateway takes `RegisterMember` only once the organization is
+   created, as the registration claims the person for the organization at
+   once, and nothing undoes the claim. When the person belongs to another
+   organization, the registration fails, so register another person. Giving a command again changes nothing. An organization keeps its
    first name, and a person registered before keeps their role.
 
 3. The organization administrator signs in with Google, grants read-only
