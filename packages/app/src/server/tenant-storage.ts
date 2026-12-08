@@ -41,17 +41,17 @@ export const ApplicationTenantStorage = {
           throw new Error("The tenant to prepare names no organization.");
         }
         const tenant = create(TenantIdSchema, { kind: { case: "value", value: organization } });
-        const built = application();
+        const running = application();
         try {
-          await built.createStorageStructures(tenant);
+          await running.createStorageStructures(tenant);
         } catch (error) {
           if (missingDatabase(error)) {
             throw new TenantDatabaseMissingError(tenantId, { cause: error });
           }
           throw error;
         }
-        await built.checkStructureCompatibility(tenant);
-        await built.tenantIndex().keep(tenant);
+        await running.checkStructureCompatibility(tenant);
+        await running.tenantIndex().keep(tenant);
       },
     };
   },
