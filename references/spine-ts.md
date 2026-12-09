@@ -353,7 +353,13 @@ block (Spine leaves `EnumValueOptions` free).
   message from the Inbox. `contains()` reads the storage each time, so a
   tenant another process keeps is admitted at once. A query in a tenant the
   index does not keep fails with gRPC code 5, not found. The index cannot
-  forget a tenant.
+  forget a tenant. While the Application is built, each multitenant context
+  reads the index page by page and creates the tables of every tenant, so the
+  index must be readable before the build.
+- **Record tables.** On PostgreSQL, the records of a `StorageGroup` go to a
+  table named `<group>_<record type>`, and the states of an entity to a table
+  named after the full name of its state type. A group named after a package
+  can therefore take the table of an entity of that package.
 - **Tenant storage.** Spine creates no database. It creates a tenant's tables
   when the first message of the tenant arrives, or at once with
   `application.createStorageStructures(tenantId)`.
