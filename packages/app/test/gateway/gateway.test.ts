@@ -21,7 +21,7 @@ import {
   organizationView,
 } from "../server/given/hosted.js";
 import { createOrganization, registerOrganizationAdministrator } from "./given/organization.js";
-import { readTenants, registerTenant, registerTenantAndWatch } from "./given/tenant.js";
+import { registerTenant, registerTenantAndWatch } from "./given/tenant.js";
 import {
   call,
   eventually,
@@ -774,18 +774,13 @@ describe("The gateway should", () => {
       ).toBe("ok");
     });
 
-    it("let a person whose email address is listed register the tenant of an organization, read it, and create the organization in it", async () => {
+    it("let a person whose email address is listed register the tenant of an organization, and create the organization in it once it is registered", async () => {
       const running = await givenGateway();
       await givenDatabaseOf(running.hosted.storage, "initech");
       const ada = await signIn(running, "ada");
 
-      expect(await registerTenant(running, ada, "initech")).toBe("ok");
+      expect(await registerTenantAndWatch(running, ada, "initech")).toBe("TenantRegistered");
 
-      const tenants = await eventually(
-        () => readTenants(running, ada),
-        (found) => found !== "refused" && found.length > 0,
-      );
-      expect(tenants).toMatchObject([{ id: { organization: { value: "initech" } } }]);
       expect(await createOrganization(running, ada, "initech")).toBe("ok");
       await eventually(
         () => organizationView(running.hosted, organizationId("initech")),
@@ -803,13 +798,12 @@ describe("The gateway should", () => {
       expect(await registerTenantAndWatch(running, ada, "initech")).toBe("TenantAlreadyRegistered");
     });
 
-    it("refuse registering a tenant, and reading the tenants, to a person whose email address is not listed", async () => {
+    it("refuse registering a tenant to a person whose email address is not listed", async () => {
       const running = await givenGateway();
       await givenDatabaseOf(running.hosted.storage, "initech");
       const noah = await signIn(running, "noah");
 
       expect(await registerTenant(running, noah, "initech")).not.toBe("ok");
-      expect(await readTenants(running, noah)).toBe("refused");
     });
 
     it("refuse setting an organization up to a person whose email address is not listed", async () => {

@@ -13,20 +13,7 @@
  */
 
 import { create } from "@bufbuild/protobuf";
-import { TypeUrls } from "@spine-event-engine/core";
-import { UserIdSchema } from "@spine-event-engine/proto";
-import {
-  QueryIdSchema,
-  QuerySchema,
-  TargetSchema,
-  type Query,
-} from "@spine-event-engine/proto/client";
-import { SignalMetadata } from "@spine-event-engine/server";
 import { RegisterTenantSchema } from "@access-desk/tenants-model/generated/accessdesk/tenants/commands_pb.js";
-import {
-  TenantViewSchema,
-  type TenantView,
-} from "@access-desk/tenants-model/generated/accessdesk/tenants/tenant_pb.js";
 
 import { TenantRegisteredSchema } from "@access-desk/tenants-model/generated/accessdesk/tenants/events_pb.js";
 import {
@@ -34,7 +21,7 @@ import {
   TenantDatabaseMissingSchema,
 } from "@access-desk/tenants-model/generated/accessdesk/tenants/rejections_pb.js";
 
-import { browserClient, organizationId, post, read, type Acting, type Running } from "./gateway.js";
+import { browserClient, organizationId, post, type Acting, type Running } from "./gateway.js";
 
 /** Registers the tenant of an organization through the gateway, in a request that names no organization. */
 export function registerTenant(running: Running, as: Acting, organization: string) {
@@ -49,25 +36,6 @@ export function registerTenant(running: Running, as: Acting, organization: strin
 /** Acts as somebody in requests that name no organization. */
 function namingNoOrganization(as: Acting): Acting {
   return { ...(as.token === undefined ? {} : { token: as.token }), person: as.person };
-}
-
-/** Asks for every registered tenant, naming no organization. */
-function everyTenant(person: string): Query {
-  return create(QuerySchema, {
-    id: create(QueryIdSchema, { value: `tenants-${crypto.randomUUID()}` }),
-    target: create(TargetSchema, {
-      type: TypeUrls.derive(TenantViewSchema),
-      criterion: { case: "includeAll", value: true },
-    }),
-    context: new SignalMetadata().actorContext({
-      actor: create(UserIdSchema, { value: person }),
-    }),
-  });
-}
-
-/** Reads the registered tenants through the gateway, naming no organization. */
-export function readTenants(running: Running, as: Acting): Promise<TenantView[] | "refused"> {
-  return read(running, namingNoOrganization(as), TenantViewSchema, everyTenant(as.person));
 }
 
 /**

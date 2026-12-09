@@ -73,7 +73,6 @@ import {
   TenantAlreadyRegisteredSchema,
   TenantDatabaseMissingSchema,
 } from "@access-desk/tenants-model/generated/accessdesk/tenants/rejections_pb.js";
-import { TenantViewSchema } from "@access-desk/tenants-model/generated/accessdesk/tenants/tenant_pb.js";
 import type { AccessDesk } from "./access-desk.js";
 
 /** The person signed in, as the session says. */
@@ -414,7 +413,6 @@ function mayWorkWithTenants(request: IncomingRequest): boolean {
     case "subscribe":
       return TENANT_EVENTS.has(request.target.type);
     case "query":
-      return request.target.type === TypeUrls.derive(TenantViewSchema);
     case "app-query":
       return false;
     case "activate":

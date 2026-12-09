@@ -50,7 +50,6 @@ import {
   TenantAlreadyRegisteredSchema,
   TenantDatabaseMissingSchema,
 } from "@access-desk/tenants-model/generated/accessdesk/tenants/rejections_pb.js";
-import { TenantViewSchema } from "@access-desk/tenants-model/generated/accessdesk/tenants/tenant_pb.js";
 import type { AccessDesk } from "../../src/gateway/access-desk.js";
 import { Policy } from "../../src/gateway/policy.js";
 import {
@@ -771,7 +770,7 @@ describe("Gateway policy, for the application administrator, should", () => {
     expect(Policy.administersApplication(ADMINISTRATORS, undefined)).toBe(false);
   });
 
-  it("let the application administrator register tenants, watch how it ends, and read them, in a request that names no organization", async () => {
+  it("let the application administrator register tenants, and watch how it ends, in a request that names no organization", async () => {
     const application = desk();
     const authorize = Policy.authorization(application as unknown as AccessDesk, ADMINISTRATORS);
     const registering = {
@@ -795,12 +794,6 @@ describe("Gateway policy, for the application administrator, should", () => {
         ),
       ).toBe(true);
     }
-    expect(
-      await authorize(
-        applicationAdministrator,
-        inOrganization({ kind: "query", target: everythingOf(TenantViewSchema) }),
-      ),
-    ).toBe(true);
     expect(
       await authorize(
         applicationAdministrator,
@@ -835,12 +828,6 @@ describe("Gateway policy, for the application administrator, should", () => {
           },
           "acme",
         ),
-      ),
-    ).toBe(false);
-    expect(
-      await authorize(
-        principal,
-        inOrganization({ kind: "query", target: everythingOf(TenantViewSchema) }, "acme"),
       ),
     ).toBe(false);
     expect(
