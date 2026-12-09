@@ -14,8 +14,6 @@
 
 import { setTimeout as sleep } from "node:timers/promises";
 
-import type { Fetch } from "../../../../../src/organization/import/google/google-workspace-client.js";
-
 /** The pages of every list a fake Google answers, by the address of the list. */
 export type Workspace = ReadonlyMap<string, readonly Record<string, unknown>[]>;
 
@@ -124,7 +122,7 @@ export class FakeGoogle {
   constructor(private readonly workspace: Workspace) {}
 
   /** Sends a request to this fake instead of Google. */
-  readonly fetch: Fetch = (request) => this.answer(request);
+  readonly fetch: typeof fetch = (input, init) => this.answer(new Request(input, init));
 
   /** Answers a list with a status instead of its pages. */
   refuse(address: string, status: number, times = Number.POSITIVE_INFINITY): void {

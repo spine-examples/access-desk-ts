@@ -12,7 +12,9 @@
  * and limitations under the License.
  */
 
-import ky, { HTTPError, NetworkError, type KyInstance } from "ky";
+import { admin, type admin_directory_v1 } from "@googleapis/admin";
+import { drive, type drive_v3 } from "@googleapis/drive";
+import { GaxiosError } from "gaxios";
 import PQueue from "p-queue";
 import { create } from "@bufbuild/protobuf";
 import { EmailAddressSchema, type EmailAddress } from "@spine-event-engine/proto";
@@ -65,13 +67,8 @@ export class GoogleWorkspaceReadingError extends Error {
   }
 }
 
-/** A function that sends a request and resolves with its answer. */
-export type Fetch = (request: Request, init?: RequestInit) => Promise<Response>;
-
 /** The options of the client of Google Workspace that reads at Google. */
 export interface RemoteGoogleWorkspaceClientOptions {
-  /** Sends the requests to Google. The global `fetch` when left out. */
-  readonly fetch?: Fetch;
   /** The longest a reading takes, in milliseconds. */
   readonly readingMs?: number;
 }
@@ -87,13 +84,10 @@ export class RemoteGoogleWorkspaceClient implements GoogleWorkspaceClient {
    */
   static readonly #longestReadingMs = 25_000;
 
-  /** Sends the requests. */
-  readonly #fetch: Fetch;
   /** The longest a reading takes, in milliseconds. */
   readonly #readingMs: number;
 
   constructor(options: RemoteGoogleWorkspaceClientOptions = {}) {
-    this.#fetch = options.fetch ?? fetch;
     this.#readingMs = options.readingMs ?? RemoteGoogleWorkspaceClient.#longestReadingMs;
   }
 
@@ -110,7 +104,7 @@ export class RemoteGoogleWorkspaceClient implements GoogleWorkspaceClient {
     const over = new AbortController();
     const signal = AbortSignal.any([tooLong, over.signal]);
     try {
-      return await new WorkspaceReading(accessToken, signal, this.#fetch).read();
+      return await new WorkspaceReading(accessToken, signal).read();
     } catch (error) {
       const failure = tooLong.aborted
         ? GoogleWorkspaceReadingFailure.TOO_LONG
@@ -126,28 +120,23 @@ export class RemoteGoogleWorkspaceClient implements GoogleWorkspaceClient {
 
   /** Finds the reason a reading failed. */
   #failureOf(error: unknown): GoogleWorkspaceReadingFailure | undefined {
-    if (error instanceof NetworkError) {
-      return GoogleWorkspaceReadingFailure.GOOGLE_UNAVAILABLE;
+    if (error instanceof GoogleWorkspaceReadingError) {
+      return error.reason;
     }
-    if (error instanceof SyntaxError) {
-      return GoogleWorkspaceReadingFailure.UNEXPECTED_ANSWER;
-    }
-    if (!(error instanceof HTTPError)) {
+    if (!(error instanceof GaxiosError)) {
       return undefined;
     }
-    const { status } = error.response;
-    if (status === 401) {
-      return GoogleWorkspaceReadingFailure.AUTHORIZATION_ENDED;
-    }
-    if (status === 403) {
-      return rateLimited(error)
-        ? GoogleWorkspaceReadingFailure.GOOGLE_UNAVAILABLE
-        : GoogleWorkspaceReadingFailure.NOT_PERMITTED;
-    }
-    if (status === 408 || status === 429 || status >= 500) {
+    if (unavailable(error)) {
       return GoogleWorkspaceReadingFailure.GOOGLE_UNAVAILABLE;
     }
-    return GoogleWorkspaceReadingFailure.UNEXPECTED_ANSWER;
+    switch (error.response?.status) {
+      case 401:
+        return GoogleWorkspaceReadingFailure.AUTHORIZATION_ENDED;
+      case 403:
+        return GoogleWorkspaceReadingFailure.NOT_PERMITTED;
+      default:
+        return GoogleWorkspaceReadingFailure.UNEXPECTED_ANSWER;
+    }
   }
 }
 
@@ -155,18 +144,6 @@ export class RemoteGoogleWorkspaceClient implements GoogleWorkspaceClient {
 class WorkspaceReading {
   /** The most requests to Google in a second. */
   static readonly #requestsPerSecond = 20;
-
-  /** The most times a request is sent again after Google failed to answer it. */
-  static readonly #retries = 3;
-
-  /** The delay before the first retry, doubled before each next one, in milliseconds. */
-  static readonly #firstRetryDelayMs = 250;
-
-  /** The address of the Admin SDK Directory API, which lists users, groups, and their members. */
-  static readonly #directory = "https://admin.googleapis.com";
-
-  /** The address of the Drive API, which lists shared drives and their members. */
-  static readonly #drive = "https://www.googleapis.com";
 
   /** The kinds of members of a group. */
   static readonly #groupMemberTypes = new Map([
@@ -199,11 +176,10 @@ class WorkspaceReading {
     ["organizer", GoogleWorkspace_SharedDriveMember_Role.ORGANIZER],
   ]);
 
-  /**
-   * The client of Google's APIs, which sends every request with the access
-   * token, and again after Google failed to answer it.
-   */
-  readonly #api: KyInstance;
+  /** The Admin SDK Directory API, which lists users, groups, and their members. */
+  readonly #directory: admin_directory_v1.Admin;
+  /** The Drive API, which lists shared drives and their members. */
+  readonly #drive: drive_v3.Drive;
   /** The requests waiting their turn. */
   readonly #queue = new PQueue({
     intervalCap: WorkspaceReading.#requestsPerSecond,
@@ -212,19 +188,20 @@ class WorkspaceReading {
   /** The signal that ends the requests once the reading takes too long, or is over. */
   readonly #signal: AbortSignal;
 
-  constructor(accessToken: string, signal: AbortSignal, fetch: Fetch) {
+  constructor(accessToken: string, signal: AbortSignal) {
     this.#signal = signal;
-    this.#api = ky.create({
-      headers: { authorization: `Bearer ${accessToken}`, accept: "application/json" },
-      fetch,
+    // Each request carries the access token, and is sent again after Google
+    // failed to answer it.
+    const options = {
+      headers: { authorization: `Bearer ${accessToken}` },
+      // The client of Google's APIs sends through node-fetch unless told
+      // otherwise. Node's own fetch is read at each request.
+      fetchImplementation: (input: RequestInfo | URL, init?: RequestInit) => fetch(input, init),
       signal,
-      timeout: false,
-      retry: {
-        limit: WorkspaceReading.#retries,
-        delay: (attempt) => WorkspaceReading.#firstRetryDelayMs * 2 ** (attempt - 1),
-        shouldRetry: ({ error }) => (rateLimited(error) ? true : undefined),
-      },
-    });
+      retryConfig: { shouldRetry: (error: unknown) => worthAskingAgain(error, signal) },
+    };
+    this.#directory = admin({ version: "directory_v1", ...options });
+    this.#drive = drive({ version: "v3", ...options });
   }
 
   /**
@@ -241,21 +218,25 @@ class WorkspaceReading {
   async read(): Promise<GoogleWorkspace> {
     const [users, groups] = await Promise.all([
       this.#all(
-        this.#address(WorkspaceReading.#directory, "/admin/directory/v1/users", {
-          customer: "my_customer",
-          projection: "basic",
-          maxResults: "500",
-          fields: "nextPageToken,users(primaryEmail,suspended,archived,isAdmin,aliases)",
-        }),
-        "users",
+        (page) =>
+          this.#directory.users.list({
+            customer: "my_customer",
+            projection: "basic",
+            maxResults: 500,
+            fields: "nextPageToken,users(primaryEmail,suspended,archived,isAdmin,aliases)",
+            ...page,
+          }),
+        (listed) => listed.users,
       ),
       this.#all(
-        this.#address(WorkspaceReading.#directory, "/admin/directory/v1/groups", {
-          customer: "my_customer",
-          maxResults: "200",
-          fields: "nextPageToken,groups(email,name,description)",
-        }),
-        "groups",
+        (page) =>
+          this.#directory.groups.list({
+            customer: "my_customer",
+            maxResults: 200,
+            fields: "nextPageToken,groups(email,name,description)",
+            ...page,
+          }),
+        (listed) => listed.groups,
       ),
     ]);
     const listedGroups: GoogleWorkspace_Group[] = groups.flatMap((group) => {
@@ -265,8 +246,8 @@ class WorkspaceReading {
         : [
             create(GoogleWorkspace_GroupSchema, {
               emailAddress,
-              name: this.#text(group.name),
-              description: this.#text(group.description),
+              name: group.name ?? "",
+              description: group.description ?? "",
             }),
           ];
     });
@@ -284,13 +265,12 @@ class WorkspaceReading {
     return create(GoogleWorkspaceSchema, {
       user: users.flatMap((user) => {
         const emailAddress = this.#emailAddressOf(user.primaryEmail);
-        const aliases: unknown[] = Array.isArray(user.aliases) ? user.aliases : [];
         return emailAddress === undefined
           ? []
           : [
               create(GoogleWorkspace_UserSchema, {
                 emailAddress,
-                alias: aliases.flatMap((alias) => this.#emailAddressOf(alias) ?? []),
+                alias: (user.aliases ?? []).flatMap((alias) => this.#emailAddressOf(alias) ?? []),
                 suspended: user.suspended === true,
                 archived: user.archived === true,
                 superAdmin: user.isAdmin === true,
@@ -309,15 +289,17 @@ class WorkspaceReading {
    * nothing for a group that is gone.
    */
   async #membersOf(group: EmailAddress): Promise<GoogleWorkspace_GroupMember[] | undefined> {
-    const path = `/admin/directory/v1/groups/${encodeURIComponent(group.value)}/members`;
     const members = await this.#unlessGone(
       this.#all(
-        this.#address(WorkspaceReading.#directory, path, {
-          includeDerivedMembership: "true",
-          maxResults: "200",
-          fields: "nextPageToken,members(email,role,type)",
-        }),
-        "members",
+        (page) =>
+          this.#directory.members.list({
+            groupKey: group.value,
+            includeDerivedMembership: true,
+            maxResults: 200,
+            fields: "nextPageToken,members(email,role,type)",
+            ...page,
+          }),
+        (listed) => listed.members,
       ),
     );
     if (members === undefined) {
@@ -328,10 +310,10 @@ class WorkspaceReading {
         group,
         emailAddress: this.#emailAddressOf(member.email),
         type:
-          WorkspaceReading.#groupMemberTypes.get(this.#text(member.type).trim().toUpperCase()) ??
+          WorkspaceReading.#groupMemberTypes.get((member.type ?? "").trim().toUpperCase()) ??
           GoogleWorkspace_GroupMember_Type.T_UNSPECIFIED,
         role:
-          WorkspaceReading.#groupMemberRoles.get(this.#text(member.role).trim().toUpperCase()) ??
+          WorkspaceReading.#groupMemberRoles.get((member.role ?? "").trim().toUpperCase()) ??
           GoogleWorkspace_GroupMember_Role.R_UNSPECIFIED,
       }),
     );
@@ -345,7 +327,7 @@ class WorkspaceReading {
     try {
       return await listing;
     } catch (error) {
-      if (error instanceof HTTPError && error.response.status === 404) {
+      if (error instanceof GaxiosError && error.response?.status === 404) {
         return undefined;
       }
       throw error;
@@ -358,21 +340,23 @@ class WorkspaceReading {
     readonly sharedDriveMember: GoogleWorkspace_SharedDriveMember[];
   }> {
     const drives = await this.#all(
-      this.#address(WorkspaceReading.#drive, "/drive/v3/drives", {
-        useDomainAdminAccess: "true",
-        pageSize: "100",
-        fields: "nextPageToken,drives(id,name)",
-      }),
-      "drives",
+      (page) =>
+        this.#drive.drives.list({
+          useDomainAdminAccess: true,
+          pageSize: 100,
+          fields: "nextPageToken,drives(id,name)",
+          ...page,
+        }),
+      (listed) => listed.drives,
     );
     const sharedDrive = drives.flatMap((drive) => {
-      const id = this.#text(drive.id).trim();
+      const id = (drive.id ?? "").trim();
       return id === ""
         ? []
         : [
             create(GoogleWorkspace_SharedDriveSchema, {
               id: { value: id },
-              name: this.#text(drive.name),
+              name: drive.name ?? "",
             }),
           ];
     });
@@ -380,17 +364,16 @@ class WorkspaceReading {
       sharedDrive.map(async ({ id }) => {
         const permissions = await this.#unlessGone(
           this.#all(
-            this.#address(
-              WorkspaceReading.#drive,
-              `/drive/v3/files/${encodeURIComponent(id?.value ?? "")}/permissions`,
-              {
-                supportsAllDrives: "true",
-                useDomainAdminAccess: "true",
-                pageSize: "100",
+            (page) =>
+              this.#drive.permissions.list({
+                fileId: id?.value ?? "",
+                supportsAllDrives: true,
+                useDomainAdminAccess: true,
+                pageSize: 100,
                 fields: "nextPageToken,permissions(emailAddress,type,role,deleted)",
-              },
-            ),
-            "permissions",
+                ...page,
+              }),
+            (listed) => listed.permissions,
           ),
         );
         if (permissions === undefined) {
@@ -403,10 +386,10 @@ class WorkspaceReading {
               drive: id,
               emailAddress: this.#emailAddressOf(permission.emailAddress),
               type:
-                WorkspaceReading.#driveMemberTypes.get(this.#text(permission.type).trim()) ??
+                WorkspaceReading.#driveMemberTypes.get((permission.type ?? "").trim()) ??
                 GoogleWorkspace_SharedDriveMember_Type.T_UNSPECIFIED,
               role:
-                WorkspaceReading.#driveMemberRoles.get(this.#text(permission.role).trim()) ??
+                WorkspaceReading.#driveMemberRoles.get((permission.role ?? "").trim()) ??
                 GoogleWorkspace_SharedDriveMember_Role.R_UNSPECIFIED,
             }),
           );
@@ -418,48 +401,42 @@ class WorkspaceReading {
     };
   }
 
-  /** Builds the address of a request. */
-  #address(origin: string, path: string, parameters: Record<string, string>): URL {
-    const built = new URL(path, origin);
-    for (const [name, value] of Object.entries(parameters)) {
-      built.searchParams.set(name, value);
-    }
-    return built;
-  }
-
-  /** Reads a value of Google's JSON as text, empty when it is not text. */
-  #text(value: unknown): string {
-    return typeof value === "string" ? value : "";
-  }
-
   /** Reads an email address Google gave, trimmed and in lower case. */
-  #emailAddressOf(value: unknown): EmailAddress | undefined {
-    const address = this.#text(value).trim().toLowerCase();
+  #emailAddressOf(value: string | null | undefined): EmailAddress | undefined {
+    const address = (value ?? "").trim().toLowerCase();
     return address === "" ? undefined : create(EmailAddressSchema, { value: address });
   }
 
-  /** Gets every page of a list, each asked with the token of the next. */
-  async #all(address: URL, items: string): Promise<Record<string, unknown>[]> {
-    const listed: Record<string, unknown>[] = [];
-    let next: unknown;
+  /**
+   * Gets every page of a list, each asked with the token of the next.
+   *
+   * The first page is asked without a token.
+   */
+  async #all<Page extends { nextPageToken?: string | null }, Item>(
+    list: (page: { pageToken?: string }) => Promise<{ data: Page }>,
+    items: (page: Page) => Item[] | null | undefined,
+  ): Promise<Item[]> {
+    const listed: Item[] = [];
+    let next: string | undefined;
     do {
-      const page = new URL(address);
-      if (typeof next === "string") {
-        page.searchParams.set("pageToken", next);
+      const page = next === undefined ? {} : { pageToken: next };
+      const { data } = await this.#queue.add(() => list(page), { signal: this.#signal });
+      const answer: unknown = data;
+      if (typeof answer !== "object" || answer === null) {
+        throw new GoogleWorkspaceReadingError(GoogleWorkspaceReadingFailure.UNEXPECTED_ANSWER);
       }
-      const answer = await this.#queue.add(
-        () => this.#api.get(page).json<Record<string, unknown>>(),
-        { signal: this.#signal },
-      );
-      const found = answer[items];
+      const found = items(data);
       if (Array.isArray(found)) {
-        listed.push(...(found as Record<string, unknown>[]));
+        listed.push(...found);
       }
-      next = answer.nextPageToken;
-    } while (typeof next === "string" && next !== "");
+      next = data.nextPageToken ?? undefined;
+    } while (next !== undefined && next !== "");
     return listed;
   }
 }
+
+/** The most times a request is sent again after Google failed to answer it. */
+const RETRIES = 3;
 
 /** The reasons Google gives for a request it refuses because of a limit on how often it is asked. */
 const RATE_LIMIT_REASONS: ReadonlySet<string> = new Set([
@@ -469,26 +446,44 @@ const RATE_LIMIT_REASONS: ReadonlySet<string> = new Set([
   "RATE_LIMIT_EXCEEDED",
 ]);
 
-/** Whether Google refused a request because it was asked too often. */
-function rateLimited(error: unknown): boolean {
-  if (!(error instanceof HTTPError) || error.response.status !== 403) {
-    return false;
-  }
-  const data: unknown = error.data;
-  const failure: unknown =
-    typeof data === "object" && data !== null ? (data as { error?: unknown }).error : undefined;
-  if (typeof failure !== "object" || failure === null) {
-    return false;
-  }
-  const { errors, details } = failure as { errors?: unknown; details?: unknown };
-  return [errors, details].some(
-    (listed) =>
-      Array.isArray(listed) &&
-      listed.some(
-        (item: unknown) =>
-          typeof item === "object" &&
-          item !== null &&
-          RATE_LIMIT_REASONS.has(String((item as { reason?: unknown }).reason)),
-      ),
+/**
+ * Whether a request Google failed to answer is worth sending again.
+ *
+ * A request is sent again at most three times, and never after the reading
+ * ended.
+ */
+function worthAskingAgain(error: unknown, signal: AbortSignal): boolean {
+  return (
+    error instanceof GaxiosError &&
+    !signal.aborted &&
+    (error.config.retryConfig?.currentRetryAttempt ?? 0) < RETRIES &&
+    unavailable(error)
   );
+}
+
+/** Whether Google could not answer a request, as it was out of reach, busy, or asked too often. */
+function unavailable(error: GaxiosError): boolean {
+  const status = error.response?.status;
+  return (
+    status === undefined || status === 408 || status === 429 || status >= 500 || rateLimited(error)
+  );
+}
+
+/** Whether Google refused a request because it was asked too often. */
+function rateLimited(error: GaxiosError): boolean {
+  if (error.response?.status !== 403) {
+    return false;
+  }
+  const failure = (error.response.data as GoogleFailure | null | undefined)?.error;
+  return [...(failure?.errors ?? []), ...(failure?.details ?? [])].some((item) =>
+    RATE_LIMIT_REASONS.has(item?.reason ?? ""),
+  );
+}
+
+/** The body of a refusal from Google, with the reasons for it. */
+interface GoogleFailure {
+  readonly error?: {
+    readonly errors?: readonly ({ readonly reason?: string } | null)[];
+    readonly details?: readonly ({ readonly reason?: string } | null)[];
+  };
 }

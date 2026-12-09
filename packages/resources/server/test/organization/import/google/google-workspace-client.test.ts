@@ -12,7 +12,7 @@
  * and limitations under the License.
  */
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { create } from "@bufbuild/protobuf";
 import {
   GoogleWorkspace_GroupMember_Role,
@@ -32,14 +32,18 @@ let google: FakeGoogle;
 
 beforeEach(() => {
   google = new FakeGoogle(workspaceOfExample());
+  vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
+    google.fetch(input, init),
+  );
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 /** Reads the Workspace through the fake Google. */
 function reader(readingMs?: number): RemoteGoogleWorkspaceClient {
-  return new RemoteGoogleWorkspaceClient({
-    fetch: google.fetch,
-    ...(readingMs === undefined ? {} : { readingMs }),
-  });
+  return new RemoteGoogleWorkspaceClient(readingMs === undefined ? {} : { readingMs });
 }
 
 describe("The Google Workspaces, read through Google's APIs, should", () => {
