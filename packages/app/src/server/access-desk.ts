@@ -79,10 +79,9 @@ export const AccessDesk = {
    *
    * 1. Sets up the server environment over the storage. The messages go in
    *    the shards of `AccessDeskDeliveryStrategy`.
-   * 2. Declares the Tenants bounded context, which opens its tenant index in
-   *    the shared database. The Tenants bounded context lists each tenant it
-   *    registers there, and the Resources bounded context takes only what is
-   *    given in a listed tenant.
+   * 2. Declares the Tenants bounded context with its tenant index. The
+   *    Resources bounded context takes only what is given in a tenant the
+   *    index lists.
    * 3. Builds the application with the three contexts. The framework creates
    *    the tables of every registered organization, and starts watching the
    *    subscriptions people hold.

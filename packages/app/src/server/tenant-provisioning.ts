@@ -23,9 +23,6 @@ export const ApplicationTenantProvisioning = {
   /**
    * Creates the provisioning of the tenants of an application.
    *
-   * Provisioning a tenant creates its tables in the organization's database,
-   * and checks them against the model.
-   *
    * @param application Returns the application, once it is built.
    * @returns The provisioning of the tenants.
    */

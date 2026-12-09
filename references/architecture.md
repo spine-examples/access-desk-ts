@@ -219,8 +219,8 @@ organization's database is created by hand, before the first stage.
    `RegisterTenant` with the organization's identifier, in a request that
    names no organization. The `Tenant` aggregate of the Tenants bounded
    context creates the tenant's tables in the organization's database, checks
-   them against the model, and lists the tenant in the tenant index, a table
-   of the Tenants bounded context in the shared database. Every worker of a
+   them against the model, and lists the tenant in the tenant index. Every
+   worker of a
    running application server takes the tenant's messages from then on, with
    no restart. A tenant is registered once. When the organization has no
    database yet, the registration is rejected with `TenantDatabaseMissing`.

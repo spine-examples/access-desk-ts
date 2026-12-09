@@ -26,7 +26,7 @@ import type { TenantProvisioning } from "./tenant/tenant-provisioning.js";
 
 /** The settings the Tenants context is assembled with. */
 export interface TenantsContextOptions {
-  /** The storage of the application server, where the context keeps the tenant index. */
+  /** The storage the context keeps its tenant index in. */
   readonly storage: StorageFactory;
   /** The provisioning of the registered tenants with a place for their data. */
   readonly provisioning: TenantProvisioning;
@@ -46,9 +46,8 @@ export interface DeclaredTenantsContext {
  * The Tenants bounded context keeps the tenant of each organization Access
  * Desk serves.
  *
- * It is single-tenant itself, and registers the tenants the Resources bounded
- * context works in. It lists each tenant it registers in the tenant index of
- * the application.
+ * It is single-tenant itself, and lists the tenants it registers in the tenant
+ * index of the application, for the Resources bounded context to work in.
  */
 export const TenantsContext = {
   /**
