@@ -13,21 +13,16 @@
  */
 
 import { create } from "@bufbuild/protobuf";
-import type { TenantIndex } from "@spine-event-engine/server";
 import { Client } from "pg";
-import type { TenantStorage } from "@access-desk/tenants-server";
+import type { TenantProvisioning } from "@access-desk/tenants-server";
 import type { OrganizationId } from "@access-desk/identity-model/generated/accessdesk/identity/identifiers_pb.js";
 import { RegisterTenantSchema } from "@access-desk/tenants-model/generated/accessdesk/tenants/commands_pb.js";
 import {
   TenantIdSchema,
   type TenantId,
 } from "@access-desk/tenants-model/generated/accessdesk/tenants/identifiers_pb.js";
-import {
-  TenantViewSchema,
-  type TenantView,
-} from "@access-desk/tenants-model/generated/accessdesk/tenants/tenant_pb.js";
 
-import { eventually, give, type Hosted, type ServerStorage } from "./hosted.js";
+import { give, type Hosted, type ServerStorage } from "./hosted.js";
 
 // Imported from compiled output, like the contexts the server assembles.
 type AppModule = typeof import("../../../dist/src/index.js");
@@ -71,28 +66,10 @@ export async function refusalOf(attempt: Promise<unknown>): Promise<Error | unde
   }
 }
 
-/**
- * Lists how many times the tenant index of a running application server keeps
- * an organization.
- *
- * @param index The tenant index.
- * @param organization The organization's identifier.
- * @returns The number of its tenants in the index.
- */
-export async function keptTimes(
-  index: Pick<TenantIndex, "all">,
-  organization: string,
-): Promise<number> {
-  const tenants = await index.all();
-  return tenants.filter(
-    (tenant) => tenant.kind.case === "value" && tenant.kind.value === organization,
-  ).length;
-}
-
-/** Creates the storage of the tenants of a running application server. */
-export async function tenantStorageOf(hosted: Hosted): Promise<TenantStorage> {
+/** Creates the provisioning of the tenants of a running application server. */
+export async function tenantProvisioningOf(hosted: Hosted): Promise<TenantProvisioning> {
   const app: AppModule = await import("../../../dist/src/index.js");
-  return app.ApplicationTenantStorage.of(() => hosted.application);
+  return app.ApplicationTenantProvisioning.of(() => hosted.application);
 }
 
 /** Builds the ID of an organization's tenant. */
@@ -107,16 +84,5 @@ export async function registerTenant(hosted: Hosted, organization: OrganizationI
     RegisterTenantSchema,
     create(RegisterTenantSchema, { id: tenantIdOf(organization) }),
     { actor: "application-administrator" },
-  );
-}
-
-/** Waits until the tenant of an organization is listed, and returns its view. */
-export async function tenantViewOf(
-  hosted: Hosted,
-  organization: OrganizationId,
-): Promise<TenantView | undefined> {
-  return await eventually(
-    () => hosted.tenants.stand().read(TenantViewSchema, tenantIdOf(organization), {}),
-    (view) => view !== undefined,
   );
 }

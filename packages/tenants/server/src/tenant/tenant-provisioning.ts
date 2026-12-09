@@ -12,21 +12,23 @@
  * and limitations under the License.
  */
 
-import type { TenantId } from "@access-desk/tenants-model/generated/accessdesk/tenants/identifiers_pb.js";
+import type { TenantId } from "@spine-event-engine/proto";
 
-/** The storage of the tenants. */
-export interface TenantStorage {
+/**
+ * The provisioning of the tenants with a place for their data.
+ */
+export interface TenantProvisioning {
   /**
-   * Prepares the storage of a tenant.
+   * Provisions a tenant with a place for its data.
    *
-   * From then on, Access Desk takes the work of its organization. Preparing a
-   * tenant again changes nothing.
+   * Creates the tables of the tenant in the database of its organization, and
+   * checks them against the model. Provisioning a tenant again changes nothing.
    *
-   * @param tenant The ID of the tenant.
+   * @param tenant The tenant, as the framework names it.
    * @throws TenantDatabaseMissingError if the organization has no database yet.
-   * @throws Error if the storage could not be prepared just now.
+   * @throws Error if the tenant could not be provisioned just now.
    */
-  prepare(tenant: TenantId): Promise<void>;
+  provision(tenant: TenantId): Promise<void>;
 }
 
 /** The organization of a tenant has no database yet. */
@@ -34,13 +36,11 @@ export class TenantDatabaseMissingError extends Error {
   override readonly name = "TenantDatabaseMissingError";
 
   /**
-   * @param tenant The ID of the tenant.
+   * @param tenant The tenant, as the framework names it.
    * @param options The cause of the error.
    */
   constructor(tenant: TenantId, options?: ErrorOptions) {
-    super(
-      `The database of organization ${tenant.organization?.value ?? ""} does not exist.`,
-      options,
-    );
+    const organization = tenant.kind.case === "value" ? tenant.kind.value : "";
+    super(`The database of organization ${organization} does not exist.`, options);
   }
 }

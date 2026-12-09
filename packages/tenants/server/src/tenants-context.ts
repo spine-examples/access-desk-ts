@@ -15,19 +15,31 @@
 import "../generated/spine-bootstrap.js";
 import {
   BoundedContext,
+  PersistentTenantIndex,
   type BoundedContextBuilder,
   type StandSubscriptionRegistry,
+  type TenantIndex,
 } from "@spine-event-engine/server";
+import { StorageGroup, type StorageFactory } from "@spine-event-engine/storage";
 import { TenantAggregate } from "./tenant/tenant-aggregate.js";
-import type { TenantStorage } from "./tenant/tenant-storage.js";
-import { TenantViewProjection } from "./tenant/tenant-view-projection.js";
+import type { TenantProvisioning } from "./tenant/tenant-provisioning.js";
 
 /** The settings the Tenants context is assembled with. */
 export interface TenantsContextOptions {
-  /** The storage each registered tenant keeps its data in. */
-  readonly storage: TenantStorage;
+  /** The storage of the application server, where the context keeps the tenant index. */
+  readonly storage: StorageFactory;
+  /** The provisioning of the registered tenants with a place for their data. */
+  readonly provisioning: TenantProvisioning;
   /** The store of the subscriptions to the context. */
   readonly subscriptions?: StandSubscriptionRegistry;
+}
+
+/** The Tenants bounded context, declared for an application to build, with its tenant index. */
+export interface DeclaredTenantsContext {
+  /** The declaration of the context. */
+  readonly context: BoundedContextBuilder;
+  /** The tenant index the context lists each registered tenant in. */
+  readonly index: TenantIndex;
 }
 
 /**
@@ -35,24 +47,27 @@ export interface TenantsContextOptions {
  * Desk serves.
  *
  * It is single-tenant itself, and registers the tenants the Resources bounded
- * context works in.
+ * context works in. It lists each tenant it registers in the tenant index of
+ * the application.
  */
 export const TenantsContext = {
   /**
-   * Declares the context, for an application to build.
+   * Declares the context, for an application to build, and opens its tenant index.
    *
    * @param options The settings to assemble the context with.
-   * @returns The declaration of the Tenants bounded context.
+   * @returns The declaration of the Tenants bounded context, with its tenant index.
    */
-  create(options: TenantsContextOptions): BoundedContextBuilder {
-    const context = BoundedContext.singleTenant("Tenants")
-      .add(TenantAggregate, {
-        onCreate: (entity) => new TenantAggregate(entity, options.storage),
-      })
-      .add(TenantViewProjection);
+  async create(options: TenantsContextOptions): Promise<DeclaredTenantsContext> {
+    const index = await PersistentTenantIndex.create({
+      storageFactory: options.storage,
+      group: new StorageGroup("accessdesk_tenants_index"),
+    });
+    const context = BoundedContext.singleTenant("Tenants").add(TenantAggregate, {
+      onCreate: (entity) => new TenantAggregate(entity, options.provisioning, index),
+    });
     if (options.subscriptions !== undefined) {
       context.withSubscriptionRegistry(options.subscriptions);
     }
-    return context;
+    return { context, index };
   },
 };

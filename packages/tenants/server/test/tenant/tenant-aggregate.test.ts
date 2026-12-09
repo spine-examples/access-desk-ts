@@ -27,16 +27,21 @@ import {
   recordEvents,
   tenantsBlackBox,
 } from "../given/tenants-context.js";
-import { givenTenantStorage, organizationId, registerTenant } from "./given/tenant.js";
+import {
+  frameworkTenant,
+  givenTenantProvisioning,
+  organizationId,
+  registerTenant,
+} from "./given/tenant.js";
 
 beforeAll(loadTenantsContext, 30_000);
 afterEach(closeTenantsBlackBoxes);
 
 describe("TenantAggregate should", () => {
   describe("handle 'RegisterTenant', and", () => {
-    it("emit 'TenantRegistered', once the storage of the tenant is prepared", async () => {
-      const storage = givenTenantStorage();
-      const box = await tenantsBlackBox(storage);
+    it("emit 'TenantRegistered', once the tenant is provisioned and the tenant index lists it", async () => {
+      const provisioning = givenTenantProvisioning();
+      const { box, index } = await tenantsBlackBox(provisioning);
       const scope = box.onBehalfOf(actor);
       const registered = await recordEvents(scope, TenantRegisteredSchema);
 
@@ -45,13 +50,14 @@ describe("TenantAggregate should", () => {
       const event = await registered.waitFor(box);
       expect(event.id?.organization?.value).toBe(organizationId);
       expect(event.whenRegistered).toBeDefined();
-      expect(storage.prepared).toEqual([organizationId]);
+      expect(provisioning.provisioned).toEqual([organizationId]);
+      expect(await index.all()).toEqual([frameworkTenant()]);
       await registered.cancel();
     });
 
     it("reject registering the tenant again with 'TenantAlreadyRegistered'", async () => {
-      const storage = givenTenantStorage();
-      const box = await tenantsBlackBox(storage);
+      const provisioning = givenTenantProvisioning();
+      const { box, index } = await tenantsBlackBox(provisioning);
       const scope = box.onBehalfOf(actor);
       const registered = await recordEvents(scope, TenantRegisteredSchema);
       await registerTenant(scope);
@@ -62,27 +68,30 @@ describe("TenantAggregate should", () => {
       );
 
       expect(rejection.id?.organization?.value).toBe(organizationId);
-      expect(storage.prepared).toEqual([organizationId]);
+      expect(provisioning.provisioned).toEqual([organizationId]);
+      expect(await index.all()).toEqual([frameworkTenant()]);
       await registered.cancel();
     });
 
     it("reject a tenant whose organization has no database with 'TenantDatabaseMissing', and register it once the database exists", async () => {
-      const storage = givenTenantStorage(organizationId);
-      const box = await tenantsBlackBox(storage);
+      const provisioning = givenTenantProvisioning(organizationId);
+      const { box, index } = await tenantsBlackBox(provisioning);
       const scope = box.onBehalfOf(actor);
 
       const rejection = await expectRejection(box, scope, TenantDatabaseMissingSchema, () =>
         registerTenant(scope),
       );
       expect(rejection.id?.organization?.value).toBe(organizationId);
-      expect(storage.prepared).toEqual([]);
+      expect(provisioning.provisioned).toEqual([]);
+      expect(await index.contains(frameworkTenant())).toBe(false);
 
-      storage.createDatabase(organizationId);
+      provisioning.createDatabase(organizationId);
       const registered = await recordEvents(scope, TenantRegisteredSchema);
       await registerTenant(scope);
 
       expect((await registered.waitFor(box)).id?.organization?.value).toBe(organizationId);
-      expect(storage.prepared).toEqual([organizationId]);
+      expect(provisioning.provisioned).toEqual([organizationId]);
+      expect(await index.contains(frameworkTenant())).toBe(true);
       await registered.cancel();
     });
   });

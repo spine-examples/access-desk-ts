@@ -13,5 +13,12 @@
  */
 
 /** The Tenants bounded context keeps the tenant of each organization Access Desk serves. */
-export { TenantsContext, type TenantsContextOptions } from "./tenants-context.js";
-export { TenantDatabaseMissingError, type TenantStorage } from "./tenant/tenant-storage.js";
+export {
+  TenantsContext,
+  type DeclaredTenantsContext,
+  type TenantsContextOptions,
+} from "./tenants-context.js";
+export {
+  TenantDatabaseMissingError,
+  type TenantProvisioning,
+} from "./tenant/tenant-provisioning.js";

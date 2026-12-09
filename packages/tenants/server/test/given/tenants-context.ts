@@ -12,13 +12,10 @@
  * and limitations under the License.
  */
 
-import { create, type Message, type MessageShape } from "@bufbuild/protobuf";
-import type { GenMessage } from "@bufbuild/protobuf/codegenv2";
-import { AnyPacker, TypeUrls } from "@spine-event-engine/core";
-import { SignalMetadata } from "@spine-event-engine/server";
+import { create } from "@bufbuild/protobuf";
+import { SignalMetadata, type TenantIndex } from "@spine-event-engine/server";
 import { type ActorContext, UserIdSchema } from "@spine-event-engine/proto";
-import { QueryIdSchema, QuerySchema, TargetSchema } from "@spine-event-engine/proto/client";
-import { BlackBox, type BlackBoxScope } from "@spine-event-engine/testing";
+import { BlackBox } from "@spine-event-engine/testing";
 import { TestStorages, type TestStorage } from "@access-desk/testing/storage";
 import { EventRecording } from "@access-desk/testing/event-recording";
 
@@ -40,7 +37,7 @@ export const { expectRejection, recordEvents } = EventRecording.of(testActorCont
 // Imported from compiled output: vitest cannot execute the handler classes'
 // standard decorators from raw TypeScript source.
 type TenantsModule = typeof import("../../dist/src/index.js");
-type TenantStorage = import("../../dist/src/index.js").TenantStorage;
+type TenantProvisioning = import("../../dist/src/index.js").TenantProvisioning;
 let tenants: TenantsModule | undefined;
 
 /** Loads the compiled Tenants context once, for a suite's `beforeAll`. */
@@ -56,27 +53,36 @@ export function tenantsModule(): TenantsModule {
   return tenants;
 }
 
+/** A Tenants BlackBox, with the tenant index its context lists the tenants in. */
+export interface TenantsBox {
+  readonly box: BlackBox;
+  readonly index: TenantIndex;
+}
+
+const ownedIndexes = new Set<TenantIndex>();
 const ownedBlackBoxes = new Set<BlackBox>();
 const ownedStorages = new Set<TestStorage>();
 
 /**
- * Starts one Tenants BlackBox over the storage of the tenants a test stands
- * in for.
+ * Starts one Tenants BlackBox over the provisioning of the tenants a test
+ * stands in for, with the tenant index of the context in the storage of the box.
  *
  * Every box is tracked so a suite's `afterEach` can close them with
- * {@link closeTenantsBlackBoxes}. So is the storage it keeps its data in.
+ * {@link closeTenantsBlackBoxes}. So are its index and the storage it keeps
+ * its data in.
  */
-export async function tenantsBlackBox(tenantStorage: TenantStorage): Promise<BlackBox> {
+export async function tenantsBlackBox(provisioning: TenantProvisioning): Promise<TenantsBox> {
   const kept = await TestStorages.singleTenant(typeRegistry);
   ownedStorages.add(kept);
-  const context = tenantsModule().TenantsContext.create({ storage: tenantStorage });
-  const box = await BlackBox.from(context, {
-    storageFactory: await kept.open(),
-    timeoutMs: 20_000,
-    intervalMs: 20,
+  const storageFactory = await kept.open();
+  const { context, index } = await tenantsModule().TenantsContext.create({
+    storage: storageFactory,
+    provisioning,
   });
+  ownedIndexes.add(index);
+  const box = await BlackBox.from(context, { storageFactory, timeoutMs: 20_000, intervalMs: 20 });
   ownedBlackBoxes.add(box);
-  return box;
+  return { box, index };
 }
 
 /**
@@ -84,33 +90,10 @@ export async function tenantsBlackBox(tenantStorage: TenantStorage): Promise<Bla
  * and deletes the data they kept.
  */
 export async function closeTenantsBlackBoxes(): Promise<void> {
+  await Promise.all([...ownedIndexes].map((index) => index.close()));
+  ownedIndexes.clear();
   await Promise.all([...ownedBlackBoxes].map((box) => box.close()));
   ownedBlackBoxes.clear();
   await Promise.all([...ownedStorages].map((storage) => storage.drop()));
   ownedStorages.clear();
-}
-
-/** Reads every current state of one projection type through the public client. */
-export async function readAll<Schema extends GenMessage<Message>>(
-  scope: BlackBoxScope,
-  schema: Schema,
-  queryId: string,
-): Promise<MessageShape<Schema>[]> {
-  const response = await scope.send(
-    create(QuerySchema, {
-      id: create(QueryIdSchema, { value: queryId }),
-      target: create(TargetSchema, {
-        type: TypeUrls.derive(schema),
-        criterion: { case: "includeAll", value: true },
-      }),
-      context: testActorContext(),
-    }),
-  );
-  return response.message.map(({ state }) => {
-    const value = state === undefined ? undefined : AnyPacker.tryUnpack(state, schema);
-    if (value === undefined) {
-      throw new Error(`Expected a ${schema.typeName} query state.`);
-    }
-    return value;
-  });
 }
