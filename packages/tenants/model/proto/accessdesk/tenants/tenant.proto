@@ -16,9 +16,7 @@ syntax = "proto3";
 
 package accessdesk.tenants;
 
-import "google/protobuf/timestamp.proto";
 import "accessdesk/tenants/identifiers.proto";
-import "spine/core/tenant_id.proto";
 import "spine/options.proto";
 
 option (type_url_prefix) = "type.accessdesk";
@@ -32,15 +30,4 @@ message Tenant {
 
     // The ID of the tenant.
     accessdesk.tenants.TenantId id = 1 [(validate) = true];
-}
-
-// A tenant in the tenant index, the list of the tenants the application server
-// takes messages in.
-message TenantIndexEntry {
-
-    // The tenant, as the framework names it.
-    spine.core.TenantId id = 1 [(required) = true];
-
-    // The time the tenant entered the index.
-    google.protobuf.Timestamp when_entered = 2 [(required) = true];
 }
