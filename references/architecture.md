@@ -66,9 +66,10 @@ The contexts exchange no events. The one cross-context step is the Resources
 bounded context asking the Identity bounded context to claim the person an
 organization registers as a member. It sends a command there through a client
 of the application server, and waits for the person, as the membership flow
-below describes. The Tenants bounded context registers the tenants the
-Resources bounded context takes work in, through the tenant index of the
-application, not through messages. The Identity and Tenants bounded contexts
+below describes. The Tenants bounded context keeps the tenant index of the
+application in a table of its own, and lists there each tenant it registers.
+The Resources bounded context takes work only in a listed tenant, so no
+message passes between the two. The Identity and Tenants bounded contexts
 depend on no other. Shared
 packages may contain wire contracts and value types, but never another
 context's behavior or mutable state. A context that sends another a command
@@ -218,8 +219,8 @@ organization's database is created by hand, before the first stage.
    `RegisterTenant` with the organization's identifier, in a request that
    names no organization. The `Tenant` aggregate of the Tenants bounded
    context creates the tenant's tables in the organization's database, checks
-   them against the model, and adds the tenant to the tenant index in the
-   shared database. Every worker of a
+   them against the model, and lists the tenant in the tenant index, a table
+   of the Tenants bounded context in the shared database. Every worker of a
    running application server takes the tenant's messages from then on, with
    no restart. A tenant is registered once. When the organization has no
    database yet, the registration is rejected with `TenantDatabaseMissing`.

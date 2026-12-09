@@ -94,8 +94,9 @@ database name to 63 characters, so the model limits an identifier to 42
 lower-case Latin letters, digits, `-`, and `_`.
 
 The application server works only with the organizations whose tenants are
-registered in the tenant index in `accessdesk_server`, and rejects requests for
-any other. The tenant index is the one list of tenants. The server finds the
+listed in the tenant index, and rejects requests for any other. The Tenants
+bounded context keeps the index in a table of its own in `accessdesk_server`,
+and it is the one list of tenants. The server finds the
 database of a registered tenant by its identifier when it first needs it. The
 application administrator registers a tenant while the server runs, as [Setting up an organization](#setting-up-an-organization)
 describes.
@@ -192,7 +193,8 @@ administrator's, who signs in with Google under an address
    any client sends in a request that names no organization. The web client
    has no page for it. The application server creates the tables of the
    tenant in the organization's database, checks them against the model, and
-   adds the tenant to the tenant index, while it runs. The registration ends
+   the Tenants bounded context lists the tenant in its tenant index, while the
+   server runs. The registration ends
    with `TenantRegistered`, or is rejected with `TenantAlreadyRegistered`, or
    with `TenantDatabaseMissing` when the database is not there yet.
 
@@ -449,7 +451,6 @@ request names, and registers tenants in a request that names no organization.
 | Subscription to how those two end                                   | An application administrator, in the organization the request names.       |
 | `RegisterTenant`                                                    | An application administrator, in a request that names no organization.     |
 | Subscription to how registering a tenant ends                       | An application administrator, in a request that names no organization.     |
-| Query on `TenantView`                                               | An application administrator, in a request that names no organization.     |
 
 ### What a member may read
 
