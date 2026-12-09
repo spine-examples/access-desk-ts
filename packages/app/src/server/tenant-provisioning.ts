@@ -12,46 +12,36 @@
  * and limitations under the License.
  */
 
-import { create } from "@bufbuild/protobuf";
-import { TenantIdSchema } from "@spine-event-engine/proto";
 import type { Application } from "@spine-event-engine/server";
-import { TenantDatabaseMissingError, type TenantStorage } from "@access-desk/tenants-server";
+import { TenantDatabaseMissingError, type TenantProvisioning } from "@access-desk/tenants-server";
 
 /** The error code PostgreSQL returns when rejecting a connection to a non-existent database. */
 const MISSING_DATABASE = "3D000";
 
-/** The storage of the tenants of the running application. */
-export const ApplicationTenantStorage = {
+/** The provisioning of the tenants of the running application. */
+export const ApplicationTenantProvisioning = {
   /**
-   * Creates the storage of the tenants of an application.
+   * Creates the provisioning of the tenants of an application.
    *
-   * Preparing a tenant creates its tables in the organization's database,
-   * checks them against the model, and adds the tenant to the tenant index.
-   * Every worker of the application server takes the tenant's messages from
-   * then on.
+   * Provisioning a tenant creates its tables in the organization's database,
+   * and checks them against the model.
    *
    * @param application Returns the application, once it is built.
-   * @returns The storage of the tenants.
+   * @returns The provisioning of the tenants.
    */
-  of(application: () => Application): TenantStorage {
+  of(application: () => Application): TenantProvisioning {
     return {
-      prepare: async (tenantId) => {
-        const organization = tenantId.organization?.value;
-        if (organization === undefined) {
-          throw new Error("The tenant to prepare names no organization.");
-        }
-        const tenant = create(TenantIdSchema, { kind: { case: "value", value: organization } });
+      provision: async (tenant) => {
         const running = application();
         try {
           await running.createStorageStructures(tenant);
         } catch (error) {
           if (missingDatabase(error)) {
-            throw new TenantDatabaseMissingError(tenantId, { cause: error });
+            throw new TenantDatabaseMissingError(tenant, { cause: error });
           }
           throw error;
         }
         await running.checkStructureCompatibility(tenant);
-        await running.tenantIndex().keep(tenant);
       },
     };
   },

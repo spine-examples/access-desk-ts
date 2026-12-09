@@ -41,6 +41,7 @@ import {
   givenServer,
   givenServerStorage,
   organizationView,
+  tenant,
   type Hosted,
 } from "./given/hosted.js";
 import {
@@ -52,7 +53,7 @@ import {
   noahsFailedRegistrationIn,
   noahsMembership,
 } from "./given/person.js";
-import { registerTenant, tenantViewOf } from "./given/tenants.js";
+import { registerTenant } from "./given/tenants.js";
 
 let server: Hosted | undefined;
 afterEach(async () => {
@@ -81,7 +82,12 @@ describe("The assembled application should", () => {
 
     await registerTenant(hosted, initech);
 
-    expect((await tenantViewOf(hosted, initech))?.whenRegistered).toBeDefined();
+    expect(
+      await eventually(
+        () => hosted.tenantIndex.contains(tenant(initech)),
+        (listed) => listed,
+      ),
+    ).toBe(true);
     await givenOrganization(hosted, initech);
     expect((await organizationView(hosted, initech))?.name).toBe("initech");
   });

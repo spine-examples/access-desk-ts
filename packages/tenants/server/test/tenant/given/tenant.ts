@@ -13,52 +13,53 @@
  */
 
 import { create } from "@bufbuild/protobuf";
-import type { BlackBox, BlackBoxScope } from "@spine-event-engine/testing";
-import type { TenantId } from "@access-desk/tenants-model/generated/accessdesk/tenants/identifiers_pb.js";
+import { TenantIdSchema, type TenantId } from "@spine-event-engine/proto";
+import type { BlackBoxScope } from "@spine-event-engine/testing";
 import { RegisterTenantSchema } from "@access-desk/tenants-model/generated/accessdesk/tenants/commands_pb.js";
-import {
-  TenantViewSchema,
-  type TenantView,
-} from "@access-desk/tenants-model/generated/accessdesk/tenants/tenant_pb.js";
 
-import { readAll, tenantsModule } from "../../given/tenants-context.js";
+import { tenantsModule } from "../../given/tenants-context.js";
 
-type TenantStorage = import("../../../dist/src/index.js").TenantStorage;
+type TenantProvisioning = import("../../../dist/src/index.js").TenantProvisioning;
 
 /** The organization whose tenant the tests register, unless they name another. */
 export const organizationId = "initech";
 
-/** A stand-in for the storage of the tenants. */
-export interface StandInStorage extends TenantStorage {
-  /** The organizations whose tenants were prepared, as many times as they were. */
-  readonly prepared: readonly string[];
+/** A stand-in for the provisioning of the tenants. */
+export interface StandInProvisioning extends TenantProvisioning {
+  /** The organizations whose tenants were provisioned, as many times as they were. */
+  readonly provisioned: readonly string[];
   /** Creates the missing database of an organization. */
   createDatabase(organization: string): void;
 }
 
 /**
- * Stands in for the storage of the tenants.
+ * Stands in for the provisioning of the tenants.
  *
  * Every organization has a database, unless the test leaves it without one.
  */
-export function givenTenantStorage(...withoutDatabase: string[]): StandInStorage {
+export function givenTenantProvisioning(...withoutDatabase: string[]): StandInProvisioning {
   const missing = new Set(withoutDatabase);
-  const prepared: string[] = [];
+  const provisioned: string[] = [];
   return {
-    prepared,
+    provisioned,
     createDatabase: (organization) => {
       missing.delete(organization);
     },
-    prepare: (tenant: TenantId) => {
-      const organization = tenant.organization?.value ?? "";
+    provision: (tenant: TenantId) => {
+      const organization = tenant.kind.case === "value" ? tenant.kind.value : "";
       if (missing.has(organization)) {
         const { TenantDatabaseMissingError } = tenantsModule();
         return Promise.reject(new TenantDatabaseMissingError(tenant));
       }
-      prepared.push(organization);
+      provisioned.push(organization);
       return Promise.resolve();
     },
   };
+}
+
+/** Names the tenant of an organization the way the framework does. */
+export function frameworkTenant(organization: string = organizationId): TenantId {
+  return create(TenantIdSchema, { kind: { case: "value", value: organization } });
 }
 
 /** Posts `RegisterTenant` for the tenant of an organization. */
@@ -67,21 +68,4 @@ export function registerTenant(scope: BlackBoxScope, organization: string = orga
     RegisterTenantSchema,
     create(RegisterTenantSchema, { id: { organization: { value: organization } } }),
   );
-}
-
-/** Waits until the tenant of an organization is listed, and returns it. */
-export async function awaitTenantView(
-  box: BlackBox,
-  scope: BlackBoxScope,
-  organization: string = organizationId,
-): Promise<TenantView> {
-  const tenants = await box.eventually(
-    () => readAll(scope, TenantViewSchema, "query-tenant-view"),
-    (rows) => rows.some((view) => view.id?.organization?.value === organization),
-  );
-  const found = tenants.find((view) => view.id?.organization?.value === organization);
-  if (found === undefined) {
-    throw new Error(`The tenant of organization "${organization}" is not listed.`);
-  }
-  return found;
 }

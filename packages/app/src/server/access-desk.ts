@@ -23,13 +23,12 @@ import {
 import type { StorageFactory } from "@spine-event-engine/storage";
 import { IdentityContext } from "@access-desk/identity-server";
 import { ResourcesContext, type GoogleWorkspaceClient } from "@access-desk/resources-server";
-import { TenantsContext } from "@access-desk/tenants-server";
+import { TenantsContext, type DeclaredTenantsContext } from "@access-desk/tenants-server";
 import { typeRegistry } from "../../generated/model-registry.js";
 import { Closing } from "../closing.js";
 import { ReachedMemberships } from "./memberships.js";
 import { AccessDeskDeliveryStrategy } from "./delivery-strategy.js";
-import { AccessDeskTenantIndex } from "./tenant-index.js";
-import { ApplicationTenantStorage } from "./tenant-storage.js";
+import { ApplicationTenantProvisioning } from "./tenant-provisioning.js";
 
 /** The options the application is assembled with. */
 export interface AccessDeskOptions {
@@ -80,9 +79,10 @@ export const AccessDesk = {
    *
    * 1. Sets up the server environment over the storage. The messages go in
    *    the shards of `AccessDeskDeliveryStrategy`.
-   * 2. Opens the tenant index, kept in the shared database. The Resources
-   *    bounded context takes only what is given in a registered tenant, and
-   *    the Tenants bounded context registers the tenants.
+   * 2. Declares the Tenants bounded context, which opens its tenant index in
+   *    the shared database. The Tenants bounded context lists each tenant it
+   *    registers there, and the Resources bounded context takes only what is
+   *    given in a listed tenant.
    * 3. Builds the application with the three contexts. The framework creates
    *    the tables of every registered organization, and starts watching the
    *    subscriptions people hold.
@@ -108,25 +108,29 @@ export const AccessDesk = {
     } catch (error) {
       return abandon(error, [options.delivery, options.storage]);
     }
-    let tenantIndex: TenantIndex;
-    try {
-      tenantIndex = await AccessDeskTenantIndex.open(options.storage);
-    } catch (error) {
-      return abandon(error, [environment]);
-    }
-    const memberships = ReachedMemberships.through(options.server);
     let application: Application | undefined;
-    const tenantStorage = ApplicationTenantStorage.of(() => {
+    const provisioning = ApplicationTenantProvisioning.of(() => {
       if (application === undefined) {
         throw new Error("A tenant is registered before the application is built.");
       }
       return application;
     });
+    let tenants: DeclaredTenantsContext;
+    try {
+      tenants = await TenantsContext.create({
+        storage: options.storage,
+        provisioning,
+        subscriptions: new InMemorySubscriptionRegistry(),
+      });
+    } catch (error) {
+      return abandon(error, [environment]);
+    }
+    const memberships = ReachedMemberships.through(options.server);
     const builder = Application.newBuilder();
     try {
       application = await builder
         .setServerEnvironment(environment)
-        .setTenantIndex(tenantIndex)
+        .setTenantIndex(tenants.index)
         .add(IdentityContext.create({ subscriptions: new InMemorySubscriptionRegistry() }))
         .add(
           ResourcesContext.create({
@@ -135,15 +139,10 @@ export const AccessDesk = {
             subscriptions: new InMemorySubscriptionRegistry(),
           }),
         )
-        .add(
-          TenantsContext.create({
-            storage: tenantStorage,
-            subscriptions: new InMemorySubscriptionRegistry(),
-          }),
-        )
+        .add(tenants.context)
         .build();
     } catch (error) {
-      return abandon(error, [builder, tenantIndex, environment, memberships]);
+      return abandon(error, [builder, tenants.index, environment, memberships]);
     }
     return { application, memberships, tenantIndex: application.tenantIndex() };
   },

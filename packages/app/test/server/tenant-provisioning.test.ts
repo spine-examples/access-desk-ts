@@ -25,52 +25,48 @@ import {
   organizationView,
   tenant,
 } from "./given/hosted.js";
-import { keptTimes, refusalOf, tablesOf, tenantIdOf, tenantStorageOf } from "./given/tenants.js";
+import { refusalOf, tablesOf, tenantProvisioningOf } from "./given/tenants.js";
 
 afterEach(closeOpened);
 
-describe("The storage of the tenants should", () => {
-  it("create the tables of the organization, and let the running application server take it, once or again", async () => {
+describe("The provisioning of the tenants should", () => {
+  it("create the tables of the organization, once or again, and leave listing the tenant to the Tenants bounded context", async () => {
     const server = await givenRunningServer();
     await givenDatabaseOf(server.storage, "initech");
     const initech = create(OrganizationIdSchema, { value: "initech" });
-    const storage = await tenantStorageOf(server);
+    const provisioning = await tenantProvisioningOf(server);
 
-    await storage.prepare(tenantIdOf(initech));
-    await storage.prepare(tenantIdOf(initech));
+    await provisioning.provision(tenant(initech));
+    await provisioning.provision(tenant(initech));
 
     expect(await tablesOf(server.storage, "initech")).toBeGreaterThan(0);
-    expect(await server.tenantIndex.contains(tenant(initech))).toBe(true);
-    expect(await keptTimes(server.tenantIndex, "initech")).toBe(1);
-    await givenOrganization(server, initech);
-    expect((await organizationView(server, initech))?.name).toBe("initech");
+    expect(await server.tenantIndex.contains(tenant(initech))).toBe(false);
   });
 
-  it("change nothing when the tenant is prepared again", async () => {
+  it("change nothing when the tenant is provisioned again", async () => {
     const server = await givenRunningServer();
     await givenDatabaseOf(server.storage, "initech");
     const initech = create(OrganizationIdSchema, { value: "initech" });
-    const storage = await tenantStorageOf(server);
-    await storage.prepare(tenantIdOf(initech));
+    const provisioning = await tenantProvisioningOf(server);
+    await provisioning.provision(tenant(initech));
+    await server.tenantIndex.keep(tenant(initech));
     await givenOrganization(server, initech);
     const tables = await tablesOf(server.storage, "initech");
 
-    await storage.prepare(tenantIdOf(initech));
+    await provisioning.provision(tenant(initech));
 
     expect(await tablesOf(server.storage, "initech")).toBe(tables);
-    expect(await keptTimes(server.tenantIndex, "initech")).toBe(1);
     expect((await organizationView(server, initech))?.name).toBe("initech");
   });
 
-  it("fail with `TenantDatabaseMissingError`, and keep no tenant, when the organization has no database", async () => {
+  it("fail with `TenantDatabaseMissingError` when the organization has no database", async () => {
     const server = await givenRunningServer();
     const initech = create(OrganizationIdSchema, { value: "initech" });
-    const storage = await tenantStorageOf(server);
+    const provisioning = await tenantProvisioningOf(server);
 
-    const failure = await refusalOf(storage.prepare(tenantIdOf(initech)));
+    const failure = await refusalOf(provisioning.provision(tenant(initech)));
 
     expect(failure).toBeInstanceOf(TenantDatabaseMissingError);
     expect(failure?.message).toMatch(/initech does not exist/);
-    expect(await server.tenantIndex.contains(tenant(initech))).toBe(false);
   });
 });

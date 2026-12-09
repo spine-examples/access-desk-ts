@@ -41,6 +41,7 @@ import { closeAfterTest } from "./closing.js";
 // Imported from compiled output, like the contexts it assembles: vitest cannot
 // execute the handler classes' standard decorators from raw TypeScript source.
 type AppModule = typeof import("../../../dist/src/index.js");
+type Assembled = Awaited<ReturnType<AppModule["AccessDesk"]["assemble"]>>;
 type ServerDatabases = import("../../../dist/src/index.js").ServerDatabases;
 
 /**
@@ -49,7 +50,7 @@ type ServerDatabases = import("../../../dist/src/index.js").ServerDatabases;
  * The server keeps only these, as only these are registered, and refuses
  * everything given in any other organization.
  */
-const ORGANIZATIONS = ["acme", "globex"] as const;
+export const ORGANIZATIONS = ["acme", "globex"] as const;
 
 /** A running application server and its contexts, owned by a test. */
 export interface Hosted {
@@ -128,35 +129,33 @@ export function tenant(organization: OrganizationId) {
   return create(TenantIdSchema, { kind: { case: "value", value: organization.value } });
 }
 
+/** Creates the databases of the test organizations, unless they exist already. */
+async function givenDatabasesOfOrganizations(storage: ServerStorage): Promise<void> {
+  for (const organization of ORGANIZATIONS) {
+    await givenDatabaseOf(storage, organization);
+  }
+}
+
 /**
- * Creates the databases of the test organizations and registers their tenants
- * before the server starts.
+ * Provisions the tenants of the test organizations and lists them in the
+ * tenant index of an assembled application, as registering them does.
  */
-async function givenTenantsRegistered(storage: ServerStorage): Promise<void> {
-  const app: AppModule = await import("../../../dist/src/index.js");
-  const factory = await app.Storage.openServer(storage.settings);
-  try {
-    const index = await app.AccessDeskTenantIndex.open(factory);
-    try {
-      for (const organization of ORGANIZATIONS) {
-        await givenDatabaseOf(storage, organization);
-        await index.keep(create(TenantIdSchema, { kind: { case: "value", value: organization } }));
-      }
-    } finally {
-      await index.close();
-    }
-  } finally {
-    await factory.close();
+async function givenTenantsListed(app: AppModule, assembled: Assembled): Promise<void> {
+  const provisioning = app.ApplicationTenantProvisioning.of(() => assembled.application);
+  for (const organization of ORGANIZATIONS) {
+    const tenant = create(TenantIdSchema, { kind: { case: "value", value: organization } });
+    await provisioning.provision(tenant);
+    await assembled.tenantIndex.keep(tenant);
   }
 }
 
 /**
  * Creates the storage of an application server, with the databases of the
- * organizations the tests work in, and registers their tenants.
+ * organizations the tests work in.
  */
-export async function givenStorageWithTenants(): Promise<ServerStorage> {
+export async function givenStorageWithDatabases(): Promise<ServerStorage> {
   const storage = await givenServerStorage();
-  await givenTenantsRegistered(storage);
+  await givenDatabasesOfOrganizations(storage);
   return storage;
 }
 
@@ -169,7 +168,7 @@ const NO_GOOGLE: GoogleWorkspaceClient = {
  * Starts the application contexts on a free port, without creating an organization.
  *
  * The server keeps the organizations the tests work in, registered before it
- * starts, and its data in the storage of the run.
+ * listens, and its data in the storage of the run.
  */
 export async function givenServer(
   storage?: ServerStorage,
@@ -177,13 +176,14 @@ export async function givenServer(
 ): Promise<Hosted> {
   const app: AppModule = await import("../../../dist/src/index.js");
   const kept = storage ?? (await givenServerStorage());
-  await givenTenantsRegistered(kept);
+  await givenDatabasesOfOrganizations(kept);
   let url = "";
   const assembled = await app.AccessDesk.assemble({
     server: () => url,
     storage: await app.Storage.openServer(kept.settings),
     googleWorkspaceClient: googleWorkspaceClient ?? NO_GOOGLE,
   });
+  await givenTenantsListed(app, assembled);
   const server = await Server.atPort(0, {
     services: { readerAdmission: "trusted-network" },
     resources: [assembled.memberships],
