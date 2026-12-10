@@ -22,6 +22,14 @@ import "spine/options.proto";
 
 option (type_url_prefix) = "type.accessdesk";
 
+// The access an organization administrator granted at Google to read the
+// organization's Google Workspace.
+message GoogleWorkspaceAccess {
+
+    // The access token Google issued to the organization administrator.
+    string access_token = 1 [(required) = true];
+}
+
 // An organization's Google Workspace as its import reads it.
 message GoogleWorkspace {
 
@@ -185,28 +193,4 @@ message GoogleWorkspace {
             ORGANIZER = 5;
         }
     }
-}
-
-// The reason an organization's import could not read its Google Workspace.
-enum GoogleWorkspaceReadingFailure {
-
-    // The unset reason.
-    GWRF_UNSPECIFIED = 0;
-
-    // Google did not let the account read the users, groups, or shared drives
-    // of the Workspace.
-    NOT_PERMITTED = 1;
-
-    // The access the organization administrator granted at Google expired or
-    // was revoked before the Workspace was read.
-    AUTHORIZATION_ENDED = 2;
-
-    // Reading the Workspace took longer than an import waits.
-    TOO_LONG = 3;
-
-    // Google kept failing to answer, or kept refusing for being asked too often.
-    GOOGLE_UNAVAILABLE = 4;
-
-    // Google answered in a way the import does not expect.
-    UNEXPECTED_ANSWER = 5;
 }

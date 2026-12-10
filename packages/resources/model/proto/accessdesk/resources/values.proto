@@ -17,6 +17,7 @@ syntax = "proto3";
 package accessdesk.resources;
 
 import "google/protobuf/timestamp.proto";
+import "accessdesk/resources/google_workspace.proto";
 import "accessdesk/resources/identifiers.proto";
 import "accessdesk/identity/identifiers.proto";
 import "accessdesk/identity/values.proto";
@@ -219,6 +220,20 @@ message AccessRequestSnapshot {
     }
 }
 
+// The outside system an organization is imported from, with the access an
+// organization administrator granted at it.
+message OrganizationSource {
+
+    // The kind of the outside system, with the access granted there.
+    oneof kind {
+        option (choice).required = true;
+
+        // The organization's Google Workspace, with the access granted at
+        // Google to read it.
+        GoogleWorkspaceAccess google_workspace = 1;
+    }
+}
+
 // An organization as its source describes it.
 message ImportedOrganization {
 
@@ -311,6 +326,30 @@ enum ImportService {
     IS_UNSPECIFIED = 0;
 
     GOOGLE_WORKSPACE = 1;
+}
+
+// The reason the outside system an organization is imported from could not be
+// read.
+enum OrganizationSourceReadingFailure {
+    OSRF_UNSPECIFIED = 0;
+
+    // The outside system did not let the account read the organization's
+    // people or resources.
+    NOT_PERMITTED = 1;
+
+    // The access the organization administrator granted at the outside system
+    // expired or was revoked before the organization was read.
+    AUTHORIZATION_ENDED = 2;
+
+    // Reading the organization took longer than an import waits.
+    TOO_LONG = 3;
+
+    // The outside system kept failing to answer, or kept refusing for being
+    // asked too often.
+    UNAVAILABLE = 4;
+
+    // The outside system answered in a way the import does not expect.
+    UNEXPECTED_ANSWER = 5;
 }
 
 // The progress of an item of an organization's import.
