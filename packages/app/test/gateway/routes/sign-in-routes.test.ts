@@ -14,7 +14,6 @@
 
 import { describe, expect, it } from "vitest";
 import { TestStorages } from "@access-desk/testing/storage";
-import { typeRegistry } from "../../../generated/model-registry.js";
 import type { AccessDesk } from "../../../src/gateway/access-desk.js";
 import { routing } from "../../../src/gateway/routes/route.js";
 import { signInRoutes } from "../../../src/gateway/routes/sign-in-routes.js";
@@ -22,7 +21,7 @@ import { givenSessions } from "../given/sessions.js";
 
 describe("Gateway sign-in routes should", () => {
   it("offer only the options route when no outside provider is configured", async () => {
-    const storage = await TestStorages.singleTenant(typeRegistry);
+    const storage = await TestStorages.singleTenant();
     const factory = await storage.open();
     const sessions = givenSessions();
     try {

@@ -17,3 +17,14 @@
  * context assembly.
  */
 export { ResourcesContext, type ResourcesContextOptions } from "./resources-context.js";
+export type { Memberships } from "./organization/memberships.js";
+export {
+  OrganizationSourceReadingError,
+  type OrganizationSourceReader,
+} from "./organization/import/organization-source-reader.js";
+export { GoogleWorkspaceReader } from "./organization/import/google/google-workspace-reader.js";
+export {
+  RemoteGoogleWorkspaceClient,
+  type RemoteGoogleWorkspaceClientOptions,
+  type GoogleWorkspaceClient,
+} from "./organization/import/google/google-workspace-client.js";

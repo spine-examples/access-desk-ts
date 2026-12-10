@@ -19,7 +19,7 @@ import {
   MembershipIdSchema,
   OrganizationIdSchema,
 } from "@access-desk/identity-model/generated/accessdesk/identity/identifiers_pb.js";
-import { AddMemberSchema } from "@access-desk/identity-model/generated/accessdesk/identity/membership/commands_pb.js";
+import { RegisterMemberSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/member_registration_commands_pb.js";
 import { MembershipViewSchema } from "@access-desk/identity-model/generated/accessdesk/identity/membership/membership_pb.js";
 import { OrganizationRole } from "@access-desk/identity-model/generated/accessdesk/identity/values_pb.js";
 import { OrganizationViewSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/organization_pb.js";
@@ -40,17 +40,24 @@ describe("The application server should", () => {
   it("add a person to an organization while the workers share the delivery server", async () => {
     const connection = await givenApplicationServer();
     const { ServerRequests }: ClientModule = await import("../../dist/src/server/client.js");
-    const acme = create(OrganizationIdSchema, { uuid: "acme" });
+    const acme = create(OrganizationIdSchema, { value: "acme" });
     await givenOrganization(connection, acme);
     const noah = create(MembershipIdSchema, {
       emailAddress: create(EmailAddressSchema, { value: "noah@acme.example" }),
     });
 
     const identity = connection.in().onBehalfOf("access-desk");
-    await identity.post(
-      AddMemberSchema,
-      create(AddMemberSchema, { id: noah, organization: acme, role: OrganizationRole.MEMBER }),
-    );
+    await connection
+      .in(acme)
+      .onBehalfOf("access-desk")
+      .post(
+        RegisterMemberSchema,
+        create(RegisterMemberSchema, {
+          id: { emailAddress: noah.emailAddress },
+          organization: acme,
+          role: OrganizationRole.MEMBER,
+        }),
+      );
 
     const membership = await eventually(
       () => ServerRequests.readById(identity, MembershipViewSchema, MembershipIdSchema, noah),

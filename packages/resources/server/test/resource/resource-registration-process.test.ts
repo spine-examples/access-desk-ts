@@ -13,7 +13,7 @@
  */
 
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { eventRecording } from "../given/event-recording.js";
+import { EventRecording } from "@access-desk/testing/event-recording";
 
 import { ResourceAddedSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/events_pb.js";
 import { ResourceCreatedSchema } from "@access-desk/resources-model/generated/accessdesk/resources/resource/events_pb.js";
@@ -22,6 +22,7 @@ import {
   ResourceRegistrationFailedSchema,
   ResourceRegistrationRequestedSchema,
 } from "@access-desk/resources-model/generated/accessdesk/resources/resource/resource_registration_events_pb.js";
+import { ResourceRegistrationFailure } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 import { OrganizationResourceNameAlreadyUsedSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/rejections_pb.js";
 
 import {
@@ -35,7 +36,7 @@ import {
 import { awaitOrganizationView, createOrganization } from "../organization/given/organization.js";
 import { awaitCatalogItem, registerResource } from "./given/resource.js";
 
-const { expectRejection, recordEvents } = eventRecording(testActorContext);
+const { expectRejection, recordEvents } = EventRecording.of(testActorContext);
 
 // The process manager is NONE-visibility, so each handler is observed through
 // the domain facts and projections it produces.
@@ -71,7 +72,46 @@ describe("ResourceRegistrationProcessManager should", () => {
         await expectRejection(box, scope, OrganizationResourceNameAlreadyUsedSchema, () =>
           registerResource(scope, "payroll-2", "payroll"),
         );
-        expect((await failed.waitFor(box)).id?.uuid).toBe("payroll-2");
+        expect(await failed.waitFor(box)).toMatchObject({
+          id: { uuid: "payroll-2" },
+          reason: ResourceRegistrationFailure.NAME_ALREADY_USED,
+        });
+      } finally {
+        await failed.cancel();
+      }
+    });
+
+    it("refuse a resource whose longest access is shorter than a minute", async () => {
+      const box = await resourcesBlackBox();
+      const scope = box.onBehalfOf(actor);
+      expect((await createOrganization(scope)).kind).toBe("ok");
+
+      const posted = await registerResource(scope, "payroll", "payroll", {
+        maximumDuration: { seconds: 59n },
+      });
+
+      expect(posted.kind).toBe("error");
+    });
+  });
+
+  describe("handle 'RegisterResource' for a resource registered already, and", () => {
+    it("emit 'ResourceRegistrationFailed', as the resource exists already", async () => {
+      const box = await resourcesBlackBox();
+      const scope = box.onBehalfOf(actor);
+      expect((await createOrganization(scope)).kind).toBe("ok");
+      const registered = await recordEvents(scope, ResourceRegisteredSchema);
+      expect((await registerResource(scope, "payroll")).kind).toBe("ok");
+      await registered.waitFor(box);
+      await registered.cancel();
+
+      const failed = await recordEvents(scope, ResourceRegistrationFailedSchema);
+      try {
+        expect((await registerResource(scope, "payroll", "Payroll again")).kind).toBe("ok");
+        expect(await failed.waitFor(box)).toMatchObject({
+          id: { uuid: "payroll" },
+          organization: { value: organizationId },
+          reason: ResourceRegistrationFailure.RESOURCE_ALREADY_EXISTS,
+        });
       } finally {
         await failed.cancel();
       }
@@ -105,7 +145,7 @@ describe("ResourceRegistrationProcessManager should", () => {
       try {
         expect((await registerResource(scope, "payroll")).kind).toBe("ok");
         expect(await added.waitFor(box)).toMatchObject({
-          organizationId: { uuid: organizationId },
+          id: { value: organizationId },
           resourceId: { uuid: "payroll" },
           name: "payroll",
         });

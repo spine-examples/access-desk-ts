@@ -12,180 +12,104 @@
  * and limitations under the License.
  */
 
-import { create, type Message } from "@bufbuild/protobuf";
+import { create } from "@bufbuild/protobuf";
 import type { AuthenticatedPrincipal, IncomingRequest } from "@spine-event-engine/auth";
-import { AnyPacker, TypeUrls, type MessageSchema } from "@spine-event-engine/core";
-import { AppQuerySchema, Filter_Operator, TargetSchema } from "@spine-event-engine/proto/client";
-import { describe, expect, it, vi } from "vitest";
+import { TypeUrls } from "@spine-event-engine/core";
+import { Filter_Operator, TargetSchema } from "@spine-event-engine/proto/client";
+import { describe, expect, it } from "vitest";
 import { OrganizationRole } from "@access-desk/identity-model/generated/accessdesk/identity/values_pb.js";
-import { AddMemberSchema } from "@access-desk/identity-model/generated/accessdesk/identity/membership/commands_pb.js";
-import { MembershipViewSchema } from "@access-desk/identity-model/generated/accessdesk/identity/membership/membership_pb.js";
 import {
-  OrganizationIdSchema,
-  PersonIdSchema,
-} from "@access-desk/identity-model/generated/accessdesk/identity/identifiers_pb.js";
+  OrganizationSourceSchema,
+  type OrganizationSource,
+} from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
+import { RegisterMemberSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/member_registration_commands_pb.js";
+import { MemberRegisteredSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/member_registration_events_pb.js";
+import { OrganizationCreatedSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/events_pb.js";
+import {
+  ConfirmOrganizationImportSchema,
+  PrepareOrganizationImportSchema,
+  ReadOrganizationSourceSchema,
+} from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/commands_pb.js";
+import {
+  OrganizationImportPreparationFailedSchema,
+  OrganizationImportPreparationStartedSchema,
+} from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/events_pb.js";
+import {
+  OrganizationSourceReadingFailedSchema,
+  OrganizationAlreadyImportedSchema,
+} from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/rejections_pb.js";
+import { OrganizationImportSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/organization_import_pb.js";
+import { ClaimMemberSchema } from "@access-desk/identity-model/generated/accessdesk/identity/membership/commands_pb.js";
 import { AccessGrantViewSchema } from "@access-desk/resources-model/generated/accessdesk/resources/access/grant/resource_access_pb.js";
 import {
   AccessDecisionAssignmentSchema,
   AccessRequestViewSchema,
 } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/access_request_pb.js";
 import { AuditEntrySchema } from "@access-desk/resources-model/generated/accessdesk/resources/audit/audit_entry_pb.js";
-import { ResourceIdSchema } from "@access-desk/resources-model/generated/accessdesk/resources/identifiers_pb.js";
 import { ResourceCatalogItemSchema } from "@access-desk/resources-model/generated/accessdesk/resources/resource/resource_pb.js";
-import { AddOrganizationMemberSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/commands_pb.js";
+import {
+  AddMemberSchema,
+  CreateOrganizationSchema,
+} from "@access-desk/resources-model/generated/accessdesk/resources/organization/commands_pb.js";
 import { RegisterResourceSchema } from "@access-desk/resources-model/generated/accessdesk/resources/resource/resource_registration_commands_pb.js";
 import { OrganizationViewSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/organization_pb.js";
 import { CancelAccessRequestSchema } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/commands_pb.js";
 import { OpenResourceForRequestsSchema } from "@access-desk/resources-model/generated/accessdesk/resources/resource/commands_pb.js";
-import { OrganizationMemberSchema } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
+import { RegisterTenantSchema } from "@access-desk/tenants-model/generated/accessdesk/tenants/commands_pb.js";
+import { TenantRegisteredSchema } from "@access-desk/tenants-model/generated/accessdesk/tenants/events_pb.js";
+import {
+  TenantAlreadyRegisteredSchema,
+  TenantDatabaseMissingSchema,
+} from "@access-desk/tenants-model/generated/accessdesk/tenants/rejections_pb.js";
 import type { AccessDesk } from "../../src/gateway/access-desk.js";
 import { Policy } from "../../src/gateway/policy.js";
-
-const principal: AuthenticatedPrincipal = {
-  id: "person-1",
-  attributes: { email: "maya@example.com", name: "Maya", organization: "acme" },
-};
-
-function command(message: Message, messageType = ""): IncomingRequest {
-  return { kind: "command", message, messageType } as IncomingRequest;
-}
-
-/** An application query whose message is an empty one of a kind. */
-function appQuery(schema: MessageSchema): IncomingRequest {
-  return {
-    kind: "app-query",
-    query: create(AppQuerySchema, { message: AnyPacker.pack(schema, create(schema)) }),
-  } as IncomingRequest;
-}
-
-function target(schema: typeof MembershipViewSchema | typeof OrganizationViewSchema) {
-  return create(TargetSchema, {
-    type: TypeUrls.derive(schema),
-    criterion: { case: "includeAll", value: true },
-  });
-}
-
-/**
- * A request for the read models of one kind whose column equals a value.
- *
- * @param schema The kind of read model.
- * @param column The column the condition is put on.
- * @param value The value the column must have, packed as the request carries it.
- * @param operator How the column is compared with the value. Equality when left out.
- */
-function where(
-  schema: Parameters<typeof TypeUrls.derive>[0],
-  column: string,
-  value: ReturnType<typeof AnyPacker.pack>,
-  operator = Filter_Operator.EQUAL,
-) {
-  return create(TargetSchema, {
-    type: TypeUrls.derive(schema),
-    criterion: {
-      case: "filters",
-      value: { filter: [{ filter: [{ fieldPath: { fieldName: [column] }, value, operator }] }] },
-    },
-  });
-}
-
-/**
- * A request for the read models of one kind kept under the given identifiers.
- *
- * @param schema The kind of read model.
- * @param ids The identifiers, each packed as the request carries it.
- */
-function byId(
-  schema: Parameters<typeof TypeUrls.derive>[0],
-  ...ids: ReturnType<typeof AnyPacker.pack>[]
-) {
-  return create(TargetSchema, {
-    type: TypeUrls.derive(schema),
-    criterion: { case: "filters", value: { idFilter: { id: ids } } },
-  });
-}
-
-const me = AnyPacker.pack(PersonIdSchema, create(PersonIdSchema, { uuid: "person-1" }));
-const somebodyElse = AnyPacker.pack(PersonIdSchema, create(PersonIdSchema, { uuid: "person-2" }));
-const payroll = AnyPacker.pack(ResourceIdSchema, create(ResourceIdSchema, { uuid: "payroll" }));
-
-function desk(role: OrganizationRole = OrganizationRole.MEMBER) {
-  const member = vi
-    .fn()
-    .mockResolvedValue(create(OrganizationMemberSchema, { person: { uuid: "person-1" }, role }));
-  const manages = vi.fn().mockResolvedValue(true);
-  const requested = vi.fn().mockResolvedValue(true);
-  return { member, manages, requested };
-}
-
-describe("Gateway request classification should", () => {
-  it("route membership commands, queries, and subscriptions outside organizations", () => {
-    const memberships = target(MembershipViewSchema);
-    const organization = target(OrganizationViewSchema);
-
-    expect(
-      Policy.concernsNoOrganization(
-        command(create(AddMemberSchema), TypeUrls.derive(AddMemberSchema)),
-      ),
-    ).toBe(true);
-    expect(
-      Policy.concernsNoOrganization(
-        command(
-          create(OpenResourceForRequestsSchema),
-          TypeUrls.derive(OpenResourceForRequestsSchema),
-        ),
-      ),
-    ).toBe(false);
-    expect(
-      Policy.concernsNoOrganization({ kind: "query", target: memberships } as IncomingRequest),
-    ).toBe(true);
-    expect(
-      Policy.concernsNoOrganization({ kind: "subscribe", target: memberships } as IncomingRequest),
-    ).toBe(true);
-    expect(
-      Policy.concernsNoOrganization({ kind: "query", target: organization } as IncomingRequest),
-    ).toBe(false);
-    expect(Policy.concernsNoOrganization({ kind: "activate" } as IncomingRequest)).toBe(false);
-    expect(Policy.concernsNoOrganization({ kind: "cancel" } as IncomingRequest)).toBe(false);
-  });
-
-  it("route an application query by the kind of its message", () => {
-    expect(Policy.concernsNoOrganization(appQuery(AddMemberSchema))).toBe(true);
-    expect(Policy.concernsNoOrganization(appQuery(OpenResourceForRequestsSchema))).toBe(false);
-    expect(
-      Policy.concernsNoOrganization({
-        kind: "app-query",
-        query: create(AppQuerySchema),
-      } as IncomingRequest),
-    ).toBe(false);
-  });
-});
+import {
+  ADMINISTRATORS,
+  NOBODY,
+  appQuery,
+  applicationAdministrator,
+  byId,
+  command,
+  desk,
+  everythingOf,
+  googleWorkspace,
+  inOrganization,
+  me,
+  payroll,
+  principal,
+  readOrWatch,
+  somebodyElse,
+  subscription,
+  where,
+} from "./given/policy.js";
 
 describe("Gateway policy should", () => {
   it("refuse everything to a person who belongs to no organization", async () => {
     const application = desk(OrganizationRole.ADMINISTRATOR);
-    const authorize = Policy.authorization(application as unknown as AccessDesk);
+    const authorize = Policy.authorization(application as unknown as AccessDesk, NOBODY);
     const nowhere = { id: "person-1", attributes: { email: "maya@example.com", name: "Maya" } };
-    const adding = create(AddMemberSchema, {
+    const adding = create(RegisterMemberSchema, {
       id: { emailAddress: { value: "noah@example.com" } },
-      organization: { uuid: "acme" },
-      addedBy: { uuid: "person-1" },
+      organization: { value: "acme" },
+      registeredBy: { uuid: "person-1" },
     });
 
     expect(await authorize(nowhere, command(adding))).toBe(false);
     expect(application.member).not.toHaveBeenCalled();
   });
 
-  it("let an administrator add people only to their own organization, in their own name", async () => {
+  it("let an organization administrator add people only to their own organization, in their own name", async () => {
     const administrator = Policy.authorization(
       desk(OrganizationRole.ADMINISTRATOR) as unknown as AccessDesk,
+      NOBODY,
     );
-    const member = Policy.authorization(desk() as unknown as AccessDesk);
+    const member = Policy.authorization(desk() as unknown as AccessDesk, NOBODY);
     const addingTo = (organization: string, addedBy: string | null = "person-1") =>
       command(
-        create(AddMemberSchema, {
+        create(RegisterMemberSchema, {
           id: { emailAddress: { value: "noah@example.com" } },
-          organization: { uuid: organization },
-          ...(addedBy === null ? {} : { addedBy: { uuid: addedBy } }),
+          organization: { value: organization },
+          ...(addedBy === null ? {} : { registeredBy: { uuid: addedBy } }),
         }),
       );
 
@@ -195,12 +119,183 @@ describe("Gateway policy should", () => {
     // Not in the name of another person, nor with the field left empty.
     expect(await administrator(principal, addingTo("acme", "person-2"))).toBe(false);
     expect(await administrator(principal, addingTo("acme", null))).toBe(false);
+    // Nor as the import or the registration of the organization.
+    const asImport = command(
+      create(RegisterMemberSchema, {
+        id: { emailAddress: { value: "noah@example.com" } },
+        organization: { value: "acme" },
+        registeredBy: { uuid: "person-1" },
+        invoker: { case: "organizationImport", value: { value: "acme" } },
+      }),
+    );
+    expect(await administrator(principal, asImport)).toBe(false);
+  });
+
+  it("let an organization administrator confirm the import of only their own organization, in their own name", async () => {
+    const administrator = Policy.authorization(
+      desk(OrganizationRole.ADMINISTRATOR) as unknown as AccessDesk,
+      NOBODY,
+    );
+    const member = Policy.authorization(desk() as unknown as AccessDesk, NOBODY);
+    const confirming = (organization: string, confirmedBy = "person-1") =>
+      command(
+        create(ConfirmOrganizationImportSchema, {
+          id: { value: organization },
+          confirmedBy: { uuid: confirmedBy },
+        }),
+      );
+
+    expect(await administrator(principal, confirming("acme"))).toBe(true);
+    expect(await administrator(principal, confirming("globex"))).toBe(false);
+    expect(await administrator(principal, confirming("acme", "person-2"))).toBe(false);
+    expect(await member(principal, confirming("acme"))).toBe(false);
+  });
+
+  it("let an organization administrator prepare the import of only their own organization from its Google Workspace, in their own name", async () => {
+    const administrator = Policy.authorization(
+      desk(OrganizationRole.ADMINISTRATOR) as unknown as AccessDesk,
+      NOBODY,
+    );
+    const member = Policy.authorization(desk() as unknown as AccessDesk, NOBODY);
+    const preparing = (organization: string, preparedBy = "person-1") =>
+      command(
+        create(PrepareOrganizationImportSchema, {
+          id: { value: organization },
+          source: googleWorkspace,
+          preparedBy: { uuid: preparedBy },
+        }),
+      );
+
+    expect(await administrator(principal, preparing("acme"))).toBe(true);
+    expect(await administrator(principal, preparing("globex"))).toBe(false);
+    expect(await administrator(principal, preparing("acme", "person-2"))).toBe(false);
+    expect(await member(principal, preparing("acme"))).toBe(false);
+  });
+
+  it("refuse preparing an import from no outside system, or from one of no kind", async () => {
+    const administrator = Policy.authorization(
+      desk(OrganizationRole.ADMINISTRATOR) as unknown as AccessDesk,
+      NOBODY,
+    );
+    const preparing = (source?: OrganizationSource) =>
+      command(
+        create(PrepareOrganizationImportSchema, {
+          id: { value: "acme" },
+          ...(source === undefined ? {} : { source }),
+          preparedBy: { uuid: "person-1" },
+        }),
+      );
+
+    expect(await administrator(principal, preparing())).toBe(false);
+    expect(await administrator(principal, preparing(create(OrganizationSourceSchema)))).toBe(false);
+  });
+
+  it("refuse to every browser the reading of the organization an import asks for", async () => {
+    const reading = command(
+      create(ReadOrganizationSourceSchema, {
+        id: { value: "acme" },
+        source: googleWorkspace,
+        preparedBy: { uuid: "person-1" },
+      }),
+    );
+
+    expect(
+      await Policy.authorization(
+        desk(OrganizationRole.ADMINISTRATOR) as unknown as AccessDesk,
+        NOBODY,
+      )(principal, reading),
+    ).toBe(false);
+  });
+
+  it("refuse creating an organization to everybody who signed in", async () => {
+    const administrator = Policy.authorization(
+      desk(OrganizationRole.ADMINISTRATOR) as unknown as AccessDesk,
+      NOBODY,
+    );
+
+    expect(
+      await administrator(
+        principal,
+        command(create(CreateOrganizationSchema, { id: { value: "acme" }, name: "Acme" })),
+      ),
+    ).toBe(false);
+  });
+
+  it("let an organization administrator read and watch the import of the organization, and refuse a member", async () => {
+    const administrator = Policy.authorization(
+      desk(OrganizationRole.ADMINISTRATOR) as unknown as AccessDesk,
+      NOBODY,
+    );
+    const member = Policy.authorization(desk() as unknown as AccessDesk, NOBODY);
+    const imports = create(TargetSchema, {
+      type: TypeUrls.derive(OrganizationImportSchema),
+      criterion: { case: "includeAll", value: true },
+    });
+
+    for (const kind of ["query", "subscribe"] as const) {
+      expect(await administrator(principal, readOrWatch(kind, imports))).toBe(true);
+      expect(await member(principal, readOrWatch(kind, imports))).toBe(false);
+    }
+  });
+
+  it("let an organization administrator watch a failed or rejected preparation of the import, and refuse a member and a query", async () => {
+    const administrator = Policy.authorization(
+      desk(OrganizationRole.ADMINISTRATOR) as unknown as AccessDesk,
+      NOBODY,
+    );
+    const member = Policy.authorization(desk() as unknown as AccessDesk, NOBODY);
+
+    for (const schema of [
+      OrganizationImportPreparationFailedSchema,
+      OrganizationAlreadyImportedSchema,
+    ]) {
+      const ends = everythingOf(schema);
+      expect(await administrator(principal, subscription(ends))).toBe(true);
+      expect(await member(principal, subscription(ends))).toBe(false);
+      expect(await administrator(principal, readOrWatch("query", ends))).toBe(false);
+    }
+  });
+
+  it("refuse to every browser watching the start of a preparation, which carries the access, and the reading of the organization", async () => {
+    const administrator = Policy.authorization(
+      desk(OrganizationRole.ADMINISTRATOR) as unknown as AccessDesk,
+      NOBODY,
+    );
+
+    for (const schema of [
+      OrganizationImportPreparationStartedSchema,
+      OrganizationSourceReadingFailedSchema,
+    ]) {
+      expect(await administrator(principal, subscription(everythingOf(schema)))).toBe(false);
+    }
+  });
+
+  it("refuse claiming a member for an organization to everybody", async () => {
+    const administrator = Policy.authorization(
+      desk(OrganizationRole.ADMINISTRATOR) as unknown as AccessDesk,
+      NOBODY,
+    );
+
+    expect(
+      await administrator(
+        principal,
+        command(
+          create(ClaimMemberSchema, {
+            id: { emailAddress: { value: "noah@example.com" } },
+            organization: { value: "acme" },
+          }),
+        ),
+      ),
+    ).toBe(false);
   });
 
   it("refuse missing email and missing organization before checking membership", async () => {
     const application = desk();
-    const authorize = Policy.authorization(application as unknown as AccessDesk);
-    const reading = { kind: "query", target: target(OrganizationViewSchema) } as IncomingRequest;
+    const authorize = Policy.authorization(application as unknown as AccessDesk, NOBODY);
+    const reading = {
+      kind: "query",
+      target: everythingOf(OrganizationViewSchema),
+    } as IncomingRequest;
 
     expect(await authorize({ id: "person-1", attributes: {} }, reading)).toBe(false);
     expect(
@@ -212,91 +307,42 @@ describe("Gateway policy should", () => {
   it("convert principal scalars to value objects for membership and refuse nonmembers", async () => {
     const application = desk();
     application.member.mockResolvedValueOnce(undefined);
-    const authorize = Policy.authorization(application as unknown as AccessDesk);
-    const reading = { kind: "query", target: target(OrganizationViewSchema) } as IncomingRequest;
+    const authorize = Policy.authorization(application as unknown as AccessDesk, NOBODY);
+    const reading = {
+      kind: "query",
+      target: everythingOf(OrganizationViewSchema),
+    } as IncomingRequest;
 
     expect(await authorize(principal, reading)).toBe(false);
     expect(application.member).toHaveBeenCalledWith(
-      expect.objectContaining({ uuid: "acme" }),
+      expect.objectContaining({ value: "acme" }),
       expect.objectContaining({ uuid: "person-1" }),
     );
   });
 
   it("allow member reads and subscriptions, but refuse an unlisted command", async () => {
     const application = desk();
-    const authorize = Policy.authorization(application as unknown as AccessDesk);
-    const view = target(OrganizationViewSchema);
+    const authorize = Policy.authorization(application as unknown as AccessDesk, NOBODY);
+    const view = everythingOf(OrganizationViewSchema);
 
     expect(await authorize(principal, { kind: "query", target: view } as IncomingRequest)).toBe(
       true,
     );
-    expect(await authorize(principal, { kind: "subscribe", target: view } as IncomingRequest)).toBe(
-      true,
-    );
-    expect(await authorize(principal, command(create(AddOrganizationMemberSchema)))).toBe(false);
+    expect(await authorize(principal, subscription(view))).toBe(true);
+    expect(await authorize(principal, command(create(AddMemberSchema)))).toBe(false);
     expect(await authorize(principal, { kind: "activate" } as IncomingRequest)).toBe(true);
     expect(await authorize(principal, { kind: "cancel" } as IncomingRequest)).toBe(true);
   });
 
   it("refuse every application query", async () => {
-    const member = Policy.authorization(desk() as unknown as AccessDesk);
+    const member = Policy.authorization(desk() as unknown as AccessDesk, NOBODY);
     const administrator = Policy.authorization(
       desk(OrganizationRole.ADMINISTRATOR) as unknown as AccessDesk,
+      NOBODY,
     );
 
     expect(await member(principal, appQuery(OrganizationViewSchema))).toBe(false);
     expect(await administrator(principal, appQuery(OrganizationViewSchema))).toBe(false);
-  });
-
-  it("allow an administrator only the exact memberships query for their organization", async () => {
-    const administrator = desk(OrganizationRole.ADMINISTRATOR);
-    const member = desk();
-    const acme = create(OrganizationIdSchema, { uuid: "acme" });
-    const globex = create(OrganizationIdSchema, { uuid: "globex" });
-    const targetFor = (id: typeof acme) =>
-      create(TargetSchema, {
-        type: TypeUrls.derive(MembershipViewSchema),
-        criterion: {
-          case: "filters",
-          value: {
-            filter: [
-              {
-                filter: [
-                  {
-                    fieldPath: { fieldName: ["organization"] },
-                    value: AnyPacker.pack(OrganizationIdSchema, id),
-                    operator: Filter_Operator.EQUAL,
-                  },
-                ],
-              },
-            ],
-          },
-        },
-      });
-    const queryFor = (id: typeof acme): IncomingRequest =>
-      ({ kind: "query", target: targetFor(id) }) as IncomingRequest;
-    const authorize = (application: ReturnType<typeof desk>) =>
-      Policy.authorization(application as unknown as AccessDesk);
-
-    expect(await authorize(administrator)(principal, queryFor(acme))).toBe(true);
-    expect(await authorize(administrator)(principal, queryFor(globex))).toBe(false);
-    // Not of every organization at once.
-    expect(
-      await authorize(administrator)(principal, {
-        kind: "query",
-        target: create(TargetSchema, {
-          type: TypeUrls.derive(MembershipViewSchema),
-          criterion: { case: "includeAll", value: true },
-        }),
-      } as IncomingRequest),
-    ).toBe(false);
-    expect(await authorize(member)(principal, queryFor(acme))).toBe(false);
-    expect(
-      await authorize(administrator)(principal, {
-        kind: "subscribe",
-        target: targetFor(acme),
-      } as IncomingRequest),
-    ).toBe(false);
   });
 
   it("let a manager read and watch the audit trail of a resource they manage, and refuse any other member", async () => {
@@ -310,10 +356,10 @@ describe("Gateway policy should", () => {
 
     for (const kind of ["query", "subscribe"] as const) {
       const asking = (target: typeof everything, application = manager) =>
-        Policy.authorization(application as unknown as AccessDesk)(principal, {
-          kind,
-          target,
-        } as IncomingRequest);
+        Policy.authorization(application as unknown as AccessDesk, NOBODY)(
+          principal,
+          readOrWatch(kind, target),
+        );
 
       expect(await asking(where(AuditEntrySchema, "resource", payroll))).toBe(true);
       // The audit trail of the whole organization is not a manager's to see.
@@ -324,37 +370,32 @@ describe("Gateway policy should", () => {
       expect(await asking(everything, member)).toBe(false);
     }
     expect(manager.manages).toHaveBeenCalledWith(
-      expect.objectContaining({ uuid: "acme" }),
+      expect.objectContaining({ value: "acme" }),
       expect.objectContaining({ uuid: "person-1" }),
       expect.objectContaining({ uuid: "payroll" }),
     );
   });
 
-  it("let an administrator read and watch the audit trail of the whole organization", async () => {
+  it("let an organization administrator read and watch the audit trail of the whole organization", async () => {
     const administrator = desk(OrganizationRole.ADMINISTRATOR);
     administrator.manages.mockResolvedValue(false);
-    const authorize = Policy.authorization(administrator as unknown as AccessDesk);
+    const authorize = Policy.authorization(administrator as unknown as AccessDesk, NOBODY);
     const everything = create(TargetSchema, {
       type: TypeUrls.derive(AuditEntrySchema),
       criterion: { case: "includeAll", value: true },
     });
 
     for (const kind of ["query", "subscribe"] as const) {
-      expect(await authorize(principal, { kind, target: everything } as IncomingRequest)).toBe(
-        true,
-      );
+      expect(await authorize(principal, readOrWatch(kind, everything))).toBe(true);
       // Of a resource too, whether or not they manage it.
       expect(
-        await authorize(principal, {
-          kind,
-          target: where(AuditEntrySchema, "resource", payroll),
-        } as IncomingRequest),
+        await authorize(principal, readOrWatch(kind, where(AuditEntrySchema, "resource", payroll))),
       ).toBe(true);
     }
   });
 
   it("let every member read and watch the organization and its catalog", async () => {
-    const authorize = Policy.authorization(desk() as unknown as AccessDesk);
+    const authorize = Policy.authorization(desk() as unknown as AccessDesk, NOBODY);
 
     for (const schema of [OrganizationViewSchema, ResourceCatalogItemSchema]) {
       const everything = create(TargetSchema, {
@@ -362,17 +403,25 @@ describe("Gateway policy should", () => {
         criterion: { case: "includeAll", value: true },
       });
       for (const kind of ["query", "subscribe"] as const) {
-        expect(await authorize(principal, { kind, target: everything } as IncomingRequest)).toBe(
-          true,
-        );
+        expect(await authorize(principal, readOrWatch(kind, everything))).toBe(true);
       }
     }
+  });
+
+  it("refuse a subscription unless the member may watch each of its targets", async () => {
+    const authorize = Policy.authorization(desk() as unknown as AccessDesk, NOBODY);
+    const organization = everythingOf(OrganizationViewSchema);
+    const auditTrail = everythingOf(AuditEntrySchema);
+
+    expect(await authorize(principal, subscription(organization))).toBe(true);
+    expect(await authorize(principal, subscription(organization, auditTrail))).toBe(false);
+    expect(await authorize(principal, subscription())).toBe(false);
   });
 
   it("let a member read and watch only their own requests and grants", async () => {
     const application = desk();
     application.manages.mockResolvedValue(false);
-    const authorize = Policy.authorization(application as unknown as AccessDesk);
+    const authorize = Policy.authorization(application as unknown as AccessDesk, NOBODY);
     const own = [
       where(AccessRequestViewSchema, "requester", me),
       where(AccessGrantViewSchema, "grantee", me),
@@ -402,16 +451,16 @@ describe("Gateway policy should", () => {
 
     for (const kind of ["query", "subscribe"] as const) {
       for (const target of own) {
-        expect(await authorize(principal, { kind, target } as IncomingRequest)).toBe(true);
+        expect(await authorize(principal, readOrWatch(kind, target))).toBe(true);
       }
       for (const target of notTheirs) {
-        expect(await authorize(principal, { kind, target } as IncomingRequest)).toBe(false);
+        expect(await authorize(principal, readOrWatch(kind, target))).toBe(false);
       }
     }
   });
 
   it("refuse a request that puts a second condition beside the person's own", async () => {
-    const authorize = Policy.authorization(desk() as unknown as AccessDesk);
+    const authorize = Policy.authorization(desk() as unknown as AccessDesk, NOBODY);
     const own = {
       fieldPath: { fieldName: ["requester"] },
       value: me,
@@ -469,29 +518,26 @@ describe("Gateway policy should", () => {
 
   it("let a manager read and watch the requests and grants of a resource they manage", async () => {
     const application = desk();
-    const authorize = Policy.authorization(application as unknown as AccessDesk);
+    const authorize = Policy.authorization(application as unknown as AccessDesk, NOBODY);
 
     for (const schema of [AccessRequestViewSchema, AccessGrantViewSchema]) {
       for (const kind of ["query", "subscribe"] as const) {
         expect(
-          await authorize(principal, {
-            kind,
-            target: where(schema, "resource", payroll),
-          } as IncomingRequest),
+          await authorize(principal, readOrWatch(kind, where(schema, "resource", payroll))),
         ).toBe(true);
       }
     }
     expect(application.manages).toHaveBeenCalledWith(
-      expect.objectContaining({ uuid: "acme" }),
+      expect.objectContaining({ value: "acme" }),
       expect.objectContaining({ uuid: "person-1" }),
       expect.objectContaining({ uuid: "payroll" }),
     );
   });
 
   it("let a manager read and watch their own queue of requests, and nobody else's", async () => {
-    const authorize = Policy.authorization(desk() as unknown as AccessDesk);
+    const authorize = Policy.authorization(desk() as unknown as AccessDesk, NOBODY);
     const asking = (kind: "query" | "subscribe", target: ReturnType<typeof byId>) =>
-      authorize(principal, { kind, target } as IncomingRequest);
+      authorize(principal, readOrWatch(kind, target));
 
     for (const kind of ["query", "subscribe"] as const) {
       expect(await asking(kind, byId(AccessDecisionAssignmentSchema, me))).toBe(true);
@@ -512,28 +558,33 @@ describe("Gateway policy should", () => {
     }
   });
 
-  it("let an administrator register a resource only in the organization they entered", async () => {
-    const registering = (organization: string | undefined) =>
+  it("let an organization administrator register a resource only in the organization they entered, and not as the import", async () => {
+    const registering = (organization: string | undefined, importing = false) =>
       command(
         create(RegisterResourceSchema, {
           id: { uuid: "payroll" },
-          ...(organization === undefined ? {} : { organizationId: { uuid: organization } }),
+          ...(organization === undefined ? {} : { organization: { value: organization } }),
+          ...(importing
+            ? { invoker: { case: "organizationImport" as const, value: { value: "acme" } } }
+            : {}),
         }),
       );
     const administrator = Policy.authorization(
       desk(OrganizationRole.ADMINISTRATOR) as unknown as AccessDesk,
+      NOBODY,
     );
-    const member = Policy.authorization(desk() as unknown as AccessDesk);
+    const member = Policy.authorization(desk() as unknown as AccessDesk, NOBODY);
 
     expect(await administrator(principal, registering("acme"))).toBe(true);
     expect(await administrator(principal, registering("globex"))).toBe(false);
     expect(await administrator(principal, registering(undefined))).toBe(false);
+    expect(await administrator(principal, registering("acme", true))).toBe(false);
     expect(await member(principal, registering("acme"))).toBe(false);
   });
 
   it("use the typed request id for cancellation and refuse a missing id", async () => {
     const application = desk();
-    const authorize = Policy.authorization(application as unknown as AccessDesk);
+    const authorize = Policy.authorization(application as unknown as AccessDesk, NOBODY);
 
     expect(await authorize(principal, command(create(CancelAccessRequestSchema)))).toBe(false);
     expect(application.requested).not.toHaveBeenCalled();
@@ -544,16 +595,16 @@ describe("Gateway policy should", () => {
       ),
     ).toBe(true);
     expect(application.requested).toHaveBeenCalledWith(
-      expect.objectContaining({ uuid: "acme" }),
+      expect.objectContaining({ value: "acme" }),
       expect.objectContaining({ uuid: "person-1" }),
       expect.objectContaining({ uuid: "req-1" }),
     );
   });
 
-  it("require a resource id before either a manager or administrator opens it", async () => {
+  it("require a resource id before either a manager or an organization administrator opens it", async () => {
     for (const role of [OrganizationRole.MEMBER, OrganizationRole.ADMINISTRATOR]) {
       const application = desk(role);
-      const authorize = Policy.authorization(application as unknown as AccessDesk);
+      const authorize = Policy.authorization(application as unknown as AccessDesk, NOBODY);
 
       expect(await authorize(principal, command(create(OpenResourceForRequestsSchema)))).toBe(
         false,
@@ -567,11 +618,289 @@ describe("Gateway policy should", () => {
       ).toBe(true);
       if (role === OrganizationRole.MEMBER) {
         expect(application.manages).toHaveBeenCalledWith(
-          expect.objectContaining({ uuid: "acme" }),
+          expect.objectContaining({ value: "acme" }),
           expect.objectContaining({ uuid: "person-1" }),
           expect.objectContaining({ uuid: "payroll" }),
         );
       }
     }
+  });
+});
+
+describe("Gateway policy, for the application administrator, should", () => {
+  it("let the application administrator create only the organization the request names", async () => {
+    const application = desk();
+    const authorize = Policy.authorization(application as unknown as AccessDesk, ADMINISTRATORS);
+    const creating = (organization: string) => ({
+      kind: "command",
+      message: create(CreateOrganizationSchema, { id: { value: organization } }),
+    });
+
+    expect(
+      await authorize(applicationAdministrator, inOrganization(creating("acme"), "acme")),
+    ).toBe(true);
+    expect(
+      await authorize(applicationAdministrator, inOrganization(creating("acme"), "globex")),
+    ).toBe(false);
+    expect(await authorize(applicationAdministrator, inOrganization(creating("acme")))).toBe(false);
+    expect(application.member).not.toHaveBeenCalled();
+  });
+
+  it("let the application administrator register only an organization administrator, in nobody's name, in the organization the request names", async () => {
+    const authorize = Policy.authorization(desk() as unknown as AccessDesk, ADMINISTRATORS);
+    const registering = (
+      fields: {
+        readonly role?: OrganizationRole;
+        readonly registeredBy?: string;
+        readonly importing?: boolean;
+      } = {},
+    ) => ({
+      kind: "command",
+      message: create(RegisterMemberSchema, {
+        id: { emailAddress: { value: "noah@example.com" } },
+        organization: { value: "acme" },
+        role: fields.role ?? OrganizationRole.ADMINISTRATOR,
+        ...(fields.registeredBy === undefined
+          ? {}
+          : { registeredBy: { uuid: fields.registeredBy } }),
+        ...(fields.importing === true
+          ? { invoker: { case: "organizationImport" as const, value: { value: "acme" } } }
+          : {}),
+      }),
+    });
+
+    expect(await authorize(applicationAdministrator, inOrganization(registering({}), "acme"))).toBe(
+      true,
+    );
+    expect(
+      await authorize(applicationAdministrator, inOrganization(registering({}), "globex")),
+    ).toBe(false);
+    expect(
+      await authorize(
+        applicationAdministrator,
+        inOrganization(registering({ role: OrganizationRole.MEMBER }), "acme"),
+      ),
+    ).toBe(false);
+    expect(
+      await authorize(
+        applicationAdministrator,
+        inOrganization(registering({ registeredBy: "person-1" }), "acme"),
+      ),
+    ).toBe(false);
+    expect(
+      await authorize(
+        applicationAdministrator,
+        inOrganization(registering({ importing: true }), "acme"),
+      ),
+    ).toBe(false);
+  });
+
+  it("let the application administrator register the first organization administrator only once the organization is created", async () => {
+    const application = desk();
+    application.organization.mockResolvedValue(undefined);
+    const authorize = Policy.authorization(application as unknown as AccessDesk, ADMINISTRATORS);
+    const registering = {
+      kind: "command",
+      message: create(RegisterMemberSchema, {
+        id: { emailAddress: { value: "noah@example.com" } },
+        organization: { value: "acme" },
+        role: OrganizationRole.ADMINISTRATOR,
+      }),
+    };
+
+    expect(await authorize(applicationAdministrator, inOrganization(registering, "acme"))).toBe(
+      false,
+    );
+    expect(application.organization).toHaveBeenCalledWith(
+      expect.objectContaining({ value: "acme" }),
+    );
+  });
+
+  it("let the application administrator watch only how their commands end, and read nothing", async () => {
+    const authorize = Policy.authorization(desk() as unknown as AccessDesk, ADMINISTRATORS);
+    const watching = (schema: Parameters<typeof everythingOf>[0]) =>
+      inOrganization(subscription(everythingOf(schema)), "acme");
+
+    expect(await authorize(applicationAdministrator, watching(OrganizationCreatedSchema))).toBe(
+      true,
+    );
+    expect(await authorize(applicationAdministrator, watching(MemberRegisteredSchema))).toBe(true);
+    expect(await authorize(applicationAdministrator, watching(OrganizationViewSchema))).toBe(false);
+    // Each target of a subscription must be one of those events.
+    expect(
+      await authorize(
+        applicationAdministrator,
+        inOrganization(
+          subscription(
+            everythingOf(OrganizationCreatedSchema),
+            everythingOf(OrganizationViewSchema),
+          ),
+          "acme",
+        ),
+      ),
+    ).toBe(false);
+    expect(await authorize(applicationAdministrator, inOrganization(subscription(), "acme"))).toBe(
+      false,
+    );
+    expect(
+      await authorize(
+        applicationAdministrator,
+        inOrganization(subscription(everythingOf(MemberRegisteredSchema))),
+      ),
+    ).toBe(false);
+    expect(
+      await authorize(
+        applicationAdministrator,
+        inOrganization({ kind: "query", target: everythingOf(OrganizationViewSchema) }, "acme"),
+      ),
+    ).toBe(false);
+    expect(
+      await authorize(
+        applicationAdministrator,
+        inOrganization(appQuery(OrganizationViewSchema), "acme"),
+      ),
+    ).toBe(false);
+    expect(
+      await authorize(applicationAdministrator, inOrganization({ kind: "activate" }, "acme")),
+    ).toBe(true);
+    expect(
+      await authorize(applicationAdministrator, inOrganization({ kind: "cancel" }, "acme")),
+    ).toBe(true);
+  });
+
+  it("refuse the application administrator every command of a member", async () => {
+    const authorize = Policy.authorization(
+      desk(OrganizationRole.ADMINISTRATOR) as unknown as AccessDesk,
+      ADMINISTRATORS,
+    );
+
+    for (const message of [
+      create(CancelAccessRequestSchema, { id: { uuid: "request-1" } }),
+      create(RegisterResourceSchema, { organization: { value: "acme" } }),
+      create(OpenResourceForRequestsSchema, { id: { uuid: "payroll" } }),
+      create(AddMemberSchema, { id: { value: "acme" } }),
+    ]) {
+      expect(
+        await authorize(
+          applicationAdministrator,
+          inOrganization({ kind: "command", message }, "acme"),
+        ),
+      ).toBe(false);
+    }
+  });
+
+  it("let an application administrator who belongs to an organization act as its member only there, and only in a request that names it", async () => {
+    const authorize = Policy.authorization(
+      desk(OrganizationRole.ADMINISTRATOR) as unknown as AccessDesk,
+      ADMINISTRATORS,
+    );
+    const inAcme: AuthenticatedPrincipal = {
+      ...applicationAdministrator,
+      attributes: { ...applicationAdministrator.attributes, organization: "acme" },
+    };
+    const registeringResource = (organization: string) => ({
+      kind: "command",
+      message: create(RegisterResourceSchema, { organization: { value: organization } }),
+    });
+
+    expect(await authorize(inAcme, inOrganization(registeringResource("acme"), "acme"))).toBe(true);
+    expect(await authorize(inAcme, inOrganization(registeringResource("acme")))).toBe(false);
+    expect(await authorize(inAcme, inOrganization(registeringResource("acme"), "globex"))).toBe(
+      false,
+    );
+    expect(
+      await authorize(
+        inAcme,
+        inOrganization(
+          {
+            kind: "command",
+            message: create(CreateOrganizationSchema, { id: { value: "globex" } }),
+          },
+          "globex",
+        ),
+      ),
+    ).toBe(true);
+  });
+
+  it("know an application administrator by the email address their session names, whatever its case", () => {
+    expect(Policy.administersApplication(ADMINISTRATORS, "ADA@access-desk.example")).toBe(true);
+    expect(Policy.administersApplication(ADMINISTRATORS, principal.attributes?.email)).toBe(false);
+    expect(Policy.administersApplication(ADMINISTRATORS, undefined)).toBe(false);
+  });
+
+  it("let the application administrator register tenants, and watch how it ends, in a request that names no organization", async () => {
+    const application = desk();
+    const authorize = Policy.authorization(application as unknown as AccessDesk, ADMINISTRATORS);
+    const registering = {
+      kind: "command",
+      message: create(RegisterTenantSchema, { id: { organization: { value: "initech" } } }),
+    };
+
+    expect(await authorize(applicationAdministrator, inOrganization(registering))).toBe(true);
+    expect(await authorize(applicationAdministrator, inOrganization(registering, "initech"))).toBe(
+      false,
+    );
+    for (const schema of [
+      TenantRegisteredSchema,
+      TenantAlreadyRegisteredSchema,
+      TenantDatabaseMissingSchema,
+    ]) {
+      expect(
+        await authorize(
+          applicationAdministrator,
+          inOrganization(subscription(everythingOf(schema))),
+        ),
+      ).toBe(true);
+    }
+    expect(
+      await authorize(
+        applicationAdministrator,
+        inOrganization({ kind: "query", target: everythingOf(OrganizationViewSchema) }),
+      ),
+    ).toBe(false);
+    expect(
+      await authorize(
+        applicationAdministrator,
+        inOrganization({
+          kind: "command",
+          message: create(CreateOrganizationSchema, { id: { value: "initech" } }),
+        }),
+      ),
+    ).toBe(false);
+    expect(application.member).not.toHaveBeenCalled();
+  });
+
+  it("refuse a person every request about the tenants", async () => {
+    const authorize = Policy.authorization(
+      desk(OrganizationRole.ADMINISTRATOR) as unknown as AccessDesk,
+      NOBODY,
+    );
+
+    expect(
+      await authorize(
+        principal,
+        inOrganization(
+          {
+            kind: "command",
+            message: create(RegisterTenantSchema, { id: { organization: { value: "acme" } } }),
+          },
+          "acme",
+        ),
+      ),
+    ).toBe(false);
+    expect(
+      await authorize(
+        principal,
+        inOrganization(subscription(everythingOf(TenantRegisteredSchema)), "acme"),
+      ),
+    ).toBe(false);
+  });
+
+  it("find the organization a request names as its tenant, and none when it names none", () => {
+    expect(Policy.organizationNamed(inOrganization({ kind: "activate" }, "acme"))?.value).toBe(
+      "acme",
+    );
+    expect(Policy.organizationNamed(inOrganization({ kind: "activate" }, ""))).toBeUndefined();
+    expect(Policy.organizationNamed(inOrganization({ kind: "activate" }))).toBeUndefined();
   });
 });

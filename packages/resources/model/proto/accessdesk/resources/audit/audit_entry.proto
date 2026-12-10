@@ -34,12 +34,11 @@ option (type_url_prefix) = "type.accessdesk";
 //
 message AuditEntry {
     option (entity).kind = PROJECTION;
-    option (entity).visibility = FULL;
 
     // The entry's ID.
     accessdesk.resources.AuditEntryId id = 1;
 
-    // When the action was taken.
+    // The time the action was taken.
     google.protobuf.Timestamp when = 2 [(required) = true, (column) = true];
 
     // The person who took the action.
@@ -47,7 +46,10 @@ message AuditEntry {
     // For an action that followed from another, such as access being
     // granted on approval, it is the person who took the first one.
     //
-    accessdesk.identity.PersonId actor = 3 [(required) = true, (column) = true];
+    // This field is empty when the application administrator took the action,
+    // such as creating the organization.
+    //
+    accessdesk.identity.PersonId actor = 3 [(column) = true];
 
     // The resource the action concerns, when it concerns one.
     accessdesk.resources.ResourceId resource = 4 [(column) = true];

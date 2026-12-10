@@ -42,6 +42,7 @@ const delivery = {
 const gateway = {
   ACCESS_DESK_SERVER_HOST: "127.0.0.1",
   ACCESS_DESK_SERVER_PORT: "8090",
+  ACCESS_DESK_APPLICATION_ADMINISTRATORS: "ada@access-desk.example, grace@access-desk.example",
   ...database,
   ACCESS_DESK_GATEWAY_HOST: "127.0.0.1",
   ACCESS_DESK_GATEWAY_PORT: "8080",
@@ -80,6 +81,24 @@ describe("The settings should", () => {
     expect(settings.sessionKey.signing().privateKey.asymmetricKeyDetails?.namedCurve).toBe(
       "prime256v1",
     );
+    expect(settings.applicationAdministrators.map((address) => address.value)).toEqual([
+      "ada@access-desk.example",
+      "grace@access-desk.example",
+    ]);
+  });
+
+  it("refuse application administrators listed by anything but email addresses", () => {
+    expect(() =>
+      Settings.ofGateway({
+        ...gateway,
+        ACCESS_DESK_APPLICATION_ADMINISTRATORS: "ada@access-desk.example, grace, ada lovelace@x",
+      }),
+    ).toThrow(
+      'ACCESS_DESK_APPLICATION_ADMINISTRATORS must list email addresses, and has "grace", "ada lovelace@x".',
+    );
+    expect(() =>
+      Settings.ofGateway({ ...gateway, ACCESS_DESK_APPLICATION_ADMINISTRATORS: " , " }),
+    ).toThrow("ACCESS_DESK_APPLICATION_ADMINISTRATORS must list email addresses");
   });
 
   it("take the database password as it is written", () => {
@@ -97,7 +116,7 @@ describe("The settings should", () => {
       /ACCESS_DESK_DELIVERY_HOST is not set[\s\S]*ACCESS_DESK_DELIVERY_PORT is not set/,
     );
     expect(() => Settings.ofGateway({})).toThrow(
-      /ACCESS_DESK_GATEWAY_HOST[\s\S]*ACCESS_DESK_GATEWAY_PORT[\s\S]*ACCESS_DESK_SERVER_HOST[\s\S]*ACCESS_DESK_SERVER_PORT[\s\S]*ACCESS_DESK_WEB_HOST[\s\S]*ACCESS_DESK_WEB_PORT[\s\S]*GOOGLE_CLIENT_ID is not set[\s\S]*GOOGLE_CLIENT_SECRET is not set[\s\S]*ACCESS_DESK_DATABASE_HOST is not set[\s\S]*ACCESS_DESK_SESSION_KEY is not set/,
+      /ACCESS_DESK_GATEWAY_HOST[\s\S]*ACCESS_DESK_GATEWAY_PORT[\s\S]*ACCESS_DESK_SERVER_HOST[\s\S]*ACCESS_DESK_SERVER_PORT[\s\S]*ACCESS_DESK_WEB_HOST[\s\S]*ACCESS_DESK_WEB_PORT[\s\S]*ACCESS_DESK_APPLICATION_ADMINISTRATORS is not set[\s\S]*GOOGLE_CLIENT_ID is not set[\s\S]*GOOGLE_CLIENT_SECRET is not set[\s\S]*ACCESS_DESK_DATABASE_HOST is not set[\s\S]*ACCESS_DESK_SESSION_KEY is not set/,
     );
   });
 

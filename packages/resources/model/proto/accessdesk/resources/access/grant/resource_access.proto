@@ -32,6 +32,7 @@ option (type_url_prefix) = "type.accessdesk";
 //
 message ResourceAccess {
     option (entity).kind = AGGREGATE;
+    option (internal_type) = true;
 
     // The person holding the access, and the resource it applies to.
     accessdesk.resources.ResourceAccessId id = 1;
@@ -62,7 +63,6 @@ message ResourceAccess {
 // An access grant as its grantee and the resource's managers see it.
 message AccessGrantView {
     option (entity).kind = PROJECTION;
-    option (entity).visibility = FULL;
 
     // The grant identifier.
     accessdesk.resources.AccessGrantId id = 1;

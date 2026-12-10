@@ -21,8 +21,10 @@ import {
 } from "@access-desk/identity-model/generated/accessdesk/identity/identifiers_pb.js";
 import { CreateOrganizationSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/commands_pb.js";
 import { OrganizationViewSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/organization_pb.js";
+import { RegisterTenantSchema } from "@access-desk/tenants-model/generated/accessdesk/tenants/commands_pb.js";
+import { TenantRegisteredSchema } from "@access-desk/tenants-model/generated/accessdesk/tenants/events_pb.js";
 
-import { eventually, givenRegisteredStorage } from "./hosted.js";
+import { ORGANIZATIONS, eventually, givenStorageWithDatabases } from "./hosted.js";
 
 type AppModule = typeof import("../../../dist/src/index.js");
 type ClientModule = typeof import("../../../dist/src/server/client.js");
@@ -34,7 +36,7 @@ export type Connection = InstanceType<ClientModule["ServerConnection"]>;
 /** The module each worker of the tests' application server runs. */
 const WORKER = new URL("./worker.ts", import.meta.url).href;
 
-/** What a test started, to stop once it ends, the last started first. */
+/** The programs a test started, to stop once it ends, the last started first. */
 const started: (() => Promise<void>)[] = [];
 
 /** Stops everything a test started, the last started first. For a suite's `afterEach`. */
@@ -45,7 +47,7 @@ export async function stopApplicationServer(): Promise<void> {
   delete process.env.ACCESS_DESK_TEST_SERVER_SETUP;
 }
 
-/** How many ports the coordinator tries before the test gives up. */
+/** The number of ports the coordinator tries before the test gives up. */
 const PORT_ATTEMPTS = 5;
 
 /**
@@ -103,14 +105,14 @@ function freePort(): Promise<number> {
 
 /**
  * Starts a delivery server and an application server with two workers over new
- * storage, with the test organizations registered, and connects to it.
+ * storage, connects to it, and registers the tenants of the test organizations.
  *
  * @returns The connection to the application server.
  */
 export async function givenApplicationServer(): Promise<Connection> {
   const app: AppModule = await import("../../../dist/src/index.js");
   const { ServerConnection }: ClientModule = await import("../../../dist/src/server/client.js");
-  const storage = await givenRegisteredStorage();
+  const storage = await givenStorageWithDatabases();
   started.push(() => storage.drop());
   const delivery = await new DeliveryServer({ host: "127.0.0.1", port: 0 }).start();
   started.push(() => delivery.close());
@@ -118,7 +120,34 @@ export async function givenApplicationServer(): Promise<Connection> {
   started.push(() => server.close());
   const connection = new ServerConnection(() => `http://127.0.0.1:${port.toString()}`);
   started.push(() => connection.close());
+  await givenTenantsRegistered(connection);
   return connection;
+}
+
+/**
+ * Registers the tenants of the test organizations through the application
+ * server, and waits until each is registered.
+ */
+async function givenTenantsRegistered(connection: Connection): Promise<void> {
+  const { ServerRequests }: ClientModule = await import("../../../dist/src/server/client.js");
+  const application = connection.in().onBehalfOf("application-administrator");
+  for (const organization of ORGANIZATIONS) {
+    const registered = Promise.withResolvers<undefined>();
+    const subscription = await ServerRequests.postAndSubscribe(
+      application,
+      RegisterTenantSchema,
+      create(RegisterTenantSchema, { id: { organization: { value: organization } } }),
+      [TenantRegisteredSchema],
+      () => {
+        registered.resolve(undefined);
+      },
+    );
+    try {
+      await registered.promise;
+    } finally {
+      await subscription.cancel();
+    }
+  }
 }
 
 /**
@@ -135,7 +164,7 @@ export async function givenOrganization(
   const inOrganization = connection.in(organization).onBehalfOf("access-desk");
   await inOrganization.post(
     CreateOrganizationSchema,
-    create(CreateOrganizationSchema, { id: organization, name: organization.uuid }),
+    create(CreateOrganizationSchema, { id: organization, name: organization.value }),
   );
   await eventually(
     () =>

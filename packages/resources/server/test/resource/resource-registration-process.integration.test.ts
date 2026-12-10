@@ -13,7 +13,7 @@
  */
 
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { eventRecording } from "../given/event-recording.js";
+import { EventRecording } from "@access-desk/testing/event-recording";
 
 import { ResourceAddedSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/events_pb.js";
 import { ResourceCreatedSchema } from "@access-desk/resources-model/generated/accessdesk/resources/resource/events_pb.js";
@@ -23,6 +23,7 @@ import {
   ResourceRegistrationFailedSchema,
   ResourceRegistrationRequestedSchema,
 } from "@access-desk/resources-model/generated/accessdesk/resources/resource/resource_registration_events_pb.js";
+import { ResourceRegistrationFailure } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 
 import {
   actor,
@@ -38,7 +39,7 @@ import {
   readOrganizationViews,
 } from "../organization/given/organization.js";
 
-const { expectRejection, recordEvents } = eventRecording(testActorContext);
+const { expectRejection, recordEvents } = EventRecording.of(testActorContext);
 
 // The process manager is NONE-visibility, so it is observed through the resource
 // it brings into the catalog rather than by reading its state.
@@ -106,7 +107,10 @@ describe("ResourceRegistrationProcessManager should", () => {
       await expectRejection(box, scope, OrganizationResourceNameAlreadyUsedSchema, () =>
         registerResource(scope, "payroll-2", "payroll"),
       );
-      expect((await failed.waitFor(box)).id?.uuid).toBe("payroll-2");
+      expect(await failed.waitFor(box)).toMatchObject({
+        id: { uuid: "payroll-2" },
+        reason: ResourceRegistrationFailure.NAME_ALREADY_USED,
+      });
 
       // The compensated resource must leave the catalog, while the organization
       // keeps only the first resource under the reserved name.

@@ -19,9 +19,11 @@ import {
   type ManagedServerApplicationHandle,
   type ManagedServerApplicationOptions,
 } from "@spine-event-engine/server";
+import { RemoteGoogleWorkspaceClient } from "@access-desk/resources-server";
 import { Settings, type Listening } from "../settings.js";
 import { Storage, type ServerDatabases } from "../storage.js";
 import { AccessDesk } from "./access-desk.js";
+import { AccessDeskDeliveryStrategy } from "./delivery-strategy.js";
 
 /** The setup of the application server. */
 export interface ApplicationServerSetup {
@@ -42,8 +44,8 @@ export interface ApplicationServerSetup {
  *    server. It passes each command and query to one worker, and each
  *    subscription to every worker, since any worker may handle what a
  *    subscription watches.
- * 2. Each worker is a separate process with both bounded contexts. It takes
- *    their messages from the delivery server, one shard at a time. The
+ * 2. Each worker is a separate process with the three bounded contexts. It takes
+ *    their messages from the delivery server, from a few shards at once. The
  *    coordinator starts the workers, and starts a worker again if it stops.
  *
  * The same module runs as the coordinator and as every worker.
@@ -57,7 +59,7 @@ export const ApplicationServer = {
    *   server the same way.
    * @returns In the coordinator, the application server once every worker is
    *   ready; in a worker, the worker once it is ready.
-   * @throws Error when the setup has fewer than two workers.
+   * @throws Error if the setup has fewer than two workers.
    */
   async run(
     setup: ApplicationServerSetup,
@@ -74,7 +76,7 @@ export const ApplicationServer = {
    *   server the same way.
    * @returns In the coordinator, the application server once every worker is
    *   ready; in a worker, the worker once it is ready.
-   * @throws Error when the setup has fewer than two workers.
+   * @throws Error if the setup has fewer than two workers.
    */
   async start(
     setup: ApplicationServerSetup,
@@ -87,16 +89,19 @@ export const ApplicationServer = {
 /**
  * The fewest workers the application server runs with.
  *
- * While the Identity bounded context adds a person to an organization, its
- * worker waits until the organization confirms. A worker takes one shard at a
- * time, so only another worker can handle the confirmation.
+ * A worker misses the notice of messages that arrive in a shard while it
+ * finishes the shard, and the delivery server repeats the notice only ten
+ * seconds later. While the Resources bounded context registers a member of an
+ * organization, its worker waits ten seconds at most for the Identity bounded
+ * context to claim the person. Another worker takes the notice at once, so
+ * the claim comes in time.
  */
 const FEWEST_WORKERS = 2;
 
 /**
  * Describes the coordinator and its workers to the framework.
  *
- * @throws Error when the setup has fewer than two workers.
+ * @throws Error if the setup has fewer than two workers.
  */
 function options(
   setup: ApplicationServerSetup,
@@ -105,7 +110,7 @@ function options(
   if (!Number.isInteger(setup.workers) || setup.workers < FEWEST_WORKERS) {
     throw new Error(
       `The application server needs a whole number of workers, at least ${FEWEST_WORKERS.toString()}, ` +
-        `and the setup has ${setup.workers.toString()}`,
+        `and the setup has ${setup.workers.toString()}.`,
     );
   }
   const { host, port } = setup.listening;
@@ -120,16 +125,23 @@ function options(
     forwarding: "trusted-network",
     createServer: async (worker) => {
       const storage = await Storage.openServer(setup.databases);
-      delivery = RemoteDelivery.connectTo({ endpoint: setup.deliveryUrl });
+      delivery = RemoteDelivery.connectTo({
+        endpoint: setup.deliveryUrl,
+        notifications: {
+          kind: "delivery-server",
+          maxConcurrentDeliveries: shardsAtOnce(setup.workers),
+        },
+      });
       const assembled = await AccessDesk.assemble({
         server: () => coordinator,
         storage,
         delivery,
+        googleWorkspaceClient: new RemoteGoogleWorkspaceClient(),
       });
       return Server.atPort(worker.port, {
         host: worker.host,
         services: { readerAdmission: "trusted-network" },
-        resources: [assembled.members],
+        resources: [assembled.memberships],
       })
         .setApplication(assembled.application)
         .start();
@@ -138,4 +150,16 @@ function options(
       await delivery?.open();
     },
   };
+}
+
+/**
+ * Finds the most shards a worker delivers the messages of at once.
+ *
+ * Each shard a worker delivers at once needs connections of its own to the
+ * databases, and PostgreSQL takes only so many. Together the workers can
+ * still deliver every shard at once, so no shard with messages waits for the
+ * delivery server to repeat its notice.
+ */
+function shardsAtOnce(workers: number): number {
+  return Math.ceil(AccessDeskDeliveryStrategy.shardCount / workers);
 }

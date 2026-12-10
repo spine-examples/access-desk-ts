@@ -13,7 +13,7 @@
  */
 
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { eventRecording } from "../../given/event-recording.js";
+import { EventRecording } from "@access-desk/testing/event-recording";
 import { AccessRequestSubmittedSchema } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/events_pb.js";
 import {
   SubmitAccessExtensionRequestSchema,
@@ -46,7 +46,7 @@ import {
   testClock,
 } from "../grant/given/resource-access.js";
 
-const { recordEvents } = eventRecording(testActorContext);
+const { recordEvents } = EventRecording.of(testActorContext);
 
 // These exercise the whole request lifecycle end to end — the process manager,
 // the requester's access to the resource, the decision-queue projection, and

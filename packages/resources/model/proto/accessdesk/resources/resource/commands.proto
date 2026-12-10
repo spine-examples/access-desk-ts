@@ -16,7 +16,6 @@ syntax = "proto3";
 
 package accessdesk.resources.resource;
 
-import "google/protobuf/duration.proto";
 import "accessdesk/resources/identifiers.proto";
 import "accessdesk/resources/values.proto";
 import "accessdesk/identity/identifiers.proto";
@@ -49,8 +48,8 @@ message CreateResource {
     // The access levels offered by this resource, ordered from weakest to strongest.
     repeated accessdesk.resources.AccessLevel access_level = 7 [(required) = true, (validate) = true];
 
-    // The maximum permitted access duration, at one-minute granularity.
-    google.protobuf.Duration maximum_duration = 8 [(required) = true];
+    // The maximum permitted access duration.
+    accessdesk.resources.AccessDuration maximum_duration = 8 [(required) = true, (validate) = true];
 }
 
 // Deletes a resource from its organization.

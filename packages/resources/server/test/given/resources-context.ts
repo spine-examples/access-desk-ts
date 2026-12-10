@@ -35,8 +35,20 @@ import {
 } from "@spine-event-engine/proto/client";
 import { BlackBox, type BlackBoxScope } from "@spine-event-engine/testing";
 import { TestStorages, type TestStorage } from "@access-desk/testing/storage";
+import { MemberClaimedSchema } from "@access-desk/identity-model/generated/accessdesk/identity/membership/events_pb.js";
+import { MemberClaimedByOtherOrganizationSchema } from "@access-desk/identity-model/generated/accessdesk/identity/membership/rejections_pb.js";
 
-import { typeRegistry } from "../../generated/model-registry.js";
+import {
+  OrganizationSourceReadingError,
+  type Memberships,
+  type OrganizationSourceReader,
+} from "../../dist/src/index.js";
+import {
+  OrganizationSourceSchema,
+  type ImportedOrganization,
+  type OrganizationSource,
+  type OrganizationSourceReadingFailure,
+} from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 
 // The organization is a separate tenant, so its id doubles as the tenant.
 export const organizationId = "acme";
@@ -62,9 +74,7 @@ export function testActorContext(): ActorContext {
 type ResourcesModule = typeof import("../../dist/src/index.js");
 let resources: ResourcesModule | undefined;
 
-/**
- * Loads the compiled Resources context once, for a suite's `beforeAll`.
- */
+/** Loads the compiled Resources context once, for a suite's `beforeAll`. */
 export async function loadResourcesContext(): Promise<void> {
   resources = await import("../../dist/src/index.js");
 }
@@ -76,6 +86,121 @@ function loaded(): ResourcesModule {
   return resources;
 }
 
+/** A person an organization claimed as a member, by their email address. */
+interface Claimed {
+  readonly organization: string;
+  readonly person: string;
+}
+
+/**
+ * The memberships, standing in for the Identity bounded context.
+ *
+ * A person belongs to the first organization that claims them, and is the
+ * person {@link memberships.personOf} gives.
+ */
+export const memberships = {
+  /** The people claimed so far, by address in lower case, each with their organization. */
+  claimed: new Map<string, Claimed>(),
+  /** The number of times a person was claimed. */
+  claims: 0,
+  /**
+   * The addresses whose claim fails, as when the Identity bounded context does
+   * not answer in time.
+   */
+  failing: new Set<string>(),
+
+  /** Gives the person an email address names: `person-` and the address. */
+  personOf(email: string): string {
+    return `person-${email.trim().toLowerCase()}`;
+  },
+
+  /** Makes an email address belong to another organization before a test adds it. */
+  belongTo(email: string, organization: string): void {
+    const address = email.trim().toLowerCase();
+    memberships.claimed.set(address, { organization, person: memberships.personOf(address) });
+  },
+};
+
+/** The stand-in for the Identity bounded context, as the Resources bounded context asks it. */
+const standIn: Memberships = {
+  claim: (command) => {
+    memberships.claims += 1;
+    const address = (command.id?.emailAddress?.value ?? "").trim().toLowerCase();
+    const organization = command.organization?.value ?? "";
+    if (memberships.failing.has(address)) {
+      return Promise.reject(
+        new Error(
+          `The Identity bounded context did not claim the person under ${address} as a member in time.`,
+        ),
+      );
+    }
+    const held = memberships.claimed.get(address);
+    if (held !== undefined && held.organization !== organization) {
+      return Promise.resolve(
+        create(MemberClaimedByOtherOrganizationSchema, {
+          id: command.id,
+          organization: command.organization,
+        }),
+      );
+    }
+    const person = held?.person ?? memberships.personOf(address);
+    memberships.claimed.set(address, { organization, person });
+    return Promise.resolve(
+      create(MemberClaimedSchema, {
+        id: command.id,
+        person: { uuid: person },
+        organization: command.organization,
+      }),
+    );
+  },
+};
+
+/** The answer of a reading of an outside system: the organization, or the reason it could not be read. */
+type SourceAnswer = ImportedOrganization | OrganizationSourceReadingFailure;
+
+/**
+ * The outside system the tests import from, standing in for Google Workspace.
+ *
+ * A reading answers what the system holds for the access, and keeps the access.
+ */
+export const outsideSystem = {
+  /** The answers of the readings, by the access token each is read with. */
+  answers: new Map<string, SourceAnswer>(),
+  /** The access tokens the system was read with, in order. */
+  readWith: [] as string[],
+};
+
+/** The number of accesses the tests made up so far. */
+let accesses = 0;
+
+/**
+ * Makes up the outside system to import from, with an access whose reading
+ * answers an organization, or fails for a reason.
+ */
+export function sourceAnswering(answer: SourceAnswer): OrganizationSource {
+  accesses += 1;
+  const accessToken = `access-${String(accesses)}`;
+  outsideSystem.answers.set(accessToken, answer);
+  return create(OrganizationSourceSchema, {
+    kind: { case: "googleWorkspace", value: { accessToken } },
+  });
+}
+
+/** The stand-in for the reader of Google Workspace, as the Resources bounded context reads it. */
+const readerStandIn: OrganizationSourceReader = {
+  kind: "googleWorkspace",
+  read: ({ accessToken }) => {
+    outsideSystem.readWith.push(accessToken);
+    const answer = outsideSystem.answers.get(accessToken);
+    if (answer === undefined) {
+      return Promise.reject(new Error(`The test gave no answer to the access ${accessToken}.`));
+    }
+    return typeof answer === "number"
+      ? Promise.reject(new OrganizationSourceReadingError(answer))
+      : Promise.resolve(answer);
+  },
+};
+
 const ownedBlackBoxes = new Set<BlackBox>();
 const ownedApplications = new Set<Application>();
 const ownedStorages = new Set<TestStorage>();
@@ -86,11 +211,6 @@ const storages = new WeakMap<BlackBox, TestStorage>();
  *
  * Every box is tracked so a suite's `afterEach` can close them with
  * {@link closeResourcesBlackBoxes}. So is the storage it keeps its data in.
- *
- * @param clock Tells what time it is until the boxes are closed; the system
- *   clock by default.
- * @param storage The storage of an earlier box to open again, as a restarted
- *   server would. New, empty storage when left out.
  */
 export async function resourcesBlackBox(
   clock?: TimeProvider,
@@ -99,16 +219,22 @@ export async function resourcesBlackBox(
   if (clock !== undefined) {
     Time.setProvider(clock);
   }
-  const kept = storage ?? (await TestStorages.multitenant(typeRegistry, [tenant()]));
+  const kept = storage ?? (await TestStorages.multitenant([tenant()]));
   ownedStorages.add(kept);
   // Grant flows cross several entities before a read model settles, so waits
   // get generous headroom; they still return as soon as the outcome is visible.
-  const box = await BlackBox.from(loaded().ResourcesContext.create(), {
-    tenant: organizationId,
-    storageFactory: await kept.open(),
-    timeoutMs: 20_000,
-    intervalMs: 20,
-  });
+  const box = await BlackBox.from(
+    loaded().ResourcesContext.create({
+      memberships: standIn,
+      organizationSourceReaders: [readerStandIn],
+    }),
+    {
+      tenant: organizationId,
+      storageFactory: await kept.open(),
+      timeoutMs: 20_000,
+      intervalMs: 20,
+    },
+  );
   ownedBlackBoxes.add(box);
   storages.set(box, kept);
   return box;
@@ -116,20 +242,16 @@ export async function resourcesBlackBox(
 
 /**
  * Builds the Resources context in an application of the test's own, with the
- * organization registered, for a test that posts an event as the context
+ * tenant of the organization registered, for a test that posts an event as the context
  * itself records one. A BlackBox does not give out its context.
  *
  * The application is closed by {@link closeResourcesBlackBoxes}.
- *
- * @param clock Tells what time it is until the application is closed; the
- *   system clock by default.
- * @returns The built context.
  */
 export async function builtResources(clock?: TimeProvider): Promise<BoundedContext> {
   if (clock !== undefined) {
     Time.setProvider(clock);
   }
-  const kept = await TestStorages.multitenant(typeRegistry, [tenant()]);
+  const kept = await TestStorages.multitenant([tenant()]);
   ownedStorages.add(kept);
   const storageFactory = await kept.open();
   const environment = ServerEnvironment.newBuilder()
@@ -139,7 +261,12 @@ export async function builtResources(clock?: TimeProvider): Promise<BoundedConte
     .build();
   const application = await Application.newBuilder()
     .setServerEnvironment(environment)
-    .add(loaded().ResourcesContext.create())
+    .add(
+      loaded().ResourcesContext.create({
+        memberships: standIn,
+        organizationSourceReaders: [readerStandIn],
+      }),
+    )
     .build();
   ownedApplications.add(application);
   await application.tenantIndex().keep(tenant());
@@ -150,11 +277,7 @@ export async function builtResources(clock?: TimeProvider): Promise<BoundedConte
   return context;
 }
 
-/**
- * Finds the storage a BlackBox keeps its data in, for opening it again.
- *
- * @param box A BlackBox opened through {@link resourcesBlackBox}.
- */
+/** Finds the storage a BlackBox keeps its data in, for opening it again. */
 export function storageOf(box: BlackBox): TestStorage {
   const storage = storages.get(box);
   if (storage === undefined) {
@@ -175,6 +298,12 @@ export async function closeResourcesBlackBoxes(): Promise<void> {
   ownedApplications.clear();
   await Promise.all([...ownedStorages].map((storage) => storage.drop()));
   ownedStorages.clear();
+  memberships.claimed.clear();
+  memberships.claims = 0;
+  memberships.failing.clear();
+  outsideSystem.answers.clear();
+  outsideSystem.readWith.length = 0;
+  accesses = 0;
   Time.resetProvider();
 }
 
@@ -212,14 +341,7 @@ function statesOf<Schema extends GenMessage<Message>>(
   });
 }
 
-/**
- * Reads every current state of one projection type through the public client.
- *
- * @param scope The actor scope issuing the query.
- * @param schema The projection state schema to read.
- * @param queryId An identifier for the query.
- * @returns The unpacked projection states.
- */
+/** Reads every current state of one entity type through the public client. */
 export async function readAll<Schema extends GenMessage<Message>>(
   scope: BlackBoxScope,
   schema: Schema,
@@ -229,17 +351,7 @@ export async function readAll<Schema extends GenMessage<Message>>(
   return statesOf(schema, response.message);
 }
 
-/**
- * Reads the projection states whose column equals a value, through the public client.
- *
- * @param scope The actor scope issuing the query.
- * @param schema The projection state schema to read.
- * @param queryId An identifier for the query.
- * @param column The name of the queried column.
- * @param valueSchema The schema of the column's value.
- * @param value The value the column must equal.
- * @returns The unpacked matching projection states.
- */
+/** Reads the projection states whose column equals a value, through the public client. */
 export async function readWhere<
   Schema extends GenMessage<Message>,
   ValueSchema extends GenMessage<Message>,

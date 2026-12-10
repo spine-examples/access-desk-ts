@@ -46,8 +46,12 @@ preserved.
 
 ## Safety Rules
 
-- Preserve unrelated changes and dirty-worktree content. `PRD.md` and
-  `.idea/**` may contain user-owned work.
+- Preserve unrelated changes and dirty-worktree content. `PRD.md`, `PLAN.md`,
+  `TASK_*.md`, `.env`, and `.idea/**` are the user's files and are never
+  committed.
+- The user edits files in the IDE while an agent works. Read a file again right
+  before each edit; the user's edits win, and a disagreement goes to the chat as
+  a proposal, never as a silent rewrite.
 - Do not add secrets, credentials, provider tokens, service-account keys,
   production identifiers, or sensitive Event Storming artifacts.
 - Do not deploy, mutate production or cloud resources, change infrastructure,
@@ -179,8 +183,9 @@ behavior, generated contracts, persistence, or context choreography changes.
 Use the scripts in the root `package.json` and the nearest package README; do
 not invent commands. `pnpm run check` builds, typechecks, and lints the
 workspace; `pnpm run test` runs every test; `pnpm run verify` runs both. The
-tests need PostgreSQL running (`pnpm run postgres:start`). Follow the
-verification ladder in `references/development.md`, including Proto
+tests need PostgreSQL running (`pnpm run postgres:start`). Run a single test
+file with `vitest` from the repository root, where its configuration lives.
+Follow the verification ladder in `references/development.md`, including Proto
 generation/schema checks, targeted typecheck/lint, affected-context Spine
 `BlackBox` tests, and gateway tests as applicable.
 

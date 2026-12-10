@@ -18,9 +18,9 @@
  * application server handles them, and the gateway, the only one a browser
  * talks to.
  */
-export { typeRegistry } from "../generated/model-registry.js";
 export { AccessDesk, type AccessDeskOptions } from "./server/access-desk.js";
 export { ApplicationServer, type ApplicationServerSetup } from "./server/application-server.js";
+export { ApplicationTenantProvisioning } from "./server/tenant-provisioning.js";
 export { Gateway, type GatewayOptions } from "./gateway/gateway.js";
 export { SessionKey } from "./gateway/session-key.js";
 export { Storage, type ServerDatabases } from "./storage.js";

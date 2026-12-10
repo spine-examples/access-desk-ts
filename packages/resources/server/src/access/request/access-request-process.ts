@@ -14,7 +14,6 @@
 
 import { Time } from "@spine-event-engine/core/time";
 import { create } from "@bufbuild/protobuf";
-import { type Duration, DurationSchema } from "@bufbuild/protobuf/wkt";
 import { Assign, Command, ProcessManager, React, Throws } from "@spine-event-engine/server";
 import { equals } from "../../proto/equals.js";
 import {
@@ -22,6 +21,7 @@ import {
   type PersonId,
 } from "@access-desk/identity-model/generated/accessdesk/identity/identifiers_pb.js";
 import {
+  type AccessDuration,
   type AccessExtension,
   type AccessLevel,
   type NewAccessRequest,
@@ -105,10 +105,7 @@ import {
   ResourceNotOpenForRequests,
 } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/rejections.js";
 import { effectiveInterval, requestedInterval } from "../access-period.js";
-import { compare, longerThan } from "../../time/interval.js";
-
-/** No time at all, which every extension must exceed. */
-const NO_TIME = create(DurationSchema, {});
+import { compare } from "../../time/interval.js";
 
 /**
  * One request for access to a resource, from its submission to a final
@@ -153,11 +150,13 @@ export class AccessRequestProcessManager extends ProcessManager<
       accessLevel === undefined ||
       period === undefined
     ) {
-      throw new Error("SubmitAccessRequest requires a requester, resource, level, and period.");
+      throw new Error(
+        "`SubmitAccessRequest` names no requester, resource, access level, or period.",
+      );
     }
     const requested = requestedInterval(period, Time.currentTime());
     if (requested === undefined || compare(requested.start, requested.end) >= 0) {
-      throw new Error("Requested access must end after it begins.");
+      throw new Error("The requested access does not end after it begins.");
     }
     this.assertUnclaimed();
     const policy = await this.requestablePolicy(id, resource);
@@ -194,11 +193,8 @@ export class AccessRequestProcessManager extends ProcessManager<
       resource === undefined
     ) {
       throw new Error(
-        "SubmitAccessExtensionRequest requires a requester, grant, duration, and resource.",
+        "`SubmitAccessExtensionRequest` names no requester, grant, duration, or resource.",
       );
-    }
-    if (!longerThan(duration, NO_TIME)) {
-      throw new Error("An extension must add time to the access.");
     }
     this.assertUnclaimed();
     const policy = await this.requestablePolicy(id, resource);
@@ -225,7 +221,7 @@ export class AccessRequestProcessManager extends ProcessManager<
   ): Promise<CheckRequestedAccess> {
     const snapshot = this.requireSnapshot();
     if (snapshot.kind.case !== "newRequest") {
-      throw new Error("Only a first-time request asks for new access.");
+      throw new Error("The request is not a first-time request, so it asks for no new access.");
     }
     const { resource, accessLevel, period } = snapshot.kind.value;
     const requested =
@@ -253,7 +249,7 @@ export class AccessRequestProcessManager extends ProcessManager<
   ): Promise<CheckRequestedExtension> {
     const snapshot = this.requireSnapshot();
     if (snapshot.kind.case !== "extension") {
-      throw new Error("Only an extension request asks for a grant to be extended.");
+      throw new Error("The request is not an extension request, so it names no grant to extend.");
     }
     const { grant, resource } = snapshot.kind.value;
     return create(CheckRequestedExtensionSchema, {
@@ -284,7 +280,7 @@ export class AccessRequestProcessManager extends ProcessManager<
   onRequestedExtensionChecked(event: RequestedExtensionChecked): AccessExtensionRequestSubmitted {
     const requested = this.requireSubmissionStarted();
     if (requested.kind.case !== "extension") {
-      throw new Error("Only an extension request extends a grant.");
+      throw new Error("The request is not an extension request, so it extends no grant.");
     }
     const snapshot = create(AccessRequestSnapshotSchema, {
       ...requested,
@@ -357,7 +353,7 @@ export class AccessRequestProcessManager extends ProcessManager<
       case "extension":
         return this.extension(event, kind.value);
       default:
-        throw new Error("An approved request must ask for new access or for an extension.");
+        throw new Error("The approved request asks neither for new access nor for an extension.");
     }
   }
 
@@ -383,7 +379,9 @@ export class AccessRequestProcessManager extends ProcessManager<
   ): AccessExtensionRequestSubmissionFailed | AccessRequestApprovalFailed {
     const outcome = this.rejected();
     if (outcome.$typeName === AccessRequestSubmissionFailedSchema.typeName) {
-      throw new Error("Only an extension request names a grant that may give no access.");
+      throw new Error(
+        "The grant of a first-time request was reported to give no access, though the request names no grant.",
+      );
     }
     return outcome;
   }
@@ -445,9 +443,7 @@ export class AccessRequestProcessManager extends ProcessManager<
         ? undefined
         : (effectiveInterval(period, approvedAt) ?? requestedInterval(period, approvedAt));
     if (interval === undefined || resource === undefined) {
-      throw new Error(
-        "An approved first-time request must carry its approval time, resource, and period.",
-      );
+      throw new Error("The approved first-time request has no approval time, resource, or period.");
     }
     return create(CreateAccessGrantSchema, {
       id: { grantee: approval.snapshot?.requester, resource },
@@ -510,7 +506,7 @@ export class AccessRequestProcessManager extends ProcessManager<
     });
     const resource = snapshot.kind.value?.resource;
     if (resource === undefined) {
-      throw new Error("A submitted request must name its resource.");
+      throw new Error("The submitted request names no resource.");
     }
     const failure = { id: this.id, resource, requester: snapshot.requester };
     return snapshot.kind.case === "extension"
@@ -521,7 +517,7 @@ export class AccessRequestProcessManager extends ProcessManager<
   /** The request details, while the submission is being checked. */
   private requireSubmissionStarted(): AccessRequestSnapshot {
     if (this.state.status !== AccessRequestStatus.SUBMISSION_STARTED) {
-      throw new Error("Only a request being submitted is settled by its access.");
+      throw new Error("The request is not being submitted, so its access does not settle it.");
     }
     return this.requireSnapshot();
   }
@@ -529,7 +525,7 @@ export class AccessRequestProcessManager extends ProcessManager<
   /** The request details, while the approval is being put into effect. */
   private requireApprovalStarted(): AccessRequestSnapshot {
     if (this.state.status !== AccessRequestStatus.APPROVAL_STARTED) {
-      throw new Error("Only a request a manager approved is settled by its grant.");
+      throw new Error("The request is not approved by a manager, so its grant does not settle it.");
     }
     return this.requireSnapshot();
   }
@@ -557,7 +553,9 @@ export class AccessRequestProcessManager extends ProcessManager<
   }
 
   /** The longest total access the resource permits now, from its catalog entry. */
-  private async maximumDuration(resource: ResourceId | undefined): Promise<Duration | undefined> {
+  private async maximumDuration(
+    resource: ResourceId | undefined,
+  ): Promise<AccessDuration | undefined> {
     return resource === undefined
       ? undefined
       : (await this.select(ResourceCatalogItemSchema, {}).findById(resource as never))?.policy
@@ -600,7 +598,7 @@ export class AccessRequestProcessManager extends ProcessManager<
       this.state.status !== AccessRequestStatus.ARS_UNSPECIFIED ||
       this.state.snapshot !== undefined
     ) {
-      throw new Error("A request identifier names only one request.");
+      throw new Error("The request identifier names a request already.");
     }
   }
 
@@ -668,7 +666,7 @@ export class AccessRequestProcessManager extends ProcessManager<
   private requireSnapshot(): AccessRequestSnapshot {
     const snapshot = this.state.snapshot;
     if (snapshot === undefined) {
-      throw new Error("A pending request must retain its immutable snapshot.");
+      throw new Error("The request keeps no snapshot of what it asks for.");
     }
     return snapshot;
   }

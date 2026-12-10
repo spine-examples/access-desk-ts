@@ -12,11 +12,11 @@
  * and limitations under the License.
  */
 
-import { typeRegistry } from "../../generated/model-registry.js";
 import { Closing } from "../closing.js";
 import { Settings } from "../settings.js";
 import { Storage } from "../storage.js";
 import { Gateway } from "./gateway.js";
+import { GoogleWorkspaceAuthorization } from "./routes/google-access-routes.js";
 import { SignInProvider } from "./providers.js";
 import type { ExternalSignIn } from "./routes/sign-in-routes.js";
 
@@ -42,7 +42,6 @@ const storage = await Storage.open(database);
 
 const gateway = await Gateway.start({
   backend: settings.serverUrl,
-  registry: typeRegistry,
   // Only the page people open the application at may call the gateway.
   origins: [new URL(settings.webUrl).origin],
   host: settings.listening.host,
@@ -50,6 +49,11 @@ const gateway = await Gateway.start({
   external,
   sessionKey: settings.sessionKey,
   storage,
+  applicationAdministrators: settings.applicationAdministrators,
+  googleWorkspace: new GoogleWorkspaceAuthorization({
+    application: settings.google,
+    callbackUri: new URL("organization/import/google-workspace", settings.webUrl).href,
+  }),
 });
 
 console.log(`Access Desk gateway: ${gateway.url}`);

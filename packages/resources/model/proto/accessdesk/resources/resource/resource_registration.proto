@@ -16,7 +16,6 @@ syntax = "proto3";
 
 package accessdesk.resources.resource;
 
-import "google/protobuf/duration.proto";
 import "accessdesk/resources/identifiers.proto";
 import "accessdesk/resources/values.proto";
 import "accessdesk/identity/identifiers.proto";
@@ -27,12 +26,13 @@ option (type_url_prefix) = "type.accessdesk";
 // The registration of a resource in an organization.
 message ResourceRegistration {
     option (entity).kind = PROCESS_MANAGER;
+    option (internal_type) = true;
 
     // The resource being entered into the organization's registry.
     accessdesk.resources.ResourceId id = 1;
 
     // The organization the resource will belong to.
-    accessdesk.identity.OrganizationId organization_id = 2;
+    accessdesk.identity.OrganizationId organization = 2 [(validate) = true];
 
     // The requested resource name.
     string name = 3;
@@ -53,5 +53,16 @@ message ResourceRegistration {
     repeated accessdesk.resources.AccessLevel access_level = 8;
 
     // The requested maximum access duration.
-    google.protobuf.Duration maximum_duration = 9;
+    accessdesk.resources.AccessDuration maximum_duration = 9;
+
+    // Who asked for the registration.
+    //
+    // This field is empty when an organization administrator registers the
+    // resource directly.
+    //
+    oneof invoker {
+
+        // The organization being imported, which imports the resource.
+        accessdesk.identity.OrganizationId organization_import = 10;
+    }
 }

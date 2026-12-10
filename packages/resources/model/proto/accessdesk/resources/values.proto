@@ -16,8 +16,8 @@ syntax = "proto3";
 
 package accessdesk.resources;
 
-import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
+import "accessdesk/resources/google_workspace.proto";
 import "accessdesk/resources/identifiers.proto";
 import "accessdesk/identity/identifiers.proto";
 import "accessdesk/identity/values.proto";
@@ -59,8 +59,14 @@ message AccessLevel {
     // The level's strength within its resource.
     uint32 rank = 2 [(min).value = "1"];
 
-    // What the level permits.
+    // The permissions the level gives, in words.
     string description = 3;
+}
+
+// A length of access, of a minute at least.
+message AccessDuration {
+
+    int64 seconds = 1 [(min).value = "60"];
 }
 
 // The rules that govern access to a resource.
@@ -78,8 +84,8 @@ message ResourcePolicy {
     // The access levels the resource offers, ordered from weakest to strongest.
     repeated AccessLevel access_level = 4 [(required) = true, (validate) = true];
 
-    // The longest access grant the resource permits, at one-minute granularity.
-    google.protobuf.Duration maximum_duration = 5 [(required) = true];
+    // The longest access grant the resource permits.
+    AccessDuration maximum_duration = 5 [(required) = true, (validate) = true];
 }
 
 // The data-sensitivity classification of a resource.
@@ -151,7 +157,7 @@ message AccessPeriod {
         ScheduledAccessPeriod scheduled = 1;
 
         // The requested duration for access beginning after approval.
-        google.protobuf.Duration immediate_duration = 2;
+        AccessDuration immediate_duration = 2 [(validate) = true];
     }
 }
 
@@ -212,4 +218,180 @@ message AccessRequestSnapshot {
         // A request to extend access already granted.
         AccessExtension extension = 4 [(validate) = true];
     }
+}
+
+// The outside system an organization is imported from, with the access an
+// organization administrator granted at it.
+message OrganizationSource {
+
+    // The kind of the outside system, with the access granted there.
+    oneof kind {
+        option (choice).required = true;
+
+        // The organization's Google Workspace, with the access granted at
+        // Google to read it.
+        GoogleWorkspaceAccess google_workspace = 1;
+    }
+}
+
+// An organization as its source describes it.
+message ImportedOrganization {
+
+    // The source the organization comes from.
+    Source source = 1 [(required) = true, (validate) = true];
+
+    // A source an organization comes from.
+    message Source {
+
+        // The service the organization comes from.
+        ImportService service = 1 [(required) = true];
+
+        // The organization's name in the service, such as `example.com`.
+        string name = 2 [(required) = true];
+    }
+
+    // The people to import.
+    repeated Member member = 2 [(validate) = true];
+
+    // A person to import.
+    message Member {
+
+        // The person's email address.
+        spine.net.EmailAddress email_address = 1 [(required) = true];
+
+        // The role the person will hold in the organization.
+        accessdesk.identity.OrganizationRole role = 2 [(required) = true];
+    }
+
+    // The types of the resources.
+    repeated ResourceType resource_type = 3 [(validate) = true];
+
+    // A type of resource, such as a group or a shared drive.
+    message ResourceType {
+
+        // The type's name, unique within the organization.
+        Name name = 1 [(required) = true];
+
+        // The name of a type of resource, such as `group` or `shared-drive`.
+        message Name {
+
+            string value = 1 [(required) = true];
+        }
+
+        // The catalog category the resources of the type go to.
+        string category = 2 [(required) = true];
+
+        // The rules that govern access to the resources of the type.
+        Policy policy = 3 [(required) = true, (validate) = true];
+
+        // The rules that govern access to an imported resource.
+        message Policy {
+
+            // The access levels the resource offers, ordered from weakest to strongest.
+            repeated AccessLevel access_level = 1 [(required) = true, (validate) = true];
+
+            // The maximum permitted access duration.
+            AccessDuration maximum_duration = 2 [(required) = true, (validate) = true];
+
+            // The data-sensitivity classification of the resource.
+            Sensitivity sensitivity = 3 [(required) = true];
+        }
+    }
+
+    // The resources to choose from.
+    repeated Resource resource = 4 [(validate) = true];
+
+    // A resource to choose from.
+    message Resource {
+
+        // The identifier the resource will have.
+        ResourceId id = 1 [(required) = true];
+
+        // The resource's name.
+        string name = 2 [(required) = true];
+
+        // The human-readable resource description.
+        string description = 3;
+
+        // The name of the resource's type.
+        ResourceType.Name type = 4 [(required) = true];
+
+        // The people who manage the resource in the source, by email address.
+        repeated spine.net.EmailAddress manager = 5;
+    }
+}
+
+// A service an organization can be imported from.
+enum ImportService {
+    IS_UNSPECIFIED = 0;
+
+    GOOGLE_WORKSPACE = 1;
+}
+
+// The reason the outside system an organization is imported from could not be
+// read.
+enum OrganizationSourceReadingFailure {
+    OSRF_UNSPECIFIED = 0;
+
+    // The outside system did not let the account read the organization's
+    // people or resources.
+    NOT_PERMITTED = 1;
+
+    // The access the organization administrator granted at the outside system
+    // expired or was revoked before the organization was read.
+    AUTHORIZATION_ENDED = 2;
+
+    // Reading the organization took longer than an import waits.
+    TOO_LONG = 3;
+
+    // The outside system kept failing to answer, or kept refusing for being
+    // asked too often.
+    UNAVAILABLE = 4;
+
+    // The outside system answered in a way the import does not expect.
+    UNEXPECTED_ANSWER = 5;
+}
+
+// The progress of an item of an organization's import.
+//
+// An item is a person or a resource the import brings into the organization.
+//
+enum ImportItemStatus {
+    IIS_UNSPECIFIED = 0;
+
+    // Waiting to be imported.
+    TO_IMPORT = 1;
+
+    // Imported into the organization.
+    IMPORTED = 2;
+
+    // Not imported, with the reason recorded.
+    NOT_IMPORTED = 3;
+}
+
+// The reason a person could not be imported into an organization.
+enum MemberImportFailure {
+    MIF_UNSPECIFIED = 0;
+
+    // The person belongs to another organization.
+    MEMBER_OF_OTHER_ORGANIZATION = 1;
+}
+
+// The reason a resource could not be imported into an organization.
+enum ResourceImportFailure {
+    RIF_UNSPECIFIED = 0;
+
+    // Another resource of the organization has the name.
+    RESOURCE_NAME_ALREADY_USED = 1;
+}
+
+// The reason a resource could not be entered into its organization's registry.
+enum ResourceRegistrationFailure {
+    RRF_UNSPECIFIED = 0;
+
+    // Another resource of the organization has the name.
+    NAME_ALREADY_USED = 1;
+
+    // A resource with the identifier exists already.
+    RESOURCE_ALREADY_EXISTS = 2;
 }

@@ -75,7 +75,7 @@ export function registerResource(
     RegisterResourceSchema,
     create(RegisterResourceSchema, {
       id: { uuid: resource },
-      organizationId: { uuid: organizationId },
+      organization: { value: organizationId },
       ...resourceDraft({ name, ...overrides }),
     }),
   );

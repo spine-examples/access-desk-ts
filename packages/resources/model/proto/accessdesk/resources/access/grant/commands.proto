@@ -16,7 +16,6 @@ syntax = "proto3";
 
 package accessdesk.resources.access.grant;
 
-import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
 import "accessdesk/resources/identifiers.proto";
 import "accessdesk/resources/values.proto";
@@ -44,7 +43,7 @@ message CheckRequestedAccess {
     google.protobuf.Timestamp end = 5 [(required) = true];
 
     // The longest access the resource permits.
-    google.protobuf.Duration maximum_duration = 6 [(required) = true];
+    accessdesk.resources.AccessDuration maximum_duration = 6 [(required) = true, (validate) = true];
 }
 
 // Checks whether a grant may be extended as requested.
@@ -60,10 +59,10 @@ message CheckRequestedExtension {
     accessdesk.resources.AccessRequestId request = 3 [(required) = true];
 
     // The time to add to the grant's end.
-    google.protobuf.Duration duration = 4 [(required) = true];
+    accessdesk.resources.AccessDuration duration = 4 [(required) = true, (validate) = true];
 
     // The longest access the resource permits.
-    google.protobuf.Duration maximum_duration = 5 [(required) = true];
+    accessdesk.resources.AccessDuration maximum_duration = 5 [(required) = true, (validate) = true];
 }
 
 // Creates an access grant from an approved request.

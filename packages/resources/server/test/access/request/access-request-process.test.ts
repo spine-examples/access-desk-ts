@@ -15,7 +15,7 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { create } from "@bufbuild/protobuf";
 import { type BlackBox, type BlackBoxScope } from "@spine-event-engine/testing";
-import { eventRecording } from "../../given/event-recording.js";
+import { EventRecording } from "@access-desk/testing/event-recording";
 import {
   AccessExtensionRequestSubmissionFailedSchema,
   AccessExtensionRequestSubmittedSchema,
@@ -76,7 +76,7 @@ import {
   testClock,
 } from "../grant/given/resource-access.js";
 
-const { expectRejection, recordEvents } = eventRecording(testActorContext);
+const { expectRejection, recordEvents } = EventRecording.of(testActorContext);
 
 // Each handler is observed through the facts it emits and the rejections it
 // throws. A malformed command fails without emitting either, so its failure is
@@ -435,12 +435,27 @@ describe("AccessRequestProcessManager should", () => {
 
       await requester.post(
         SubmitAccessRequestSchema,
-        submitRequest("req-negative", {
-          period: { kind: { case: "immediateDuration", value: { seconds: -60n } } },
+        submitRequest("req-no-time", {
+          period: { kind: { case: "immediateDuration", value: { seconds: 0n } } },
         }),
       );
 
-      await expectNotSubmitted(box, requester, "req-negative");
+      await expectNotSubmitted(box, requester, "req-no-time");
+    });
+
+    it("for immediate access shorter than a minute", async () => {
+      const box = await resourcesBlackBox();
+      await seed(box, [actor, "primary"]);
+      const requester = box.onBehalfOf(actor);
+
+      const posted = await requester.post(
+        SubmitAccessRequestSchema,
+        submitRequest("req-short", {
+          period: { kind: { case: "immediateDuration", value: { seconds: 59n } } },
+        }),
+      );
+
+      expect(posted.kind).toBe("error");
     });
 
     it("for scheduled access that ends before it begins", async () => {
@@ -631,19 +646,19 @@ describe("AccessRequestProcessManager should", () => {
   });
 
   describe("reject a 'SubmitAccessExtensionRequest'", () => {
-    it("that adds no time to the access", async () => {
+    it("that adds less than a minute to the access", async () => {
       const box = await resourcesBlackBox(testClock());
       const requester = await givenActiveGrant(box, "req-shortened", 10);
 
-      await requester.post(
+      const posted = await requester.post(
         SubmitAccessExtensionRequestSchema,
-        submitExtensionRequest("ext-negative", {
+        submitExtensionRequest("ext-short", {
           grant: { uuid: "req-shortened" },
-          duration: { seconds: -60n },
+          duration: { seconds: 59n },
         }),
       );
 
-      await expectNotSubmitted(box, requester, "ext-negative");
+      expect(posted.kind).toBe("error");
     });
   });
 

@@ -59,9 +59,43 @@ import type {
   ResourceId,
 } from "@access-desk/resources-model/generated/accessdesk/resources/identifiers_pb.js";
 import {
-  OrganizationMemberAddedSchema,
-  type OrganizationMemberAdded,
+  MemberAddedSchema,
+  OrganizationCreatedSchema,
+  type MemberAdded,
+  type OrganizationCreated,
 } from "@access-desk/resources-model/generated/accessdesk/resources/organization/events_pb.js";
+import {
+  MemberRegisteredSchema,
+  MemberRegistrationFailedSchema,
+  MemberRegistrationStartedSchema,
+  MemberResolvedSchema,
+  type MemberRegistered,
+  type MemberRegistrationFailed,
+  type MemberRegistrationStarted,
+  type MemberResolved,
+} from "@access-desk/resources-model/generated/accessdesk/resources/organization/member_registration_events_pb.js";
+import {
+  OrganizationImportedSchema,
+  OrganizationImportPreparedSchema,
+  OrganizationImportPreparationFailedSchema,
+  OrganizationImportConfirmedSchema,
+  OrganizationMemberImportedSchema,
+  OrganizationMembersImportCompletedSchema,
+  OrganizationMemberNotImportedSchema,
+  OrganizationResourceImportedSchema,
+  OrganizationResourceNotImportedSchema,
+  OrganizationResourcesImportCompletedSchema,
+  type OrganizationImported,
+  type OrganizationImportPrepared,
+  type OrganizationImportPreparationFailed,
+  type OrganizationImportConfirmed,
+  type OrganizationMemberImported,
+  type OrganizationMembersImportCompleted,
+  type OrganizationMemberNotImported,
+  type OrganizationResourceImported,
+  type OrganizationResourceNotImported,
+  type OrganizationResourcesImportCompleted,
+} from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/events_pb.js";
 import {
   ResourceClosedForRequestsSchema,
   ResourceOpenedForRequestsSchema,
@@ -80,22 +114,59 @@ import { equals } from "../proto/equals.js";
 /**
  * An entry in an organization's audit trail.
  *
- * Each action the organization accepts in the membership, resource, request,
- * and grant flows makes one entry. The entry keeps the action as it was
- * recorded, and besides it when it was taken, who took it, and the resource it
- * concerns.
+ * Each action the organization accepts in its creation, the registration of
+ * its members, its import, and the resource, request, and grant flows makes
+ * one entry. The entry keeps the action as it was recorded, and besides
+ * it when it was taken, who took it, and the resource it concerns.
  *
  * It is never changed.
  *
  * Who took the action is the person the action names, such as the requester
  * or the manager who decided. Where it names nobody, as when access is granted
  * on approval, it is the person who took the action it followed from.
+ *
+ * An action of the application administrator, such as creating the
+ * organization or registering its first organization administrator, names
+ * nobody, and so does every action that follows from it.
  */
 export class AuditEntryProjection extends Projection<AuditEntryId, typeof AuditEntrySchema> {
+  /** Records that the application administrator created the organization. */
+  @Subscribe
+  onOrganizationCreated(event: OrganizationCreated, context: EventContext): void {
+    this.record(OrganizationCreatedSchema, event, context, {});
+  }
+
+  /** Records that an organization administrator started registering a person as a member. */
+  @Subscribe
+  onMemberRegistrationStarted(event: MemberRegistrationStarted, context: EventContext): void {
+    this.record(MemberRegistrationStartedSchema, event, context, { actor: event.registeredBy });
+  }
+
+  /** Records that the email address of a person being registered was resolved to the person. */
+  @Subscribe
+  onMemberResolved(event: MemberResolved, context: EventContext): void {
+    this.record(MemberResolvedSchema, event, context, { actor: event.registeredBy });
+  }
+
   /** Records that a person became a member of the organization. */
   @Subscribe
-  onOrganizationMemberAdded(event: OrganizationMemberAdded, context: EventContext): void {
-    this.record(OrganizationMemberAddedSchema, event, context, { actor: event.addedBy });
+  onMemberAdded(event: MemberAdded, context: EventContext): void {
+    this.record(MemberAddedSchema, event, context, { actor: event.addedBy });
+  }
+
+  /** Records that a person was registered as a member. */
+  @Subscribe
+  onMemberRegistered(event: MemberRegistered, context: EventContext): void {
+    this.record(MemberRegisteredSchema, event, context, { actor: event.registeredBy });
+  }
+
+  /**
+   * Records that a person could not be registered as a member, as another
+   * organization claimed them.
+   */
+  @Subscribe
+  onMemberRegistrationFailed(event: MemberRegistrationFailed, context: EventContext): void {
+    this.record(MemberRegistrationFailedSchema, event, context, { actor: event.registeredBy });
   }
 
   /** Records that a resource was registered. */
@@ -114,6 +185,100 @@ export class AuditEntryProjection extends Projection<AuditEntryId, typeof AuditE
       actor: AuditEntryProjection.askedBy(context),
       resource: event.id,
     });
+  }
+
+  /** Records that an organization administrator prepared the import of the organization. */
+  @Subscribe
+  onOrganizationImportPrepared(event: OrganizationImportPrepared, context: EventContext): void {
+    this.record(OrganizationImportPreparedSchema, event, context, { actor: event.preparedBy });
+  }
+
+  /**
+   * Records that the import of the organization could not be prepared, as its
+   * outside system could not be read.
+   */
+  @Subscribe
+  onOrganizationImportPreparationFailed(
+    event: OrganizationImportPreparationFailed,
+    context: EventContext,
+  ): void {
+    this.record(OrganizationImportPreparationFailedSchema, event, context, {
+      actor: event.preparedBy,
+    });
+  }
+
+  /** Records that an organization administrator confirmed the import of the organization. */
+  @Subscribe
+  onOrganizationImportConfirmed(event: OrganizationImportConfirmed, context: EventContext): void {
+    this.record(OrganizationImportConfirmedSchema, event, context, { actor: event.confirmedBy });
+  }
+
+  /** Records that a person was imported into the organization. */
+  @Subscribe
+  onOrganizationMemberImported(event: OrganizationMemberImported, context: EventContext): void {
+    this.record(OrganizationMemberImportedSchema, event, context, {
+      actor: AuditEntryProjection.askedBy(context),
+    });
+  }
+
+  /** Records that a person could not be imported into the organization. */
+  @Subscribe
+  onOrganizationMemberNotImported(
+    event: OrganizationMemberNotImported,
+    context: EventContext,
+  ): void {
+    this.record(OrganizationMemberNotImportedSchema, event, context, {
+      actor: AuditEntryProjection.askedBy(context),
+    });
+  }
+
+  /** Records that every person to import was imported or could not be. */
+  @Subscribe
+  onOrganizationMembersImportCompleted(
+    event: OrganizationMembersImportCompleted,
+    context: EventContext,
+  ): void {
+    this.record(OrganizationMembersImportCompletedSchema, event, context, {
+      actor: AuditEntryProjection.askedBy(context),
+    });
+  }
+
+  /** Records that a resource was imported into the organization. */
+  @Subscribe
+  onOrganizationResourceImported(event: OrganizationResourceImported, context: EventContext): void {
+    this.record(OrganizationResourceImportedSchema, event, context, {
+      actor: AuditEntryProjection.askedBy(context),
+      resource: event.resource,
+    });
+  }
+
+  /** Records that a resource could not be imported into the organization. */
+  @Subscribe
+  onOrganizationResourceNotImported(
+    event: OrganizationResourceNotImported,
+    context: EventContext,
+  ): void {
+    this.record(OrganizationResourceNotImportedSchema, event, context, {
+      actor: AuditEntryProjection.askedBy(context),
+      resource: event.resource,
+    });
+  }
+
+  /** Records that every resource to import was imported or could not be. */
+  @Subscribe
+  onOrganizationResourcesImportCompleted(
+    event: OrganizationResourcesImportCompleted,
+    context: EventContext,
+  ): void {
+    this.record(OrganizationResourcesImportCompletedSchema, event, context, {
+      actor: AuditEntryProjection.askedBy(context),
+    });
+  }
+
+  /** Records that an organization was imported. */
+  @Subscribe
+  onOrganizationImported(event: OrganizationImported, context: EventContext): void {
+    this.record(OrganizationImportedSchema, event, context, { actor: event.importedBy });
   }
 
   /** Records that a resource was opened for requests. */
@@ -259,11 +424,11 @@ export class AuditEntryProjection extends Projection<AuditEntryId, typeof AuditE
    *
    * @param schema The type of the event.
    * @param event The event, which the entry keeps as it is.
-   * @param context What the organization recorded about the event, which says
+   * @param context The context the organization recorded with the event, which says
    *   when it happened.
-   * @param entry Who took the action, and the resource it concerns. Also
+   * @param entry The person who took the action, and the resource it concerns. Also
    *   when it was taken, where the action itself states the moment.
-   * @throws Error When the entry already holds a different action.
+   * @throws Error If the entry already holds a different action.
    */
   private record<Schema extends GenMessage<Message>>(
     schema: Schema,
@@ -277,7 +442,7 @@ export class AuditEntryProjection extends Projection<AuditEntryId, typeof AuditE
       if (equals(AnySchema, recorded, packed)) {
         return;
       }
-      throw new Error(`An audit entry for this ${schema.typeName} holds a different action.`);
+      throw new Error(`The audit entry for ${schema.typeName} holds a different action.`);
     }
     this.update((draft) => {
       draft.when = entry.when ?? context.timestamp;
@@ -290,7 +455,7 @@ export class AuditEntryProjection extends Projection<AuditEntryId, typeof AuditE
   /**
    * The person in whose name the organization was asked to do what led to an event.
    *
-   * @param context What the organization recorded about the event.
+   * @param context The context the organization recorded with the event.
    * @returns The person, or `undefined` when the event came of no person's asking.
    */
   private static askedBy(context: EventContext): PersonId | undefined {
