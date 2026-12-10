@@ -59,8 +59,10 @@ packages/
   `mode: "application"`. Its `src/` and `test/` directories mirror the model's
   domain folders; only the context factory, public index, and context-wide test
   helpers remain at their roots. It holds decorated handlers (aggregates,
-  projections, process managers), its `create<Context>Context()` factory, and
-  BlackBox tests. It is an _application_ package because
+  projections, process managers, and standalone handlers, such as the reading
+  of the outside system an organization is imported from), the adapters of
+  outside systems behind ports, such as `GoogleWorkspaceReader`, its
+  `create<Context>Context()` factory, and BlackBox tests. It is an _application_ package because
   `spine-proto handlers` discovers decorated classes only in the package that runs it.
   The factory's module imports the generated `spine-bootstrap.js` first, so the
   context finds its handlers.

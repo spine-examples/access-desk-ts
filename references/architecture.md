@@ -141,15 +141,18 @@ access at Google, online and for their own Google account, and Google sends
 the browser back to a page of its own. The gateway exchanges the code with the
 client secret and a PKCE secret it keeps, bound to a secret
 the browser keeps, checks the account and the scopes granted, and answers the
-page with the access. The page gives
-`PrepareOrganizationImportFromGoogleWorkspace` with it, as it gives any other
-command. That access is the one provider token that reaches a bounded context.
-The Organization Import process reads the Workspace with it, and it is kept in
-no state, event, or view. The access stays until it ends, within the hour. A
-rejection keeps the command it rejects, with the access. Only an organization
-administrator may give `PrepareOrganizationImportFromGoogleWorkspace`, and a
-browser may not give `PrepareOrganizationImport`, which the import gives once
-it read the Workspace.
+page with the access. The page sends `PrepareOrganizationImport` with the
+Google Workspace and the access in its `OrganizationSource`, like any other
+command. That access is the one provider token that reaches a bounded context. The
+Organization Import process keeps it in `OrganizationImportPreparationStarted`,
+so the event store holds it, and the Workspace is read with it. No state or
+view holds it, and Access Desk does not revoke it. The access stays until it
+ends, within the hour. A rejection keeps the command it rejects, with the
+access; a browser that watches the rejection gets it without the command.
+Only an organization administrator may send `PrepareOrganizationImport`, and
+only from one of the outside systems Access Desk imports from. A browser
+may not send `ReadOrganizationSource`, nor watch
+`OrganizationImportPreparationStarted` or `OrganizationSourceReadingFailed`.
 
 The gateway issues a session at sign-in, bound to the organization the
 person belongs to, when they belong to one. The session's token carries the
@@ -177,7 +180,8 @@ they see only where it concerns them:
 So a query or a subscription must say whose data it wants, with exactly one
 condition on one column, or ask for the decision queue by its identifier,
 which is the manager's. The gateway refuses anything else. An organization
-administrator can also read the organization's audit trail and its import.
+administrator can also read the organization's audit trail and its import,
+and watch the preparation of the import fail or be rejected.
 
 What a browser watches belongs to the session it was opened under. When the
 session ends, because the person signs out, the gateway stops everything opened
@@ -209,6 +213,12 @@ separate authorization service or stored permission list. The trusted gateway
 still performs coarse role- and tenant-level authorization of every command,
 query, and subscription as defense in depth; it never replaces the domain
 invariant, and a caller-supplied identifier is never authority.
+
+The gateway holds no domain logic. A business rule, such as an organization
+being imported only once, is checked by the bounded context that keeps the
+state it depends on. A command that breaks it is rejected there, with a
+rejection of the domain, before any work it would start. The gateway decides
+only who may send what, from the session, the role, and the tenant.
 
 ## Organizations coming in
 
@@ -242,13 +252,28 @@ organization's database is created by hand, before the first stage.
    registers another one.
 3. **Import.** That organization administrator signs in with Google,
    prepares the import from the Google Workspace with the access they grant
-   at Google, looks it over, and confirms it. The import reads the Workspace,
-   records what Google gave, and translates it into the imported
-   organization, which knows no system, through `PrepareOrganizationImport`,
-   the command every source of an import ends in. An import from another
-   system needs only another reading and another translation. Reading a
-   Workspace takes at most 25 seconds, within the time the framework gives a
-   handler.
+   at Google, looks it over, and confirms it. The Organization Import process
+   rejects the preparation of an organization imported already, before
+   anything is read. Otherwise it asks for the outside system of the
+   organization to be read, with the access. The reading emits
+   `OrganizationSourceRead` with the imported organization, and the process
+   prepares itself with what the event carries. If the outside system
+   cannot be read, the reading is rejected with
+   `OrganizationSourceReadingFailed`, and the process records
+   `OrganizationImportPreparationFailed`, keeping what it prepared before.
+   The process knows no outside system, and an import from another system
+   needs only another case of `OrganizationSource` and its reader.
+
+The reading is one standalone handler, `OrganizationSourceReading`, an
+asynchronous command handler. It reads through the port
+`OrganizationSourceReader`, and picks the reader by the kind of the
+`OrganizationSource` the command carries. The Google adapter,
+`GoogleWorkspaceReader`, is a reader of plain code. It reads
+the Workspace with the access, and translates it at once into the imported
+organization. The reading runs in the process the command came to, apart
+from the delivery of messages, so it holds up no shard while it waits for
+Google, up to 30 seconds. A reading cut short by a stopped process is lost,
+and the organization administrator prepares the import again.
 
 The Organization Import process registers every member at once, then every
 chosen resource at once, through the commands an organization administrator
@@ -256,7 +281,8 @@ gives by hand, with their rules. A resource is managed by those of its managers
 who were imported, or by the organization administrator who confirmed when
 none was, and is imported closed for requests. A person of another organization
 and a resource whose name is taken cannot be imported, and the import records
-each with the reason. An import whose registration of a member or a resource stops waits
+each with the reason. An organization administrator reads and watches the
+import itself as it goes. An import whose registration of a member or a resource stops waits
 for good; nothing moves it on. A resource's identifier follows from the
 organization and from what the resource is in the source, so preparing again
 keeps it, and registering it again finds it there already. The import remembers

@@ -44,10 +44,11 @@ import {
 import { MemberAlreadyRegisteredSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/member_registration_rejections_pb.js";
 import {
   ConfirmOrganizationImportSchema,
-  PrepareOrganizationImportFromGoogleWorkspaceSchema,
+  PrepareOrganizationImportSchema,
 } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/commands_pb.js";
-import { OrganizationImportViewSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/organization_import_pb.js";
-import { OrganizationReadingFromGoogleWorkspaceFailedSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/rejections_pb.js";
+import { OrganizationImportPreparationFailedSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/events_pb.js";
+import { OrganizationAlreadyImportedSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/rejections_pb.js";
+import { OrganizationImportSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/organization_import_pb.js";
 import {
   CloseResourceForRequestsSchema,
   OpenResourceForRequestsSchema,
@@ -162,11 +163,12 @@ const MEMBER_COMMANDS: readonly CommandRule<Asking>[] = [
       command.invoker.case === undefined,
   ),
   rule(
-    PrepareOrganizationImportFromGoogleWorkspaceSchema,
+    PrepareOrganizationImportSchema,
     (command, asking: Asking) =>
       asking.administrator &&
       command.id?.value === asking.organization.value &&
-      command.preparedBy?.uuid === asking.person.uuid,
+      command.preparedBy?.uuid === asking.person.uuid &&
+      command.source?.kind.case !== undefined,
   ),
   rule(
     ConfirmOrganizationImportSchema,
@@ -306,13 +308,19 @@ const MEMBER_READS: ReadonlyMap<string, ReadRule> = new Map<string, ReadRule>([
     TypeUrls.derive(AuditEntrySchema),
     (target, asking, desk) => asking.administrator || asksForManaged(target, asking, desk),
   ],
-  [TypeUrls.derive(OrganizationImportViewSchema), (_target, asking) => asking.administrator],
+  [TypeUrls.derive(OrganizationImportSchema), (_target, asking) => asking.administrator],
 ]);
 
-/** The rejections an organization administrator may watch in their organization. */
-const ADMINISTRATOR_REJECTIONS: ReadonlySet<string> = new Set([
-  TypeUrls.derive(OrganizationReadingFromGoogleWorkspaceFailedSchema),
-]);
+/**
+ * The events an organization administrator may watch in their organization.
+ *
+ * They tell that the preparation of its import was rejected or failed.
+ */
+const ADMINISTRATOR_EVENTS: ReadonlySet<string> = new Set(
+  [OrganizationImportPreparationFailedSchema, OrganizationAlreadyImportedSchema].map((schema) =>
+    TypeUrls.derive(schema),
+  ),
+);
 
 /** Whether a member may read or watch what a request asks for. */
 function mayRead(target: Target, asking: Asking, desk: AccessDesk): boolean | Promise<boolean> {
@@ -330,7 +338,7 @@ async function mayWatch(
   }
   for (const target of targets) {
     const allowed =
-      (asking.administrator && ADMINISTRATOR_REJECTIONS.has(target.type)) ||
+      (asking.administrator && ADMINISTRATOR_EVENTS.has(target.type)) ||
       (await mayRead(target, asking, desk));
     if (!allowed) {
       return false;
