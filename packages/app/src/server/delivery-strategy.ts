@@ -26,10 +26,6 @@ import {
 } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/access_request_pb.js";
 import { AuditEntrySchema } from "@access-desk/resources-model/generated/accessdesk/resources/audit/audit_entry_pb.js";
 import { MemberRegistrationSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/member_registration_pb.js";
-import {
-  OrganizationImportSchema,
-  OrganizationImportViewSchema,
-} from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/organization_import_pb.js";
 import { OrganizationViewSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/organization_pb.js";
 import { ResourceCatalogItemSchema } from "@access-desk/resources-model/generated/accessdesk/resources/resource/resource_pb.js";
 
@@ -52,14 +48,10 @@ const TENANTS_TYPE_URL_PART = "/accessdesk.tenants.";
 /** The type URL of the registration of a person as a member of an organization. */
 const MEMBER_REGISTRATION_TYPE_URL = TypeUrls.derive(MemberRegistrationSchema);
 
-/** The type URL of the import of an organization. */
-const ORGANIZATION_IMPORT_TYPE_URL = TypeUrls.derive(OrganizationImportSchema);
-
 /** The type URLs of the views of the Resources bounded context. */
 const RESOURCES_VIEW_TYPE_URLS: ReadonlySet<string> = new Set(
   [
     OrganizationViewSchema,
-    OrganizationImportViewSchema,
     ResourceCatalogItemSchema,
     AccessRequestViewSchema,
     AccessDecisionAssignmentSchema,
@@ -117,23 +109,14 @@ const IDENTITY = new ShardRange(0, 1);
 const MEMBER_REGISTRATIONS = new ShardRange(IDENTITY.next, 1);
 
 /**
- * The imports of organizations into the Resources bounded context.
- *
- * Reading an organization's Google Workspace waits for Google, up to 25
- * seconds, so the imports are kept apart and hold up no other receiver while
- * they wait.
- */
-const ORGANIZATION_IMPORTS = new ShardRange(MEMBER_REGISTRATIONS.next, 1);
-
-/**
  * The organizations of the Resources bounded context, with their members,
- * resources, access requests, and the access people hold: the aggregates and
- * processes of the context.
+ * resources, imports, access requests, and the access people hold: the
+ * aggregates and processes of the context.
  *
  * The range has a shard for each worker, as Resources views do. Fewer shards
  * would leave workers idle, and more only cost CPU.
  */
-const RESOURCES = new ShardRange(ORGANIZATION_IMPORTS.next, WORKERS);
+const RESOURCES = new ShardRange(MEMBER_REGISTRATIONS.next, WORKERS);
 
 /**
  * The views of the Resources bounded context, with the audit trail.
@@ -160,20 +143,18 @@ const SHARD_COUNT = TENANTS.next;
  * A shard is a group of receivers, such as aggregates and views, whose
  * messages are delivered one after another by one worker at a time. A receiver
  * always stays in the same shard, so it gets its messages in order. The
- * receivers are grouped into six ranges:
+ * receivers are grouped into five ranges:
  *
  * 1. Identity: the people of the Identity bounded context, their accounts,
  *    email addresses, and views; one shard.
  * 2. Member registrations: the registration of people as members of the
  *    organizations, by their email addresses; one shard.
- * 3. Organization imports: the imports of organizations, which wait for
- *    Google while they read a Google Workspace; one shard.
- * 4. Resources: the organizations of the Resources bounded context, with
- *    their resources, access requests, and the access people hold; a shard
- *    for each of the `WORKERS`.
- * 5. Resources views: the views of the Resources bounded context, with the
+ * 3. Resources: the organizations of the Resources bounded context, with
+ *    their resources, imports, access requests, and the access people hold;
+ *    a shard for each of the `WORKERS`.
+ * 4. Resources views: the views of the Resources bounded context, with the
  *    audit trail; a shard for each of the `WORKERS`.
- * 6. Tenants: the tenants of the Tenants bounded context; one shard.
+ * 5. Tenants: the tenants of the Tenants bounded context; one shard.
  *
  * Every process that shares the delivery server must split the messages the
  * same way, and the split must not change while messages wait.
@@ -190,9 +171,6 @@ export const AccessDeskDeliveryStrategy: DeliveryStrategy = {
 function rangeOf(targetType: string): ShardRange {
   if (targetType === MEMBER_REGISTRATION_TYPE_URL) {
     return MEMBER_REGISTRATIONS;
-  }
-  if (targetType === ORGANIZATION_IMPORT_TYPE_URL) {
-    return ORGANIZATION_IMPORTS;
   }
   if (targetType.includes(IDENTITY_TYPE_URL_PART)) {
     return IDENTITY;
