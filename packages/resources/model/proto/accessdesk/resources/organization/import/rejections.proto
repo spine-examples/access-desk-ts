@@ -16,6 +16,7 @@ syntax = "proto3";
 
 package accessdesk.resources.organization.import;
 
+import "accessdesk/resources/values.proto";
 import "accessdesk/identity/identifiers.proto";
 import "spine/options.proto";
 
@@ -27,6 +28,19 @@ message OrganizationAlreadyImported {
 
     // The ID of the organization being imported.
     accessdesk.identity.OrganizationId id = 1 [(required) = true, (validate) = true];
+}
+
+// The outside system an organization is imported from could not be read.
+message OrganizationSourceReadingFailed {
+
+    // The ID of the organization being imported.
+    accessdesk.identity.OrganizationId id = 1 [(required) = true, (validate) = true];
+
+    // The reason the outside system could not be read.
+    accessdesk.resources.OrganizationSourceReadingFailure reason = 2 [(required) = true];
+
+    // The organization administrator who prepares the import.
+    accessdesk.identity.PersonId prepared_by = 3 [(required) = true];
 }
 
 // The import of the organization was not prepared, so there is nothing to

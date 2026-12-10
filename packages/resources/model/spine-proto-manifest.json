@@ -1,6 +1,6 @@
 {
   "formatVersion": 2,
-  "generationId": "d3a8a93f-db92-49f9-b088-559a6db9c6ed",
+  "generationId": "ea40fb88-72e1-43c6-aef8-0b2bf6a83951",
   "packageName": "@access-desk/resources-model",
   "packageVersion": "0.0.0",
   "protoFiles": [
@@ -19,9 +19,6 @@
     "accessdesk/resources/organization/events.proto",
     "accessdesk/resources/organization/import/commands.proto",
     "accessdesk/resources/organization/import/events.proto",
-    "accessdesk/resources/organization/import/google/commands.proto",
-    "accessdesk/resources/organization/import/google/events.proto",
-    "accessdesk/resources/organization/import/google/rejections.proto",
     "accessdesk/resources/organization/import/organization_import.proto",
     "accessdesk/resources/organization/import/rejections.proto",
     "accessdesk/resources/organization/member_registration.proto",
@@ -55,9 +52,6 @@
     "accessdesk/resources/organization/events.proto": "generated/accessdesk/resources/organization/events_pb.js",
     "accessdesk/resources/organization/import/commands.proto": "generated/accessdesk/resources/organization/import/commands_pb.js",
     "accessdesk/resources/organization/import/events.proto": "generated/accessdesk/resources/organization/import/events_pb.js",
-    "accessdesk/resources/organization/import/google/commands.proto": "generated/accessdesk/resources/organization/import/google/commands_pb.js",
-    "accessdesk/resources/organization/import/google/events.proto": "generated/accessdesk/resources/organization/import/google/events_pb.js",
-    "accessdesk/resources/organization/import/google/rejections.proto": "generated/accessdesk/resources/organization/import/google/rejections_pb.js",
     "accessdesk/resources/organization/import/organization_import.proto": "generated/accessdesk/resources/organization/import/organization_import_pb.js",
     "accessdesk/resources/organization/import/rejections.proto": "generated/accessdesk/resources/organization/import/rejections_pb.js",
     "accessdesk/resources/organization/member_registration.proto": "generated/accessdesk/resources/organization/member_registration_pb.js",
