@@ -26,6 +26,20 @@ import "spine/options.proto";
 
 option (type_url_prefix) = "type.accessdesk";
 
+// The people and resources of an organization were read from an outside
+// system, to import.
+message ImportedOrganizationRead {
+
+    // The ID of the organization being imported.
+    accessdesk.identity.OrganizationId id = 1 [(required) = true, (validate) = true];
+
+    // The organization's people and resources, as the outside system holds them.
+    accessdesk.resources.ImportedOrganization organization = 2 [(required) = true];
+
+    // The organization administrator who prepares the import.
+    accessdesk.identity.PersonId prepared_by = 3 [(required) = true];
+}
+
 // The import of an organization was prepared.
 message OrganizationImportPrepared {
 
