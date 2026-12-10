@@ -16,7 +16,12 @@ import { create, type Message } from "@bufbuild/protobuf";
 import type { AuthenticatedPrincipal, IncomingRequest } from "@spine-event-engine/auth";
 import { AnyPacker, TypeUrls, type MessageSchema } from "@spine-event-engine/core";
 import { TenantIdSchema } from "@spine-event-engine/proto";
-import { AppQuerySchema, Filter_Operator, TargetSchema } from "@spine-event-engine/proto/client";
+import {
+  AppQuerySchema,
+  Filter_Operator,
+  TargetSchema,
+  type Target,
+} from "@spine-event-engine/proto/client";
 import { vi } from "vitest";
 import { PersonIdSchema } from "@access-desk/identity-model/generated/accessdesk/identity/identifiers_pb.js";
 import { OrganizationRole } from "@access-desk/identity-model/generated/accessdesk/identity/values_pb.js";
@@ -79,6 +84,16 @@ export function appQuery(schema: MessageSchema): IncomingRequest {
     kind: "app-query",
     query: create(AppQuerySchema, { message: AnyPacker.pack(schema, create(schema)) }),
   } as IncomingRequest;
+}
+
+/** Builds a subscription to the targets. */
+export function subscription(...targets: readonly Target[]): IncomingRequest {
+  return { kind: "subscribe", targets } as IncomingRequest;
+}
+
+/** Builds a query of a target, or a subscription to it, by the kind asked for. */
+export function readOrWatch(kind: "query" | "subscribe", target: Target): IncomingRequest {
+  return kind === "query" ? ({ kind, target } as IncomingRequest) : subscription(target);
 }
 
 /** Builds a request in the organization it names as its tenant, or in none. */

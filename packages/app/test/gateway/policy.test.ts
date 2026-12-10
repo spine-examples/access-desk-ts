@@ -65,7 +65,9 @@ import {
   me,
   payroll,
   principal,
+  readOrWatch,
   somebodyElse,
+  subscription,
   where,
 } from "./given/policy.js";
 
@@ -200,10 +202,8 @@ describe("Gateway policy should", () => {
     });
 
     for (const kind of ["query", "subscribe"] as const) {
-      expect(await administrator(principal, { kind, target: imports } as IncomingRequest)).toBe(
-        true,
-      );
-      expect(await member(principal, { kind, target: imports } as IncomingRequest)).toBe(false);
+      expect(await administrator(principal, readOrWatch(kind, imports))).toBe(true);
+      expect(await member(principal, readOrWatch(kind, imports))).toBe(false);
     }
   });
 
@@ -215,15 +215,9 @@ describe("Gateway policy should", () => {
     const member = Policy.authorization(desk() as unknown as AccessDesk, NOBODY);
     const failures = everythingOf(OrganizationReadingFromGoogleWorkspaceFailedSchema);
 
-    expect(
-      await administrator(principal, { kind: "subscribe", target: failures } as IncomingRequest),
-    ).toBe(true);
-    expect(
-      await member(principal, { kind: "subscribe", target: failures } as IncomingRequest),
-    ).toBe(false);
-    expect(
-      await administrator(principal, { kind: "query", target: failures } as IncomingRequest),
-    ).toBe(false);
+    expect(await administrator(principal, subscription(failures))).toBe(true);
+    expect(await member(principal, subscription(failures))).toBe(false);
+    expect(await administrator(principal, readOrWatch("query", failures))).toBe(false);
   });
 
   it("refuse claiming a member for an organization to everybody", async () => {
@@ -284,9 +278,7 @@ describe("Gateway policy should", () => {
     expect(await authorize(principal, { kind: "query", target: view } as IncomingRequest)).toBe(
       true,
     );
-    expect(await authorize(principal, { kind: "subscribe", target: view } as IncomingRequest)).toBe(
-      true,
-    );
+    expect(await authorize(principal, subscription(view))).toBe(true);
     expect(await authorize(principal, command(create(AddMemberSchema)))).toBe(false);
     expect(await authorize(principal, { kind: "activate" } as IncomingRequest)).toBe(true);
     expect(await authorize(principal, { kind: "cancel" } as IncomingRequest)).toBe(true);
@@ -314,10 +306,10 @@ describe("Gateway policy should", () => {
 
     for (const kind of ["query", "subscribe"] as const) {
       const asking = (target: typeof everything, application = manager) =>
-        Policy.authorization(application as unknown as AccessDesk, NOBODY)(principal, {
-          kind,
-          target,
-        } as IncomingRequest);
+        Policy.authorization(application as unknown as AccessDesk, NOBODY)(
+          principal,
+          readOrWatch(kind, target),
+        );
 
       expect(await asking(where(AuditEntrySchema, "resource", payroll))).toBe(true);
       // The audit trail of the whole organization is not a manager's to see.
@@ -344,15 +336,10 @@ describe("Gateway policy should", () => {
     });
 
     for (const kind of ["query", "subscribe"] as const) {
-      expect(await authorize(principal, { kind, target: everything } as IncomingRequest)).toBe(
-        true,
-      );
+      expect(await authorize(principal, readOrWatch(kind, everything))).toBe(true);
       // Of a resource too, whether or not they manage it.
       expect(
-        await authorize(principal, {
-          kind,
-          target: where(AuditEntrySchema, "resource", payroll),
-        } as IncomingRequest),
+        await authorize(principal, readOrWatch(kind, where(AuditEntrySchema, "resource", payroll))),
       ).toBe(true);
     }
   });
@@ -366,11 +353,19 @@ describe("Gateway policy should", () => {
         criterion: { case: "includeAll", value: true },
       });
       for (const kind of ["query", "subscribe"] as const) {
-        expect(await authorize(principal, { kind, target: everything } as IncomingRequest)).toBe(
-          true,
-        );
+        expect(await authorize(principal, readOrWatch(kind, everything))).toBe(true);
       }
     }
+  });
+
+  it("refuse a subscription unless the member may watch each of its targets", async () => {
+    const authorize = Policy.authorization(desk() as unknown as AccessDesk, NOBODY);
+    const organization = everythingOf(OrganizationViewSchema);
+    const auditTrail = everythingOf(AuditEntrySchema);
+
+    expect(await authorize(principal, subscription(organization))).toBe(true);
+    expect(await authorize(principal, subscription(organization, auditTrail))).toBe(false);
+    expect(await authorize(principal, subscription())).toBe(false);
   });
 
   it("let a member read and watch only their own requests and grants", async () => {
@@ -406,10 +401,10 @@ describe("Gateway policy should", () => {
 
     for (const kind of ["query", "subscribe"] as const) {
       for (const target of own) {
-        expect(await authorize(principal, { kind, target } as IncomingRequest)).toBe(true);
+        expect(await authorize(principal, readOrWatch(kind, target))).toBe(true);
       }
       for (const target of notTheirs) {
-        expect(await authorize(principal, { kind, target } as IncomingRequest)).toBe(false);
+        expect(await authorize(principal, readOrWatch(kind, target))).toBe(false);
       }
     }
   });
@@ -478,10 +473,7 @@ describe("Gateway policy should", () => {
     for (const schema of [AccessRequestViewSchema, AccessGrantViewSchema]) {
       for (const kind of ["query", "subscribe"] as const) {
         expect(
-          await authorize(principal, {
-            kind,
-            target: where(schema, "resource", payroll),
-          } as IncomingRequest),
+          await authorize(principal, readOrWatch(kind, where(schema, "resource", payroll))),
         ).toBe(true);
       }
     }
@@ -495,7 +487,7 @@ describe("Gateway policy should", () => {
   it("let a manager read and watch their own queue of requests, and nobody else's", async () => {
     const authorize = Policy.authorization(desk() as unknown as AccessDesk, NOBODY);
     const asking = (kind: "query" | "subscribe", target: ReturnType<typeof byId>) =>
-      authorize(principal, { kind, target } as IncomingRequest);
+      authorize(principal, readOrWatch(kind, target));
 
     for (const kind of ["query", "subscribe"] as const) {
       expect(await asking(kind, byId(AccessDecisionAssignmentSchema, me))).toBe(true);
@@ -677,17 +669,33 @@ describe("Gateway policy, for the application administrator, should", () => {
   it("let the application administrator watch only how their commands end, and read nothing", async () => {
     const authorize = Policy.authorization(desk() as unknown as AccessDesk, ADMINISTRATORS);
     const watching = (schema: Parameters<typeof everythingOf>[0]) =>
-      inOrganization({ kind: "subscribe", target: everythingOf(schema) }, "acme");
+      inOrganization(subscription(everythingOf(schema)), "acme");
 
     expect(await authorize(applicationAdministrator, watching(OrganizationCreatedSchema))).toBe(
       true,
     );
     expect(await authorize(applicationAdministrator, watching(MemberRegisteredSchema))).toBe(true);
     expect(await authorize(applicationAdministrator, watching(OrganizationViewSchema))).toBe(false);
+    // Each target of a subscription must be one of those events.
     expect(
       await authorize(
         applicationAdministrator,
-        inOrganization({ kind: "subscribe", target: everythingOf(MemberRegisteredSchema) }),
+        inOrganization(
+          subscription(
+            everythingOf(OrganizationCreatedSchema),
+            everythingOf(OrganizationViewSchema),
+          ),
+          "acme",
+        ),
+      ),
+    ).toBe(false);
+    expect(await authorize(applicationAdministrator, inOrganization(subscription(), "acme"))).toBe(
+      false,
+    );
+    expect(
+      await authorize(
+        applicationAdministrator,
+        inOrganization(subscription(everythingOf(MemberRegisteredSchema))),
       ),
     ).toBe(false);
     expect(
@@ -790,7 +798,7 @@ describe("Gateway policy, for the application administrator, should", () => {
       expect(
         await authorize(
           applicationAdministrator,
-          inOrganization({ kind: "subscribe", target: everythingOf(schema) }),
+          inOrganization(subscription(everythingOf(schema))),
         ),
       ).toBe(true);
     }
@@ -833,7 +841,7 @@ describe("Gateway policy, for the application administrator, should", () => {
     expect(
       await authorize(
         principal,
-        inOrganization({ kind: "subscribe", target: everythingOf(TenantRegisteredSchema) }, "acme"),
+        inOrganization(subscription(everythingOf(TenantRegisteredSchema)), "acme"),
       ),
     ).toBe(false);
   });

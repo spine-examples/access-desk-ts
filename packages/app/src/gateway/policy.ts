@@ -319,6 +319,26 @@ function mayRead(target: Target, asking: Asking, desk: AccessDesk): boolean | Pr
   return MEMBER_READS.get(target.type)?.(target, asking, desk) ?? false;
 }
 
+/** Whether a subscription names at least one target and a member may watch each of them. */
+async function mayWatch(
+  targets: readonly Target[],
+  asking: Asking,
+  desk: AccessDesk,
+): Promise<boolean> {
+  if (targets.length === 0) {
+    return false;
+  }
+  for (const target of targets) {
+    const allowed =
+      (asking.administrator && ADMINISTRATOR_REJECTIONS.has(target.type)) ||
+      (await mayRead(target, asking, desk));
+    if (!allowed) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /**
  * The commands the application administrator may give, each with its
  * condition.
@@ -360,6 +380,11 @@ const TENANT_EVENTS: ReadonlySet<string> = new Set(
   ),
 );
 
+/** Whether a subscription names at least one target and each of them is of the given types. */
+function watchesOnly(targets: readonly Target[], types: ReadonlySet<string>): boolean {
+  return targets.length > 0 && targets.every((target) => types.has(target.type));
+}
+
 /**
  * Decides whether the application administrator may make a request.
  *
@@ -395,7 +420,7 @@ async function applicationAdministratorMay(
         : false;
     }
     case "subscribe":
-      return APPLICATION_ADMINISTRATOR_EVENTS.has(request.target.type);
+      return watchesOnly(request.targets, APPLICATION_ADMINISTRATOR_EVENTS);
     case "query":
     case "app-query":
       return false;
@@ -411,7 +436,7 @@ function mayWorkWithTenants(request: IncomingRequest): boolean {
     case "command":
       return request.message !== undefined && isMessage(request.message, RegisterTenantSchema);
     case "subscribe":
-      return TENANT_EVENTS.has(request.target.type);
+      return watchesOnly(request.targets, TENANT_EVENTS);
     case "query":
     case "app-query":
       return false;
@@ -438,7 +463,8 @@ export const Policy = {
    * 1. Everything requires belonging to an organization, and being listed
    *    among its members.
    * 2. A command must be one a member may give.
-   * 3. A query or a subscription must be for something the member may see.
+   * 3. A query, and each target of a subscription, must be for something the
+   *    member may see.
    * 4. An application query is refused: the application answers none to a
    *    member yet.
    *
@@ -497,10 +523,7 @@ export const Policy = {
         case "query":
           return mayRead(request.target, asking, desk);
         case "subscribe":
-          return (
-            (asking.administrator && ADMINISTRATOR_REJECTIONS.has(request.target.type)) ||
-            mayRead(request.target, asking, desk)
-          );
+          return mayWatch(request.targets, asking, desk);
         case "app-query":
           return false;
         case "activate":
