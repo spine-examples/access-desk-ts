@@ -1,8 +1,9 @@
 ---
 name: spine-handlers
 description: >
-  Implement or fix a Spine TS handler — an Aggregate, Projection, or Process
-  Manager and its decorated methods — under `packages/*/server/src`. Use whenever
+  Implement or fix a Spine TS handler — an Aggregate, Projection, Process
+  Manager, or standalone handler and its decorated methods — under
+  `packages/*/server/src`. Use whenever
   choosing a decorator (`@Assign`/`@Command`/`@React`/`@Subscribe`), wiring a
   command→event→projection slice, or a same-server saga.
 ---
@@ -17,12 +18,12 @@ is the authoritative reference; this skill is the fast path plus the traps.
 
 First parameter = trigger signal; return type = what it produces.
 
-| Decorator    | Trigger → produces             | Valid on      |
-| ------------ | ------------------------------ |---------------|
-| `@Assign`    | command → event(s)             | Aggregate, PM |
-| `@Command`   | event **or** command → command | PM            |
-| `@React`     | event → event(s)               | PM            |
-| `@Subscribe` | event → `void` (mutates state) | Projection    |
+| Decorator    | Trigger → produces             | Valid on                                  |
+| ------------ | ------------------------------ | ----------------------------------------- |
+| `@Assign`    | command → event(s)             | Aggregate, PM, `AsyncCommandHandler`      |
+| `@Command`   | event **or** command → command | PM, `AbstractCommander`                   |
+| `@React`     | event → event(s)               | PM                                        |
+| `@Subscribe` | event → `void` (mutates state) | Projection                                |
 
 ## Wire a slice
 
@@ -45,6 +46,25 @@ First parameter = trigger signal; return type = what it produces.
 A projection subscribes to the events of aggregates wherever an aggregate event
 carries what the view shows, and to the events of a process manager only for
 what exists in the process alone, such as how far it came or why it failed.
+
+## Standalone handlers
+
+A handler that keeps no state, such as the reading of an outside system, is a
+standalone handler. It extends `AsyncCommandHandler` for an `async` `@Assign`
+that waits for an outside system, or `AbstractCommander` for a `@Command`. The
+context factory registers an instance, `.addAssignee(new Handler(...))` or
+`.addCommandDispatcher(new Handler())`, with the services it needs passed to
+its constructor, and `handlers` generates its metadata as for an entity.
+
+The outside systems stay behind a port, and their adapters are plain code,
+not handlers. `OrganizationSourceReading` takes the `OrganizationSourceReader`s
+the context is assembled with, and reads through the one for the kind of the
+`OrganizationSource` that `ReadOrganizationSource` carries. A standalone
+handler has no `this.select`, so a rule on an entity's state, such as an
+import confirmed already, stays in the entity, which checks it before it sends
+the command.
+An `@Assign` that needs the tenant takes the `CommandContext` as its second
+parameter.
 
 ## Copying messages (`clone`)
 
@@ -77,8 +97,9 @@ the field-absent case the assertion silently ignores. Depth in
 A process manager reads other entities with `this.select(Schema, {})`:
 `.findById(id as never)` for one, or `.byId(...ids).read()` / `.all()` for many —
 **one query, not a loop of `findById`.** It reads a projection, from the same
-stand the public client queries. Aggregates and process managers are not
-visible to queries, and none in Access Desk changes that. Reads are eventually
+stand the public client queries. Aggregates and process managers are internal
+and not visible to queries; the Organization Import process alone is public,
+for its organization administrators to read. Reads are eventually
 consistent; the caller already waited on delivery, so the state is present.
 
 ## A rejection is a business fact

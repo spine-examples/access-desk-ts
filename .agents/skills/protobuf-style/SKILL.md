@@ -103,7 +103,15 @@ message CreateOrganization {
 - **Value objects stay at the root.** A top-level value object goes to the root
   `values.proto`, `ImportedOrganization` of the organization import included. A
   foreign system the context reads, such as Google Workspace, gets a root file
-  named after it (`google_workspace.proto`).
+  named after it (`google_workspace.proto`). Everything of the system goes
+  there and nowhere else, the access an organization administrator grants at
+  it included (`GoogleWorkspaceAccess`); a foreign system gets no sub-folder.
+  The commands, events, and rejections that reach the system are in the
+  language of what they feed, such as `ReadOrganizationSource`,
+  `OrganizationSourceRead`, and `OrganizationSourceReadingFailed` of the
+  import. The commands and events that lead to the reading carry an
+  `OrganizationSource` of the root `values.proto`, a `oneof` with a case for
+  each outside system, so a new system adds a case.
 - **The file of an enum.** A plain enum goes in the general shared file with the
   value objects it serves (`values.proto`). Give an enum a separate file only when
   it is _special_ — carrying custom options and helper logic. Rule of
@@ -122,8 +130,8 @@ message CreateOrganization {
   `ImportedOrganization.ResourceType.Policy` by its full name. Generated TS names it
   `Parent_Child` with schema `Parent_ChildSchema`; its type URL becomes
   `pkg.Parent.Child`. Another message may still use a nested value by its full
-  name. An enum that the state of a process, its events, and a view all use
-  is top-level in `values.proto`, as `ImportItemStatus` is.
+  name. An enum that the state of a process and its events both use is
+  top-level in `values.proto`, as `ImportItemStatus` is.
 - **Identifiers are of entities only.** `identifiers.proto` holds the IDs of
   aggregates, process managers, and projections. A value that only tells apart
   the parts of one message, such as the name of an imported type of resource, is
@@ -174,7 +182,9 @@ message CreateOrganization {
   dash-case slug, or a composite of several fields for a naturally compound identity.
 - Aggregate state: `option (entity).kind = AGGREGATE;`, and process manager
   state: `option (entity).kind = PROCESS_MANAGER;`. Both also take
-  `option (internal_type) = true;`, so only their own context reads them.
+  `option (internal_type) = true;`, so only their own context reads them. A
+  state clients read itself leaves it out, as the `OrganizationImport` does
+  for its organization administrators.
 - Do not use `(set_once)` on any field.
 - Projection state: `option (entity).kind = PROJECTION;`. A projection is
   public, so clients query it and subscribe to it. Put `(column) = true` only
