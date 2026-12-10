@@ -16,7 +16,6 @@ syntax = "proto3";
 
 package accessdesk.resources.organization.import;
 
-import "accessdesk/resources/google_workspace.proto";
 import "accessdesk/identity/identifiers.proto";
 import "spine/options.proto";
 
@@ -28,16 +27,6 @@ message OrganizationAlreadyImported {
 
     // The ID of the organization being imported.
     accessdesk.identity.OrganizationId id = 1 [(required) = true, (validate) = true];
-}
-
-// Reading the organization from its Google Workspace failed.
-message OrganizationReadingFromGoogleWorkspaceFailed {
-
-    // The ID of the organization being imported.
-    accessdesk.identity.OrganizationId id = 1 [(required) = true, (validate) = true];
-
-    // The reason the Workspace could not be read.
-    accessdesk.resources.GoogleWorkspaceReadingFailure reason = 2 [(required) = true];
 }
 
 // The import of the organization was not prepared, so there is nothing to

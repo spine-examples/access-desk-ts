@@ -18,7 +18,6 @@ syntax = "proto3";
 package accessdesk.resources.organization.import;
 
 import "google/protobuf/timestamp.proto";
-import "accessdesk/resources/google_workspace.proto";
 import "accessdesk/resources/identifiers.proto";
 import "accessdesk/resources/values.proto";
 import "accessdesk/identity/identifiers.proto";
@@ -31,10 +30,10 @@ option (type_url_prefix) = "type.accessdesk";
 // The import of an organization's members and resources from an outside
 // system.
 //
-// 1. An organization administrator prepares the import from the outside
-//    system, with the access they granted there. The import reads what the
-//    system holds, then translates it into the people and resources to
-//    import. Preparing it again before confirming replaces what was prepared.
+// 1. An organization administrator prepares the import with the people and
+//    resources the organization has in an outside system, read from the
+//    system and translated. Preparing it again before confirming replaces
+//    what was prepared.
 // 2. The organization administrator looks it over, and confirms the import:
 //    the people and the resources to import, and the catalog category,
 //    access levels, longest access, and sensitivity of each resource.
@@ -47,14 +46,10 @@ option (type_url_prefix) = "type.accessdesk";
 // 5. Once every resource was imported or could not be, the organization is
 //    imported.
 //
-// The outside systems an organization is imported from:
-// - Google Workspace.
-//
 // An organization is imported once.
 //
 message OrganizationImport {
     option (entity).kind = PROCESS_MANAGER;
-    option (internal_type) = true;
 
     // The ID of the organization being imported.
     accessdesk.identity.OrganizationId id = 1 [(validate) = true];
@@ -79,6 +74,9 @@ message OrganizationImport {
 
         // The person, once imported.
         accessdesk.identity.PersonId person = 4;
+
+        // The reason the person was not imported.
+        accessdesk.resources.MemberImportFailure reason = 5;
     }
 
     // The resources to import.
@@ -112,74 +110,18 @@ message OrganizationImport {
 
         // The progress of the import with the resource.
         accessdesk.resources.ImportItemStatus status = 7 [(required) = true];
+
+        // The reason the resource was not imported.
+        accessdesk.resources.ResourceImportFailure reason = 8;
     }
 
     // The organization administrator who prepared the import.
     accessdesk.identity.PersonId prepared_by = 5;
 
-    // The organization administrator who confirmed the import.
-    accessdesk.identity.PersonId confirmed_by = 6;
-
-    // The time the organization was imported, once it was.
-    google.protobuf.Timestamp when_imported = 7;
-}
-
-// The import of an organization, as its organization administrators look it
-// over and follow it.
-message OrganizationImportView {
-    option (entity).kind = PROJECTION;
-
-    // The ID of the organization being imported.
-    accessdesk.identity.OrganizationId id = 1 [(validate) = true];
-
-    // The organization's people and resources, as prepared.
-    accessdesk.resources.ImportedOrganization organization = 2 [(required) = true];
-
     // The time the import was last prepared.
-    google.protobuf.Timestamp when_prepared = 3 [(required) = true];
+    google.protobuf.Timestamp when_prepared = 6;
 
-    // The people to import.
-    repeated Member member = 4;
-
-    // A person to import.
-    message Member {
-
-        // The person's email address.
-        spine.net.EmailAddress email_address = 1 [(required) = true];
-
-        // How far the import got with the person.
-        accessdesk.resources.ImportItemStatus status = 2 [(required) = true];
-
-        // The resources the person is to manage.
-        repeated accessdesk.resources.ResourceId managed_resource = 3;
-
-        // The reason the person was not imported.
-        accessdesk.resources.MemberImportFailure reason = 4;
-    }
-
-    // The resources to import.
-    repeated Resource resource = 5;
-
-    // A resource to import.
-    message Resource {
-
-        // The ID of the resource.
-        accessdesk.resources.ResourceId id = 1 [(required) = true];
-
-        // The resource's name.
-        string name = 2 [(required) = true];
-
-        // How far the import got with the resource.
-        accessdesk.resources.ImportItemStatus status = 3 [(required) = true];
-
-        // The reason the resource was not imported.
-        accessdesk.resources.ResourceImportFailure reason = 4;
-    }
-
-    // The organization administrator who prepared the import.
-    accessdesk.identity.PersonId prepared_by = 6 [(required) = true];
-
-    // The organization administrator who confirmed the import, once they did.
+    // The organization administrator who confirmed the import.
     accessdesk.identity.PersonId confirmed_by = 7;
 
     // The time the organization was imported, once it was.
