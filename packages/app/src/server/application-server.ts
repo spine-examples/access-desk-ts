@@ -23,6 +23,7 @@ import { RemoteGoogleWorkspaceClient } from "@access-desk/resources-server";
 import { Settings, type Listening } from "../settings.js";
 import { Storage, type ServerDatabases } from "../storage.js";
 import { AccessDesk } from "./access-desk.js";
+import { AccessDeskDeliveryStrategy } from "./delivery-strategy.js";
 
 /** The setup of the application server. */
 export interface ApplicationServerSetup {
@@ -44,7 +45,7 @@ export interface ApplicationServerSetup {
  *    subscription to every worker, since any worker may handle what a
  *    subscription watches.
  * 2. Each worker is a separate process with the three bounded contexts. It takes
- *    their messages from the delivery server, one shard at a time. The
+ *    their messages from the delivery server, from a few shards at once. The
  *    coordinator starts the workers, and starts a worker again if it stops.
  *
  * The same module runs as the coordinator and as every worker.
@@ -88,10 +89,12 @@ export const ApplicationServer = {
 /**
  * The fewest workers the application server runs with.
  *
- * While the Resources bounded context registers a member of an organization,
- * its worker waits until the Identity bounded context claims the person as a
- * member. A worker takes one shard at a time, so only another worker can
- * handle the claim.
+ * A worker misses the notice of messages that arrive in a shard while it
+ * finishes the shard, and the delivery server repeats the notice only ten
+ * seconds later. While the Resources bounded context registers a member of an
+ * organization, its worker waits ten seconds at most for the Identity bounded
+ * context to claim the person. Another worker takes the notice at once, so
+ * the claim comes in time.
  */
 const FEWEST_WORKERS = 2;
 
@@ -122,7 +125,13 @@ function options(
     forwarding: "trusted-network",
     createServer: async (worker) => {
       const storage = await Storage.openServer(setup.databases);
-      delivery = RemoteDelivery.connectTo({ endpoint: setup.deliveryUrl });
+      delivery = RemoteDelivery.connectTo({
+        endpoint: setup.deliveryUrl,
+        notifications: {
+          kind: "delivery-server",
+          maxConcurrentDeliveries: shardsAtOnce(setup.workers),
+        },
+      });
       const assembled = await AccessDesk.assemble({
         server: () => coordinator,
         storage,
@@ -141,4 +150,16 @@ function options(
       await delivery?.open();
     },
   };
+}
+
+/**
+ * Finds the most shards a worker delivers the messages of at once.
+ *
+ * Each shard a worker delivers at once needs connections of its own to the
+ * databases, and PostgreSQL takes only so many. Together the workers can
+ * still deliver every shard at once, so no shard with messages waits for the
+ * delivery server to repeat its notice.
+ */
+function shardsAtOnce(workers: number): number {
+  return Math.ceil(AccessDeskDeliveryStrategy.shardCount / workers);
 }

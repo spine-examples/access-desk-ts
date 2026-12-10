@@ -112,8 +112,7 @@ const IDENTITY = new ShardRange(0, 1);
  *
  * Registering a person waits for the Identity bounded context to claim them as
  * a member, so the registrations are kept apart and hold up no other receiver
- * while they wait. With one shard, at most one worker waits at a time, and the
- * others are free to handle the claim.
+ * while they wait.
  */
 const MEMBER_REGISTRATIONS = new ShardRange(IDENTITY.next, 1);
 
@@ -145,7 +144,7 @@ const RESOURCES = new ShardRange(ORGANIZATION_IMPORTS.next, WORKERS);
 const RESOURCES_VIEWS = new ShardRange(RESOURCES.next, WORKERS);
 
 /**
- * The tenants of the Tenants bounded context, and their view.
+ * The tenants of the Tenants bounded context.
  *
  * Registering a tenant creates the tables of the organization, so the tenants
  * are kept apart and hold up no other receiver while their tables are created.
@@ -174,8 +173,7 @@ const SHARD_COUNT = TENANTS.next;
  *    for each of the `WORKERS`.
  * 5. Resources views: the views of the Resources bounded context, with the
  *    audit trail; a shard for each of the `WORKERS`.
- * 6. Tenants: the tenants of the Tenants bounded context, and their view; one
- *    shard.
+ * 6. Tenants: the tenants of the Tenants bounded context; one shard.
  *
  * Every process that shares the delivery server must split the messages the
  * same way, and the split must not change while messages wait.
