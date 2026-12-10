@@ -18,16 +18,27 @@ import { TypeUrls } from "@spine-event-engine/core";
 import { Filter_Operator, TargetSchema } from "@spine-event-engine/proto/client";
 import { describe, expect, it } from "vitest";
 import { OrganizationRole } from "@access-desk/identity-model/generated/accessdesk/identity/values_pb.js";
+import {
+  OrganizationSourceSchema,
+  type OrganizationSource,
+} from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 import { RegisterMemberSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/member_registration_commands_pb.js";
 import { MemberRegisteredSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/member_registration_events_pb.js";
 import { OrganizationCreatedSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/events_pb.js";
 import {
   ConfirmOrganizationImportSchema,
-  PrepareOrganizationImportFromGoogleWorkspaceSchema,
   PrepareOrganizationImportSchema,
+  ReadOrganizationSourceSchema,
 } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/commands_pb.js";
-import { OrganizationImportViewSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/organization_import_pb.js";
-import { OrganizationReadingFromGoogleWorkspaceFailedSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/rejections_pb.js";
+import {
+  OrganizationImportPreparationFailedSchema,
+  OrganizationImportPreparationStartedSchema,
+} from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/events_pb.js";
+import {
+  OrganizationSourceReadingFailedSchema,
+  OrganizationAlreadyImportedSchema,
+} from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/rejections_pb.js";
+import { OrganizationImportSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/organization_import_pb.js";
 import { ClaimMemberSchema } from "@access-desk/identity-model/generated/accessdesk/identity/membership/commands_pb.js";
 import { AccessGrantViewSchema } from "@access-desk/resources-model/generated/accessdesk/resources/access/grant/resource_access_pb.js";
 import {
@@ -61,6 +72,7 @@ import {
   command,
   desk,
   everythingOf,
+  googleWorkspace,
   inOrganization,
   me,
   payroll,
@@ -147,10 +159,10 @@ describe("Gateway policy should", () => {
     const member = Policy.authorization(desk() as unknown as AccessDesk, NOBODY);
     const preparing = (organization: string, preparedBy = "person-1") =>
       command(
-        create(PrepareOrganizationImportFromGoogleWorkspaceSchema, {
+        create(PrepareOrganizationImportSchema, {
           id: { value: organization },
+          source: googleWorkspace,
           preparedBy: { uuid: preparedBy },
-          accessToken: "access",
         }),
       );
 
@@ -160,10 +172,29 @@ describe("Gateway policy should", () => {
     expect(await member(principal, preparing("acme"))).toBe(false);
   });
 
-  it("refuse the preparation the import gives to every browser", async () => {
-    const preparing = command(
-      create(PrepareOrganizationImportSchema, {
+  it("refuse preparing an import from no outside system, or from one of no kind", async () => {
+    const administrator = Policy.authorization(
+      desk(OrganizationRole.ADMINISTRATOR) as unknown as AccessDesk,
+      NOBODY,
+    );
+    const preparing = (source?: OrganizationSource) =>
+      command(
+        create(PrepareOrganizationImportSchema, {
+          id: { value: "acme" },
+          ...(source === undefined ? {} : { source }),
+          preparedBy: { uuid: "person-1" },
+        }),
+      );
+
+    expect(await administrator(principal, preparing())).toBe(false);
+    expect(await administrator(principal, preparing(create(OrganizationSourceSchema)))).toBe(false);
+  });
+
+  it("refuse to every browser the reading of the organization an import asks for", async () => {
+    const reading = command(
+      create(ReadOrganizationSourceSchema, {
         id: { value: "acme" },
+        source: googleWorkspace,
         preparedBy: { uuid: "person-1" },
       }),
     );
@@ -172,7 +203,7 @@ describe("Gateway policy should", () => {
       await Policy.authorization(
         desk(OrganizationRole.ADMINISTRATOR) as unknown as AccessDesk,
         NOBODY,
-      )(principal, preparing),
+      )(principal, reading),
     ).toBe(false);
   });
 
@@ -197,7 +228,7 @@ describe("Gateway policy should", () => {
     );
     const member = Policy.authorization(desk() as unknown as AccessDesk, NOBODY);
     const imports = create(TargetSchema, {
-      type: TypeUrls.derive(OrganizationImportViewSchema),
+      type: TypeUrls.derive(OrganizationImportSchema),
       criterion: { case: "includeAll", value: true },
     });
 
@@ -207,17 +238,36 @@ describe("Gateway policy should", () => {
     }
   });
 
-  it("let an organization administrator watch a failed reading of the Google Workspace, and refuse a member and a query", async () => {
+  it("let an organization administrator watch a failed or rejected preparation of the import, and refuse a member and a query", async () => {
     const administrator = Policy.authorization(
       desk(OrganizationRole.ADMINISTRATOR) as unknown as AccessDesk,
       NOBODY,
     );
     const member = Policy.authorization(desk() as unknown as AccessDesk, NOBODY);
-    const failures = everythingOf(OrganizationReadingFromGoogleWorkspaceFailedSchema);
 
-    expect(await administrator(principal, subscription(failures))).toBe(true);
-    expect(await member(principal, subscription(failures))).toBe(false);
-    expect(await administrator(principal, readOrWatch("query", failures))).toBe(false);
+    for (const schema of [
+      OrganizationImportPreparationFailedSchema,
+      OrganizationAlreadyImportedSchema,
+    ]) {
+      const ends = everythingOf(schema);
+      expect(await administrator(principal, subscription(ends))).toBe(true);
+      expect(await member(principal, subscription(ends))).toBe(false);
+      expect(await administrator(principal, readOrWatch("query", ends))).toBe(false);
+    }
+  });
+
+  it("refuse to every browser watching the start of a preparation, which carries the access, and the reading of the organization", async () => {
+    const administrator = Policy.authorization(
+      desk(OrganizationRole.ADMINISTRATOR) as unknown as AccessDesk,
+      NOBODY,
+    );
+
+    for (const schema of [
+      OrganizationImportPreparationStartedSchema,
+      OrganizationSourceReadingFailedSchema,
+    ]) {
+      expect(await administrator(principal, subscription(everythingOf(schema)))).toBe(false);
+    }
   });
 
   it("refuse claiming a member for an organization to everybody", async () => {

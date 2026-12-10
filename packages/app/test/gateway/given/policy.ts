@@ -27,7 +27,10 @@ import { PersonIdSchema } from "@access-desk/identity-model/generated/accessdesk
 import { OrganizationRole } from "@access-desk/identity-model/generated/accessdesk/identity/values_pb.js";
 import { ResourceIdSchema } from "@access-desk/resources-model/generated/accessdesk/resources/identifiers_pb.js";
 import { OrganizationViewSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/organization_pb.js";
-import { OrganizationMemberSchema } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
+import {
+  OrganizationMemberSchema,
+  OrganizationSourceSchema,
+} from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 
 /** The application administrators of the tests of a person: nobody. */
 export const NOBODY: ReadonlySet<string> = new Set();
@@ -59,6 +62,11 @@ export const payroll = AnyPacker.pack(
   ResourceIdSchema,
   create(ResourceIdSchema, { uuid: "payroll" }),
 );
+
+/** The Google Workspace of Acme, with the access Maya granted at Google to read it. */
+export const googleWorkspace = create(OrganizationSourceSchema, {
+  kind: { case: "googleWorkspace", value: { accessToken: "access-of-maya" } },
+});
 
 /** Creates a desk that lists Maya in her organization with a role, and answers yes to the rest. */
 export function desk(role: OrganizationRole = OrganizationRole.MEMBER) {

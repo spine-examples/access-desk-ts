@@ -211,9 +211,10 @@ administrator's, who signs in with Google under an address
 3. The organization administrator signs in with Google, grants read-only
    access at Google as
    [Reading a Google Workspace](#reading-a-google-workspace) describes, and
-   gives `PrepareOrganizationImportFromGoogleWorkspace` with it. The import
-   then shows what comes in; the organization administrator chooses the
-   people, the resources, and their policy, and gives
+   sends `PrepareOrganizationImport` with it. The import then shows what
+   comes in, or `OrganizationImportPreparationFailed` records that Google
+   did not let it read the Workspace. The organization administrator chooses the
+   people, the resources, and their policy, and sends
    `ConfirmOrganizationImport`. The web client has no page for the import.
 
 The gateway knows an application administrator by the email address their
@@ -368,7 +369,7 @@ session ended: the token then still works, so sign out again.
 
 A person of an organization gets read-only access to the organization's
 Google Workspace in four steps, as a person signs in. The access issues no
-session, and only an organization administrator may give the command with it.
+session, and only an organization administrator may send the command with it.
 
 1. The page makes up a secret, keeps it, and starts with the secret's
    fingerprint: `/auth/google/access/start`.
@@ -378,7 +379,8 @@ session, and only an organization administrator may give the command with it.
    address.
 3. The page finishes with those and the secret: `/auth/google/access/complete`.
    The answer carries the access.
-4. The page gives `PrepareOrganizationImportFromGoogleWorkspace` with it.
+4. The page sends `PrepareOrganizationImport` with the Google Workspace and
+   the access in its `OrganizationSource`.
 
 #### `POST /auth/google/access/start`
 
@@ -437,7 +439,7 @@ request names, and registers tenants in a request that names no organization.
 | Request                                                             | Who may send it                                                            |
 | ------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | `RegisterMember`                                                    | An organization administrator, for their organization, in their own name.  |
-| `PrepareOrganizationImportFromGoogleWorkspace`                      | An organization administrator, for their organization, in their own name.  |
+| `PrepareOrganizationImport`, naming its outside system              | An organization administrator, for their organization, in their own name.  |
 | `ConfirmOrganizationImport`                                         | An organization administrator, for their organization, in their own name.  |
 | `SubmitAccessRequest`, `SubmitAccessExtensionRequest`               | A member, as the requester.                                                |
 | `CancelAccessRequest`                                               | The member who made the request.                                           |
@@ -471,11 +473,12 @@ refused.
 | `AccessDecisionAssignment` | the one kept under the person's identifier    | The member themselves, as a manager. |
 | `AuditEntry`               | `resource` equal to one resource's identifier | A manager of that resource.          |
 | `AuditEntry`               | anything                                      | An organization administrator.       |
-| `OrganizationImportView`   | anything                                      | An organization administrator.       |
+| `OrganizationImport`       | anything                                      | An organization administrator.       |
 
 An organization administrator may also watch
-`OrganizationReadingFromGoogleWorkspaceFailed` in their organization, the one
-rejection a member may subscribe to.
+`OrganizationImportPreparationFailed` and the rejection
+`OrganizationAlreadyImported` in their organization, the only events a member
+may subscribe to.
 
 A subscription takes the same condition as a filter on its topic. The decision
 queue is asked for by its identifier, which is the manager's identifier.
