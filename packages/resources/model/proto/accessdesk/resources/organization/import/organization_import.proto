@@ -54,6 +54,7 @@ option (type_url_prefix) = "type.accessdesk";
 //
 message OrganizationImport {
     option (entity).kind = PROCESS_MANAGER;
+    option (internal_type) = true;
 
     // The ID of the organization being imported.
     accessdesk.identity.OrganizationId id = 1 [(validate) = true];
@@ -127,7 +128,6 @@ message OrganizationImport {
 // over and follow it.
 message OrganizationImportView {
     option (entity).kind = PROJECTION;
-    option (entity).visibility = FULL;
 
     // The ID of the organization being imported.
     accessdesk.identity.OrganizationId id = 1 [(validate) = true];

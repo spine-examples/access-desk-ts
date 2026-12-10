@@ -28,6 +28,7 @@ option (type_url_prefix) = "type.accessdesk";
 //
 message PersonEmail {
     option (entity).kind = AGGREGATE;
+    option (internal_type) = true;
 
     // The person's email address.
     spine.net.EmailAddress email_address = 1;

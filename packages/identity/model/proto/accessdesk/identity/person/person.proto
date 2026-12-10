@@ -26,6 +26,7 @@ option (type_url_prefix) = "type.accessdesk";
 // with identity providers.
 message Person {
     option (entity).kind = AGGREGATE;
+    option (internal_type) = true;
 
     // The person's identifier.
     accessdesk.identity.PersonId id = 1;
@@ -47,7 +48,6 @@ message Person {
 // belong to.
 message PersonView {
     option (entity).kind = PROJECTION;
-    option (entity).visibility = FULL;
 
     // The person's identifier.
     accessdesk.identity.PersonId id = 1;

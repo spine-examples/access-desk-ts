@@ -28,6 +28,7 @@ option (type_url_prefix) = "type.accessdesk";
 //
 message Membership {
     option (entity).kind = PROCESS_MANAGER;
+    option (internal_type) = true;
 
     // The membership's ID.
     accessdesk.identity.MembershipId id = 1;
@@ -40,7 +41,6 @@ message Membership {
 // claimed under.
 message MembershipView {
     option (entity).kind = PROJECTION;
-    option (entity).visibility = FULL;
 
     // The membership's ID.
     accessdesk.identity.MembershipId id = 1;

@@ -27,6 +27,7 @@ option (type_url_prefix) = "type.accessdesk";
 //
 message Tenant {
     option (entity).kind = AGGREGATE;
+    option (internal_type) = true;
 
     // The ID of the tenant.
     accessdesk.tenants.TenantId id = 1 [(validate) = true];

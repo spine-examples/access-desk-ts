@@ -32,6 +32,7 @@ option (type_url_prefix) = "type.accessdesk";
 //
 message MemberRegistration {
     option (entity).kind = PROCESS_MANAGER;
+    option (internal_type) = true;
 
     // The member registration's ID.
     accessdesk.identity.MembershipId id = 1;

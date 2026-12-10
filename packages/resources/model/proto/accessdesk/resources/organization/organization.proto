@@ -26,6 +26,7 @@ option (type_url_prefix) = "type.accessdesk";
 // An organization whose members request access to its resources.
 message Organization {
     option (entity).kind = AGGREGATE;
+    option (internal_type) = true;
 
     // Identifies the organization.
     accessdesk.identity.OrganizationId id = 1 [(validate) = true];
@@ -43,7 +44,6 @@ message Organization {
 // An organization with its members and resources.
 message OrganizationView {
     option (entity).kind = PROJECTION;
-    option (entity).visibility = FULL;
 
     // Identifies the organization.
     accessdesk.identity.OrganizationId id = 1 [(validate) = true];

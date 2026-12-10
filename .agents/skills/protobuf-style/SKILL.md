@@ -172,11 +172,13 @@ message CreateOrganization {
   more fields, as rich as the identity needs. **Name each field for what it
   holds:** `uuid` for an opaque, system-generated id, `value` for a human-readable
   dash-case slug, or a composite of several fields for a naturally compound identity.
-- Aggregate state: `option (entity).kind = AGGREGATE;`.
+- Aggregate state: `option (entity).kind = AGGREGATE;`, and process manager
+  state: `option (entity).kind = PROCESS_MANAGER;`. Both also take
+  `option (internal_type) = true;`, so only their own context reads them.
 - Do not use `(set_once)` on any field.
-- Projection state: `option (entity).kind = PROJECTION;` and
-  `option (entity).visibility = FULL;`; put `(column) = true` only on fields that
-  real queries filter or sort by.
+- Projection state: `option (entity).kind = PROJECTION;`. A projection is
+  public, so clients query it and subscribe to it. Put `(column) = true` only
+  on fields that real queries filter or sort by.
 - Rejections live in `*rejections.proto`; the model then depends on
   `@spine-event-engine/core`.
 - The semantic ID of a signal, the field that identifies what an event or a

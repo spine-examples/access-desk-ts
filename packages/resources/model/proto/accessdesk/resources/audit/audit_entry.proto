@@ -34,7 +34,6 @@ option (type_url_prefix) = "type.accessdesk";
 //
 message AuditEntry {
     option (entity).kind = PROJECTION;
-    option (entity).visibility = FULL;
 
     // The entry's ID.
     accessdesk.resources.AuditEntryId id = 1;
