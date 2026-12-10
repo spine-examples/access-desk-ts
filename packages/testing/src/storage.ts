@@ -15,7 +15,6 @@
 import { randomUUID } from "node:crypto";
 import { isIP } from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
-import { StringifierRegistry, type TypeRegistryLookup } from "@spine-event-engine/core";
 import type { TenantId } from "@spine-event-engine/proto";
 import type { StorageFactory } from "@spine-event-engine/storage";
 import {
@@ -85,14 +84,10 @@ export const TestStorages = {
     return Databases.dropStartingWith(prefix);
   },
 
-  /**
-   * Creates storage for a single-tenant context.
-   *
-   * @param registry The types of the context's messages.
-   */
-  async singleTenant(registry: TypeRegistryLookup): Promise<TestStorage> {
+  /** Creates storage for a single-tenant context. */
+  async singleTenant(): Promise<TestStorage> {
     const [url = ""] = await Databases.create(1);
-    return new PostgresTestStorage(registry, [url], (builder) => builder.setOptions({ url }));
+    return new PostgresTestStorage([url], (builder) => builder.setOptions({ url }));
   },
 
   /**
@@ -101,17 +96,13 @@ export const TestStorages = {
    * PostgreSQL keeps each tenant in a separate database, and what belongs to
    * no tenant, such as subscriptions, in one more shared database.
    *
-   * @param registry The types of the context's messages.
    * @param tenants Every tenant of the context. PostgreSQL gives each a
    *   separate database, so it needs them all up front.
    */
-  async multitenant(
-    registry: TypeRegistryLookup,
-    tenants: readonly TenantId[],
-  ): Promise<TestStorage> {
+  async multitenant(tenants: readonly TenantId[]): Promise<TestStorage> {
     const urls = await Databases.create(tenants.length + 1);
     const [shared = "", ...tenantUrls] = urls;
-    return new PostgresTestStorage(registry, urls, (builder) =>
+    return new PostgresTestStorage(urls, (builder) =>
       builder.setOptions({ url: shared }).setTenantOptions(
         tenants.map((tenantId, index) => ({
           tenantId,
@@ -125,8 +116,6 @@ export const TestStorages = {
 /** Storage in PostgreSQL databases made for one test. */
 class PostgresTestStorage implements TestStorage {
   readonly url: string;
-  /** The types of the context's messages. */
-  readonly #registry: TypeRegistryLookup;
   /** The addresses of the storage's databases. */
   readonly #databases: readonly string[];
   /** Points the storage at its databases. */
@@ -135,22 +124,16 @@ class PostgresTestStorage implements TestStorage {
   readonly #opened: StorageFactory[] = [];
 
   constructor(
-    registry: TypeRegistryLookup,
     databases: readonly string[],
     configure: (builder: PostgresStorageFactoryBuilder) => PostgresStorageFactoryBuilder,
   ) {
-    this.#registry = registry;
     this.#databases = databases;
     [this.url = ""] = databases;
     this.#configure = configure;
   }
 
   async open(): Promise<StorageFactory> {
-    const stringifiers = new StringifierRegistry();
-    stringifiers.setTypeRegistry(this.#registry);
-    const factory = await this.#configure(
-      PostgresStorageFactory.newBuilder().setStringifierRegistry(stringifiers),
-    ).build();
+    const factory = await this.#configure(PostgresStorageFactory.newBuilder()).build();
     this.#opened.push(factory);
     return factory;
   }

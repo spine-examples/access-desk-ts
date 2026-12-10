@@ -63,7 +63,7 @@ state. Reuse these instead of re-implementing them per test:
 
 - `@access-desk/testing` — the PostgreSQL storage of a test from
   `@access-desk/testing/storage`, such as
-  `TestStorages.multitenant(typeRegistry, [tenant()])`.
+  `TestStorages.multitenant([tenant()])`.
 - `@access-desk/testing/event-recording` — `EventRecording.of(actorContext)`
   returns `{ recordEvents, expectRejection }`. Bind it once per context with
   that context's `testActorContext`:

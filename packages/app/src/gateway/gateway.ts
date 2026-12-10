@@ -20,7 +20,6 @@ import {
   type AuthorizedRequestContext,
   type IncomingRequest,
 } from "@spine-event-engine/auth";
-import type { TypeRegistryLookup } from "@spine-event-engine/core";
 import { Time } from "@spine-event-engine/core/time";
 import { TenantIdSchema, UserIdSchema, type EmailAddress } from "@spine-event-engine/proto";
 import { BrowserServer, DurableSubscriptionBindings } from "@spine-event-engine/server/browser";
@@ -60,8 +59,6 @@ const ENDED = new StorageGroup("ended-sessions");
 export interface GatewayOptions {
   /** The address of the application server. */
   readonly backend: string;
-  /** Every type the application's messages use, so commands can be read and judged. */
-  readonly registry: TypeRegistryLookup;
   /** The addresses of the pages that may call the gateway. */
   readonly origins: readonly string[];
   /** The address to listen on. The loopback address when left out. */
@@ -152,7 +149,6 @@ export const Gateway = {
       host: options.host ?? "127.0.0.1",
       port: options.port,
       origins,
-      registry: options.registry,
       authRoutes: [
         ...signIn.routes,
         ...sessionRoutes(route, desk, sessions, ended, administrators),

@@ -19,8 +19,6 @@ import { BlackBox } from "@spine-event-engine/testing";
 import { TestStorages, type TestStorage } from "@access-desk/testing/storage";
 import { EventRecording } from "@access-desk/testing/event-recording";
 
-import { typeRegistry } from "../../generated/model-registry.js";
-
 /** The application administrator acting in the tests. */
 export const actor = "application-administrator";
 
@@ -72,7 +70,7 @@ const ownedStorages = new Set<TestStorage>();
  * its data in.
  */
 export async function tenantsBlackBox(provisioning: TenantProvisioning): Promise<TenantsBox> {
-  const kept = await TestStorages.singleTenant(typeRegistry);
+  const kept = await TestStorages.singleTenant();
   ownedStorages.add(kept);
   const storageFactory = await kept.open();
   const { context, index } = await tenantsModule().TenantsContext.create({

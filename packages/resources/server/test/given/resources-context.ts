@@ -38,7 +38,6 @@ import { TestStorages, type TestStorage } from "@access-desk/testing/storage";
 import { MemberClaimedSchema } from "@access-desk/identity-model/generated/accessdesk/identity/membership/events_pb.js";
 import { MemberClaimedByOtherOrganizationSchema } from "@access-desk/identity-model/generated/accessdesk/identity/membership/rejections_pb.js";
 
-import { typeRegistry } from "../../generated/model-registry.js";
 import {
   GoogleWorkspaceReadingError,
   type GoogleWorkspaceClient,
@@ -202,7 +201,7 @@ export async function resourcesBlackBox(
   if (clock !== undefined) {
     Time.setProvider(clock);
   }
-  const kept = storage ?? (await TestStorages.multitenant(typeRegistry, [tenant()]));
+  const kept = storage ?? (await TestStorages.multitenant([tenant()]));
   ownedStorages.add(kept);
   // Grant flows cross several entities before a read model settles, so waits
   // get generous headroom; they still return as soon as the outcome is visible.
@@ -234,7 +233,7 @@ export async function builtResources(clock?: TimeProvider): Promise<BoundedConte
   if (clock !== undefined) {
     Time.setProvider(clock);
   }
-  const kept = await TestStorages.multitenant(typeRegistry, [tenant()]);
+  const kept = await TestStorages.multitenant([tenant()]);
   ownedStorages.add(kept);
   const storageFactory = await kept.open();
   const environment = ServerEnvironment.newBuilder()

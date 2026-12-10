@@ -24,7 +24,6 @@ import type { StorageFactory } from "@spine-event-engine/storage";
 import { IdentityContext } from "@access-desk/identity-server";
 import { ResourcesContext, type GoogleWorkspaceClient } from "@access-desk/resources-server";
 import { TenantsContext, type DeclaredTenantsContext } from "@access-desk/tenants-server";
-import { typeRegistry } from "../../generated/model-registry.js";
 import { Closing } from "../closing.js";
 import { ReachedMemberships } from "./memberships.js";
 import { AccessDeskDeliveryStrategy } from "./delivery-strategy.js";
@@ -98,7 +97,6 @@ export const AccessDesk = {
         .under(Environment.instance().type, (settings) => {
           settings.use({
             storageFactory: options.storage,
-            typeRegistry,
             deliveryStrategy: AccessDeskDeliveryStrategy,
             ...(options.delivery === undefined ? {} : { delivery: options.delivery }),
           });

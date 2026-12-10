@@ -22,8 +22,6 @@ import { BlackBox, type BlackBoxScope } from "@spine-event-engine/testing";
 import { TestStorages, type TestStorage } from "@access-desk/testing/storage";
 import { EventRecording } from "@access-desk/testing/event-recording";
 
-import { typeRegistry } from "../../generated/model-registry.js";
-
 /** The gateway acting in the tests, once a provider has confirmed a person. */
 export const actor = "gateway";
 
@@ -69,7 +67,7 @@ const storages = new WeakMap<BlackBox, TestStorage>();
  *   server would. New, empty storage when left out.
  */
 export async function identityBlackBox(storage?: TestStorage): Promise<BlackBox> {
-  const kept = storage ?? (await TestStorages.singleTenant(typeRegistry));
+  const kept = storage ?? (await TestStorages.singleTenant());
   ownedStorages.add(kept);
   const context = identityModule().IdentityContext.create();
   const box = await BlackBox.from(context, {

@@ -14,12 +14,11 @@
 
 import { isIP } from "node:net";
 import { create } from "@bufbuild/protobuf";
-import { StringifierRegistry, Validate } from "@spine-event-engine/core";
+import { Validate } from "@spine-event-engine/core";
 import type { TenantId } from "@spine-event-engine/proto";
 import type { StorageFactory } from "@spine-event-engine/storage";
 import { PostgresStorageFactory } from "@spine-event-engine/storage-postgres";
 import { OrganizationIdSchema } from "@access-desk/identity-model/generated/accessdesk/identity/identifiers_pb.js";
-import { typeRegistry } from "../generated/model-registry.js";
 import type { DatabaseServer } from "./settings.js";
 
 /** The placeholder of an organization's identifier in the name of its database. */
@@ -110,7 +109,6 @@ export const Storage = {
     const checked = Validate.message(
       OrganizationIdSchema,
       create(OrganizationIdSchema, { value: organization }),
-      typeRegistry,
     );
     if (!checked.valid) {
       const rules = checked.violations.map((violation) => violation.message?.withPlaceholders);
@@ -155,10 +153,7 @@ export const Storage = {
    * @returns The opened storage.
    */
   open(url: string): Promise<StorageFactory> {
-    return PostgresStorageFactory.newBuilder()
-      .setOptions({ url })
-      .setStringifierRegistry(Storage.stringifiers())
-      .build();
+    return PostgresStorageFactory.newBuilder().setOptions({ url }).build();
   },
 
   /**
@@ -178,18 +173,7 @@ export const Storage = {
       .setTenantResolver((tenant) => ({
         url: Storage.organizationDatabase(databases, organizationOf(tenant)),
       }))
-      .setStringifierRegistry(Storage.stringifiers())
       .build();
-  },
-
-  /**
-   * Turns identifiers and columns into the text they are stored as, which
-   * needs every type the application's messages use.
-   */
-  stringifiers(): StringifierRegistry {
-    const stringifiers = new StringifierRegistry();
-    stringifiers.setTypeRegistry(typeRegistry);
-    return stringifiers;
   },
 };
 

@@ -42,7 +42,6 @@ import {
   tenant as tenantOf,
   type Hosted,
 } from "../../server/given/hosted.js";
-import { typeRegistry } from "../../../generated/model-registry.js";
 
 // Imported from compiled output, like the contexts it assembles: vitest cannot
 // execute the handler classes' standard decorators from raw TypeScript source.
@@ -232,7 +231,7 @@ export async function givenGateway(): Promise<Running> {
   afterwards(() => hosted.stop());
   await givenOrganization(hosted, "acme", "noah@acme.example");
   await givenOrganization(hosted, "globex", "olivia@acme.example");
-  const storage = await TestStorages.singleTenant(typeRegistry);
+  const storage = await TestStorages.singleTenant();
   afterwards(() => storage.drop());
   return startGateway({ hosted, storage });
 }
@@ -271,7 +270,6 @@ async function startGateway(kept: Kept): Promise<Running> {
   const providers: ProvidersModule = await import("../../../dist/src/gateway/providers.js");
   const gateway = await app.Gateway.start({
     backend: kept.hosted.url,
-    registry: app.typeRegistry,
     origins: [ORIGIN],
     port: 0,
     external: fakeProviders(providers),
