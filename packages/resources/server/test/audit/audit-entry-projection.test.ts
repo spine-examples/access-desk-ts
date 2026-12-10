@@ -51,6 +51,7 @@ import {
 } from "@access-desk/resources-model/generated/accessdesk/resources/organization/member_registration_events_pb.js";
 import {
   OrganizationImportedSchema,
+  OrganizationImportPreparationFailedSchema,
   OrganizationImportPreparedSchema,
   OrganizationImportConfirmedSchema,
   OrganizationMembersImportCompletedSchema,
@@ -60,6 +61,7 @@ import {
   OrganizationResourceNotImportedSchema,
   OrganizationResourcesImportCompletedSchema,
 } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/events_pb.js";
+import { OrganizationSourceReadingFailure } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 import {
   ResourceClosedForRequestsSchema,
   ResourceOpenedForRequestsSchema,
@@ -90,6 +92,7 @@ import {
   loadResourcesContext,
   memberships,
   resourcesBlackBox,
+  sourceAnswering,
 } from "../given/resources-context.js";
 import { registerMember } from "../organization/given/member-registration.js";
 import { addMember, createOrganization } from "../organization/given/organization.js";
@@ -97,6 +100,7 @@ import {
   importedMember,
   importedResource,
   importOrganization,
+  prepareImportWith,
 } from "../organization/import/given/organization-import.js";
 import {
   closeResource,
@@ -234,6 +238,7 @@ describe("AuditEntryProjection should", () => {
     memberships.belongTo("noah@globex.example", "globex");
 
     await importOrganization(
+      box,
       administrator,
       "person-olivia",
       [importedMember("maya@acme.example"), importedMember("noah@globex.example")],
@@ -265,12 +270,34 @@ describe("AuditEntryProjection should", () => {
     });
   });
 
+  it("on 'OrganizationImportPreparationFailed' record who prepared the import, and the reason", async () => {
+    const box = await resourcesBlackBox();
+    const administrator = box.onBehalfOf("person-olivia");
+    await createOrganization(administrator);
+
+    await prepareImportWith(
+      administrator,
+      "person-olivia",
+      sourceAnswering(OrganizationSourceReadingFailure.NOT_PERMITTED),
+    );
+
+    const { entry, event } = await awaitEntry(
+      box,
+      administrator,
+      OrganizationImportPreparationFailedSchema,
+    );
+    expect(event).toMatchObject({ reason: OrganizationSourceReadingFailure.NOT_PERMITTED });
+    expect(entry.actor?.uuid).toBe("person-olivia");
+    expect(entry.resource).toBeUndefined();
+  });
+
   it("on 'OrganizationImported' record who imported the organization", async () => {
     const box = await resourcesBlackBox(testClock());
     const administrator = box.onBehalfOf("person-olivia");
     await createOrganization(administrator);
 
     await importOrganization(
+      box,
       administrator,
       "person-olivia",
       [importedMember("maya@acme.example")],

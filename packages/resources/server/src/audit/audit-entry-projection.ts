@@ -77,6 +77,7 @@ import {
 import {
   OrganizationImportedSchema,
   OrganizationImportPreparedSchema,
+  OrganizationImportPreparationFailedSchema,
   OrganizationImportConfirmedSchema,
   OrganizationMemberImportedSchema,
   OrganizationMembersImportCompletedSchema,
@@ -86,6 +87,7 @@ import {
   OrganizationResourcesImportCompletedSchema,
   type OrganizationImported,
   type OrganizationImportPrepared,
+  type OrganizationImportPreparationFailed,
   type OrganizationImportConfirmed,
   type OrganizationMemberImported,
   type OrganizationMembersImportCompleted,
@@ -189,6 +191,20 @@ export class AuditEntryProjection extends Projection<AuditEntryId, typeof AuditE
   @Subscribe
   onOrganizationImportPrepared(event: OrganizationImportPrepared, context: EventContext): void {
     this.record(OrganizationImportPreparedSchema, event, context, { actor: event.preparedBy });
+  }
+
+  /**
+   * Records that the import of the organization could not be prepared, as its
+   * outside system could not be read.
+   */
+  @Subscribe
+  onOrganizationImportPreparationFailed(
+    event: OrganizationImportPreparationFailed,
+    context: EventContext,
+  ): void {
+    this.record(OrganizationImportPreparationFailedSchema, event, context, {
+      actor: event.preparedBy,
+    });
   }
 
   /** Records that an organization administrator confirmed the import of the organization. */
