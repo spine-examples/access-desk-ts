@@ -22,9 +22,11 @@ import {
   AddMemberSchema,
   CreateOrganizationSchema,
 } from "@access-desk/resources-model/generated/accessdesk/resources/organization/commands_pb.js";
-import { GoogleWorkspaceReadingFailure } from "@access-desk/resources-model/generated/accessdesk/resources/google_workspace_pb.js";
-import { GoogleWorkspaceReadSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/events_pb.js";
-import { OrganizationReadingFromGoogleWorkspaceFailedSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/rejections_pb.js";
+import {
+  OrganizationImportPreparationFailedSchema,
+  OrganizationImportPreparedSchema,
+} from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/events_pb.js";
+import { OrganizationSourceReadingFailure } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 
 import { closeOpened } from "./given/closing.js";
 import {
@@ -230,22 +232,26 @@ describe("The assembled application should", () => {
     expect((await organizationView(hosted, globex))?.member).toEqual([]);
   });
 
-  it("read an organization's Google Workspace with the access the command carries", async () => {
+  it("prepare an organization's import from its Google Workspace, read with the access the preparation carries", async () => {
     const application = await givenReadingApplication(WORKSPACE);
 
     const outcome = await prepareFromGoogleWorkspace(application, "access-of-noah");
 
-    expect(AnyPacker.tryUnpack(outcome, GoogleWorkspaceReadSchema)).toBeDefined();
+    expect(AnyPacker.tryUnpack(outcome, OrganizationImportPreparedSchema)).toMatchObject({
+      organization: { member: [{ emailAddress: { value: "noah@acme.example" } }] },
+    });
     expect(application.readWith).toEqual(["access-of-noah"]);
   });
 
-  it("reject the preparation when Google did not let the import read the Workspace", async () => {
-    const application = await givenReadingApplication(GoogleWorkspaceReadingFailure.NOT_PERMITTED);
+  it("fail to prepare the import when Google did not let the import read the Workspace", async () => {
+    const application = await givenReadingApplication(
+      OrganizationSourceReadingFailure.NOT_PERMITTED,
+    );
 
     const outcome = await prepareFromGoogleWorkspace(application, "access-of-noah");
 
-    expect(
-      AnyPacker.tryUnpack(outcome, OrganizationReadingFromGoogleWorkspaceFailedSchema)?.reason,
-    ).toBe(GoogleWorkspaceReadingFailure.NOT_PERMITTED);
+    expect(AnyPacker.tryUnpack(outcome, OrganizationImportPreparationFailedSchema)?.reason).toBe(
+      OrganizationSourceReadingFailure.NOT_PERMITTED,
+    );
   });
 });

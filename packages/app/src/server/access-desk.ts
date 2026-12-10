@@ -22,7 +22,11 @@ import {
 } from "@spine-event-engine/server";
 import type { StorageFactory } from "@spine-event-engine/storage";
 import { IdentityContext } from "@access-desk/identity-server";
-import { ResourcesContext, type GoogleWorkspaceClient } from "@access-desk/resources-server";
+import {
+  GoogleWorkspaceReader,
+  ResourcesContext,
+  type GoogleWorkspaceClient,
+} from "@access-desk/resources-server";
 import { TenantsContext, type DeclaredTenantsContext } from "@access-desk/tenants-server";
 import { Closing } from "../closing.js";
 import { ReachedMemberships } from "./memberships.js";
@@ -132,7 +136,7 @@ export const AccessDesk = {
         .add(
           ResourcesContext.create({
             memberships,
-            googleWorkspaceClient: options.googleWorkspaceClient,
+            organizationSourceReaders: [new GoogleWorkspaceReader(options.googleWorkspaceClient)],
             subscriptions: new InMemorySubscriptionRegistry(),
           }),
         )

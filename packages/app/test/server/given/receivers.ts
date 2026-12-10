@@ -45,10 +45,7 @@ import {
   OrganizationViewSchema,
 } from "@access-desk/resources-model/generated/accessdesk/resources/organization/organization_pb.js";
 import { MemberRegistrationSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/member_registration_pb.js";
-import {
-  OrganizationImportSchema,
-  OrganizationImportViewSchema,
-} from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/organization_import_pb.js";
+import { OrganizationImportSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/organization_import_pb.js";
 import { TenantSchema } from "@access-desk/tenants-model/generated/accessdesk/tenants/tenant_pb.js";
 import { ResourceRegistrationSchema } from "@access-desk/resources-model/generated/accessdesk/resources/resource/resource_registration_pb.js";
 import {
@@ -80,12 +77,10 @@ export const IDENTITY = [
  */
 export const MEMBER_REGISTRATIONS = [MemberRegistrationSchema];
 
-/** The receiver of the organization imports range: the import of an organization. */
-export const ORGANIZATION_IMPORTS = [OrganizationImportSchema];
-
 /** The receivers of the Resources range: the organizations, and what they hold. */
 export const RESOURCES = [
   OrganizationSchema,
+  OrganizationImportSchema,
   ResourceRegistrationSchema,
   ResourceSchema,
   AccessRequestSchema,
@@ -95,7 +90,6 @@ export const RESOURCES = [
 /** The receivers of the Resources views range: the views of the Resources bounded context. */
 export const RESOURCES_VIEWS = [
   OrganizationViewSchema,
-  OrganizationImportViewSchema,
   ResourceCatalogItemSchema,
   AccessRequestViewSchema,
   AccessDecisionAssignmentSchema,

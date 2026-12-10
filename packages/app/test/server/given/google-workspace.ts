@@ -15,25 +15,24 @@
 import { create } from "@bufbuild/protobuf";
 import type { Any } from "@bufbuild/protobuf/wkt";
 import {
-  GoogleWorkspaceReadingError,
+  OrganizationSourceReadingError,
   type GoogleWorkspaceClient,
 } from "@access-desk/resources-server";
 import { OrganizationIdSchema } from "@access-desk/identity-model/generated/accessdesk/identity/identifiers_pb.js";
 import {
   GoogleWorkspaceSchema,
   type GoogleWorkspace,
-  type GoogleWorkspaceReadingFailure,
 } from "@access-desk/resources-model/generated/accessdesk/resources/google_workspace_pb.js";
-import { PrepareOrganizationImportFromGoogleWorkspaceSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/commands_pb.js";
-import { GoogleWorkspaceReadSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/events_pb.js";
-import { OrganizationReadingFromGoogleWorkspaceFailedSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/rejections_pb.js";
+import { PrepareOrganizationImportSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/commands_pb.js";
+import {
+  OrganizationImportPreparationFailedSchema,
+  OrganizationImportPreparedSchema,
+} from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/events_pb.js";
+import type { OrganizationSourceReadingFailure } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 
 import { givenConnection } from "./client.js";
 import { closeAfterTest } from "./closing.js";
 import { givenServer } from "./hosted.js";
-
-// Imported from compiled output, like the contexts it reaches.
-type ClientModule = typeof import("../../../dist/src/server/client.js");
 
 /** The Workspace of the tests: one user, and nothing else. */
 export const WORKSPACE = create(GoogleWorkspaceSchema, {
@@ -49,7 +48,7 @@ export const WORKSPACE = create(GoogleWorkspaceSchema, {
 
 /** Starts the application over a Google that answers each reading in turn. */
 export async function givenReadingApplication(
-  ...answers: (GoogleWorkspace | GoogleWorkspaceReadingFailure)[]
+  ...answers: (GoogleWorkspace | OrganizationSourceReadingFailure)[]
 ) {
   const readWith: string[] = [];
   const google: GoogleWorkspaceClient = {
@@ -60,43 +59,61 @@ export async function givenReadingApplication(
         return Promise.reject(new Error("The test gave no more readings."));
       }
       return typeof answer === "number"
-        ? Promise.reject(new GoogleWorkspaceReadingError(answer))
+        ? Promise.reject(new OrganizationSourceReadingError(answer))
         : Promise.resolve(answer);
     },
   };
   const hosted = await givenServer(undefined, google);
   closeAfterTest(() => hosted.stop());
   const connection = await givenConnection(() => hosted.url);
-  const client: ClientModule = await import("../../../dist/src/server/client.js");
-  return { client, connection, readWith };
+  return { connection, readWith };
 }
 
 /**
- * Has an organization administrator prepare the import of Acme from its
- * Google Workspace, and waits for the first of what the import answers.
+ * Has an organization administrator prepare the import of Acme with the access
+ * to its Google Workspace, and waits for the import to be prepared or to fail.
+ *
+ * The import is prepared after the command, in reaction to the reading, so
+ * the facts are watched by a subscription of their own, active before the
+ * command is posted.
  */
 export async function prepareFromGoogleWorkspace(
-  { client, connection }: Awaited<ReturnType<typeof givenReadingApplication>>,
+  { connection }: Awaited<ReturnType<typeof givenReadingApplication>>,
   accessToken: string,
 ): Promise<Any> {
   const acme = create(OrganizationIdSchema, { value: "acme" });
-  let answer: (outcome: Any) => void = () => undefined;
-  const answered = new Promise<Any>((resolve) => {
-    answer = resolve;
-  });
-  const subscription = await client.ServerRequests.postAndSubscribe(
-    connection.in(acme).onBehalfOf("person-noah"),
-    PrepareOrganizationImportFromGoogleWorkspaceSchema,
-    create(PrepareOrganizationImportFromGoogleWorkspaceSchema, {
-      id: acme,
-      preparedBy: { uuid: "person-noah" },
-      accessToken,
-    }),
-    [GoogleWorkspaceReadSchema, OrganizationReadingFromGoogleWorkspaceFailedSchema],
-    answer,
+  const request = connection.in(acme).onBehalfOf("person-noah");
+  const subscription = await request.createSubscription(
+    [OrganizationImportPreparedSchema, OrganizationImportPreparationFailedSchema],
+    { kind: "event" },
   );
+  const outcome = Promise.withResolvers<Any>();
+  void (async () => {
+    for await (const delivery of subscription.updates) {
+      if (delivery.kind === "update" && delivery.update.update.case === "eventUpdates") {
+        const [event] = delivery.update.update.value.event;
+        if (event?.message !== undefined) {
+          outcome.resolve(event.message);
+        }
+      }
+    }
+  })().catch(() => {
+    // The subscription ends with its updates.
+  });
   try {
-    return await answered;
+    await subscription.activate();
+    const posted = await request.post(
+      PrepareOrganizationImportSchema,
+      create(PrepareOrganizationImportSchema, {
+        id: acme,
+        source: { kind: { case: "googleWorkspace", value: { accessToken } } },
+        preparedBy: { uuid: "person-noah" },
+      }),
+    );
+    if (posted.kind !== "ok") {
+      throw new Error(`The application server did not take the preparation: ${posted.kind}.`);
+    }
+    return await outcome.promise;
   } finally {
     await subscription.cancel();
   }
