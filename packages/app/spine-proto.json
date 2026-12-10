@@ -1,10 +1,4 @@
 {
   "formatVersion": 1,
-  "mode": "application",
-  "modelPackages": [
-    "@access-desk/identity-model",
-    "@access-desk/resources-model",
-    "@access-desk/tenants-model"
-  ],
-  "registryOutput": "generated/model-registry.ts"
+  "mode": "application"
 }

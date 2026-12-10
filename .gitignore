@@ -20,6 +20,8 @@ packages/*/.generated*/generated/
 packages/*/*/.generated*/generated/
 packages/*/.generated.stage-*/
 packages/*/*/.generated.stage-*/
+packages/*/application-generated/
+packages/*/*/application-generated/
 .spine-proto-generation.json
 .spine-proto-generate.lock.*
 

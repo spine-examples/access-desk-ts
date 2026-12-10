@@ -99,7 +99,7 @@ services:
   # worker at a time. It is not published: only the server calls it.
   delivery:
     image: access-desk:local
-    command: ["dist/src/delivery/main.js"]
+    command: ["dist/linked/delivery.js"]
     networks: [backend-delivery]
     environment:
       ACCESS_DESK_DELIVERY_HOST: 0.0.0.0
@@ -128,7 +128,7 @@ services:
       context: ..
       dockerfile: deploy/Dockerfile
       target: application
-    command: ["dist/src/server/main.js"]
+    command: ["dist/linked/server.js"]
     networks: [backend-internal, backend-delivery]
     environment:
       ACCESS_DESK_SERVER_HOST: 0.0.0.0
@@ -166,7 +166,7 @@ services:
   # calls it.
   gateway:
     image: access-desk:local
-    command: ["dist/src/gateway/main.js"]
+    command: ["dist/linked/gateway.js"]
     networks: [backend-ingress, backend-internal]
     environment:
       ACCESS_DESK_GATEWAY_HOST: 0.0.0.0

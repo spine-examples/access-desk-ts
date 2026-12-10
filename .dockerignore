@@ -11,6 +11,7 @@
 
 # --- Generated Spine / Protobuf output ---
 **/generated/
+**/application-generated/
 **/.generated*
 **/.spine-proto-generation.json
 **/.spine-proto-generate.lock.*
