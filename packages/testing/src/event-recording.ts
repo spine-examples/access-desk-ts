@@ -95,10 +95,12 @@ export const EventRecording = {
     ): Promise<EventRecorder<MessageShape<Schema>>> {
       const topic = create(TopicSchema, {
         id: create(TopicIdSchema, { value: `topic-${TypeUrls.derive(schema)}` }),
-        target: create(TargetSchema, {
-          type: TypeUrls.derive(schema),
-          criterion: { case: "includeAll", value: true },
-        }),
+        target: [
+          create(TargetSchema, {
+            type: TypeUrls.derive(schema),
+            criterion: { case: "includeAll", value: true },
+          }),
+        ],
         context: actorContext(),
       });
       const subscription = await scope.createSubscription(topic, { kind: "event" });

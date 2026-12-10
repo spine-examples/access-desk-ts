@@ -223,7 +223,7 @@ export const ServerRequests = {
         id: create(QueryIdSchema, { value: `read-${type}-${crypto.randomUUID()}` }),
         target: Targets.byId(schema, idSchema, id),
       }),
-      signal === undefined ? undefined : { signal },
+      signal === undefined ? undefined : { abortOn: signal },
     );
     const state = response.message[0]?.state;
     return state === undefined ? undefined : AnyPacker.tryUnpack(state, schema);
@@ -323,11 +323,11 @@ export const ServerRequests = {
     const subscription = await request.createSubscription(
       create(TopicSchema, {
         id: create(TopicIdSchema, { value: `subscribed-${type}-${crypto.randomUUID()}` }),
-        target,
+        target: [target],
       }),
       {
         kind: "entity",
-        authoritativeQuery: () =>
+        queryOnReconnect: () =>
           create(QuerySchema, {
             id: create(QueryIdSchema, { value: `subscribed-${type}-${crypto.randomUUID()}` }),
             target,
@@ -351,7 +351,7 @@ export const ServerRequests = {
       // The subscription ends with its updates.
     });
     try {
-      await subscription.activate(signal === undefined ? undefined : { signal });
+      await subscription.activate(signal === undefined ? undefined : { abortOn: signal });
     } catch (error) {
       await subscription.cancel();
       throw error;
@@ -385,7 +385,7 @@ export const ServerRequests = {
   ): Promise<Subscription> {
     const posted = await request.postAndSubscribe(schema, message, {
       events: [...outcomes],
-      ...(signal === undefined ? {} : { signal }),
+      ...(signal === undefined ? {} : { abortOn: signal }),
     });
     if (posted.kind !== "accepted") {
       throw new CommandRefusedError(schema.typeName, posted.acknowledgement);

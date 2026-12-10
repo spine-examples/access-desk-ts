@@ -272,12 +272,14 @@ export async function watchCatalog(
   const subscription = await client.onBehalfOf(as.person).createSubscription(
     create(TopicSchema, {
       id: { value: `catalog-${crypto.randomUUID()}` },
-      target: {
-        type: TypeUrls.derive(ResourceCatalogItemSchema),
-        criterion: { case: "includeAll", value: true },
-      },
+      target: [
+        {
+          type: TypeUrls.derive(ResourceCatalogItemSchema),
+          criterion: { case: "includeAll", value: true },
+        },
+      ],
     }),
-    { kind: "entity", authoritativeQuery: () => everything(ResourceCatalogItemSchema, acting) },
+    { kind: "entity", queryOnReconnect: () => everything(ResourceCatalogItemSchema, acting) },
   );
   const received: string[] = [];
   let ended = false;
