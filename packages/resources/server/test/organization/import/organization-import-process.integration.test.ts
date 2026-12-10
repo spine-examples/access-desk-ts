@@ -32,7 +32,7 @@ import { awaitCatalogItem, registerAndAwaitResource } from "../../resource/given
 import { registerMember } from "../given/member-registration.js";
 import { awaitOrganizationView, createOrganization } from "../given/organization.js";
 import {
-  awaitImportView,
+  awaitImport,
   importedMember,
   importedResource,
   importOrganization,
@@ -62,6 +62,7 @@ describe("OrganizationImportProcessManager should", () => {
     );
 
     await importOrganization(
+      box,
       scope,
       importer,
       [importedMember(olivia, OrganizationRole.ADMINISTRATOR), ...members],
@@ -109,6 +110,7 @@ describe("OrganizationImportProcessManager should", () => {
     const done = await recordEvents(scope, OrganizationImportedSchema);
 
     await importOrganization(
+      box,
       scope,
       "person-olivia",
       [importedMember("noah@globex.example"), importedMember("maya@acme.example")],
@@ -117,12 +119,12 @@ describe("OrganizationImportProcessManager should", () => {
 
     await done.waitFor(box);
     await done.cancel();
-    const view = await awaitImportView(box, scope);
-    expect(view.member.map((member) => [member.emailAddress?.value, member.status])).toEqual([
+    const imported = await awaitImport(box, scope);
+    expect(imported.member.map((member) => [member.emailAddress?.value, member.status])).toEqual([
       ["noah@globex.example", ImportItemStatus.NOT_IMPORTED],
       ["maya@acme.example", ImportItemStatus.IMPORTED],
     ]);
-    expect(view.resource.map((resource) => [resource.name, resource.status])).toEqual([
+    expect(imported.resource.map((resource) => [resource.name, resource.status])).toEqual([
       ["PAYROLL", ImportItemStatus.NOT_IMPORTED],
       ["VPN", ImportItemStatus.IMPORTED],
     ]);

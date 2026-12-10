@@ -28,7 +28,6 @@ import {
   GoogleWorkspace_SharedDriveMemberSchema,
   GoogleWorkspace_SharedDriveSchema,
   GoogleWorkspace_UserSchema,
-  GoogleWorkspaceReadingFailure,
   GoogleWorkspaceSchema,
   type GoogleWorkspace,
   type GoogleWorkspace_Group,
@@ -36,6 +35,8 @@ import {
   type GoogleWorkspace_SharedDrive,
   type GoogleWorkspace_SharedDriveMember,
 } from "@access-desk/resources-model/generated/accessdesk/resources/google_workspace_pb.js";
+import { OrganizationSourceReadingFailure } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
+import { OrganizationSourceReadingError } from "../organization-source-reader.js";
 
 /** A client of Google Workspace. */
 export interface GoogleWorkspaceClient {
@@ -45,26 +46,9 @@ export interface GoogleWorkspaceClient {
    * @param accessToken The access token Google issued to the organization
    *   administrator.
    * @returns The organization's data in Google Workspace.
-   * @throws GoogleWorkspaceReadingError if the data could not be read.
+   * @throws OrganizationSourceReadingError if the data could not be read.
    */
   read(accessToken: string): Promise<GoogleWorkspace>;
-}
-
-/** A failure to read an organization's data from Google Workspace. */
-export class GoogleWorkspaceReadingError extends Error {
-  /** The reason the data could not be read. */
-  readonly reason: GoogleWorkspaceReadingFailure;
-
-  /**
-   * @param reason The reason the data could not be read.
-   */
-  constructor(reason: GoogleWorkspaceReadingFailure) {
-    super(
-      `Reading the organization's data from Google Workspace failed: ${GoogleWorkspaceReadingFailure[reason]}.`,
-    );
-    this.name = "GoogleWorkspaceReadingError";
-    this.reason = reason;
-  }
 }
 
 /** The options of the client of Google Workspace that reads at Google. */
@@ -82,7 +66,7 @@ export class RemoteGoogleWorkspaceClient implements GoogleWorkspaceClient {
    * The longest an import waits for an organization's data to be read, in
    * milliseconds.
    */
-  static readonly #longestReadingMs = 25_000;
+  static readonly #longestReadingMs = 30_000;
 
   /** The longest a reading takes, in milliseconds. */
   readonly #readingMs: number;
@@ -97,7 +81,7 @@ export class RemoteGoogleWorkspaceClient implements GoogleWorkspaceClient {
    * @param accessToken The access token Google issued to the organization
    *   administrator.
    * @returns The organization's data in Google Workspace.
-   * @throws GoogleWorkspaceReadingError if the data could not be read.
+   * @throws OrganizationSourceReadingError if the data could not be read.
    */
   async read(accessToken: string): Promise<GoogleWorkspace> {
     const tooLong = AbortSignal.timeout(this.#readingMs);
@@ -107,10 +91,10 @@ export class RemoteGoogleWorkspaceClient implements GoogleWorkspaceClient {
       return await new WorkspaceReading(accessToken, signal).read();
     } catch (error) {
       const failure = tooLong.aborted
-        ? GoogleWorkspaceReadingFailure.TOO_LONG
+        ? OrganizationSourceReadingFailure.TOO_LONG
         : this.#failureOf(error);
       if (failure !== undefined) {
-        throw new GoogleWorkspaceReadingError(failure);
+        throw new OrganizationSourceReadingError(failure);
       }
       throw error;
     } finally {
@@ -119,23 +103,23 @@ export class RemoteGoogleWorkspaceClient implements GoogleWorkspaceClient {
   }
 
   /** Finds the reason a reading failed. */
-  #failureOf(error: unknown): GoogleWorkspaceReadingFailure | undefined {
-    if (error instanceof GoogleWorkspaceReadingError) {
+  #failureOf(error: unknown): OrganizationSourceReadingFailure | undefined {
+    if (error instanceof OrganizationSourceReadingError) {
       return error.reason;
     }
     if (!(error instanceof GaxiosError)) {
       return undefined;
     }
     if (unavailable(error)) {
-      return GoogleWorkspaceReadingFailure.GOOGLE_UNAVAILABLE;
+      return OrganizationSourceReadingFailure.UNAVAILABLE;
     }
     switch (error.response?.status) {
       case 401:
-        return GoogleWorkspaceReadingFailure.AUTHORIZATION_ENDED;
+        return OrganizationSourceReadingFailure.AUTHORIZATION_ENDED;
       case 403:
-        return GoogleWorkspaceReadingFailure.NOT_PERMITTED;
+        return OrganizationSourceReadingFailure.NOT_PERMITTED;
       default:
-        return GoogleWorkspaceReadingFailure.UNEXPECTED_ANSWER;
+        return OrganizationSourceReadingFailure.UNEXPECTED_ANSWER;
     }
   }
 }
@@ -423,7 +407,9 @@ class WorkspaceReading {
       const { data } = await this.#queue.add(() => list(page), { signal: this.#signal });
       const answer: unknown = data;
       if (typeof answer !== "object" || answer === null) {
-        throw new GoogleWorkspaceReadingError(GoogleWorkspaceReadingFailure.UNEXPECTED_ANSWER);
+        throw new OrganizationSourceReadingError(
+          OrganizationSourceReadingFailure.UNEXPECTED_ANSWER,
+        );
       }
       const found = items(data);
       if (Array.isArray(found)) {

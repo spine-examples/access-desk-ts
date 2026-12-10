@@ -43,6 +43,7 @@ import {
   MemberAlreadyAddedSchema,
   OrganizationResourceNameAlreadyUsedSchema,
 } from "@access-desk/resources-model/generated/accessdesk/resources/organization/rejections_pb.js";
+import { OrganizationSourceReadingFailedSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/rejections_pb.js";
 import {
   ResolveMemberSchema,
   RegisterMemberSchema,
@@ -59,7 +60,10 @@ import {
   MemberOfOtherOrganizationSchema,
 } from "@access-desk/resources-model/generated/accessdesk/resources/organization/member_registration_rejections_pb.js";
 import {
+  OrganizationSourceReadSchema,
   OrganizationImportedSchema,
+  OrganizationImportPreparationFailedSchema,
+  OrganizationImportPreparationStartedSchema,
   OrganizationImportPreparedSchema,
   OrganizationImportConfirmedSchema,
   OrganizationMembersImportCompletedSchema,
@@ -114,9 +118,9 @@ import { OrganizationAggregate } from "./organization/organization-aggregate.js"
 import { OrganizationViewProjection } from "./organization/organization-view-projection.js";
 import { MemberRegistrationProcessManager } from "./organization/member-registration-process.js";
 import { OrganizationImportProcessManager } from "./organization/import/organization-import-process.js";
-import { OrganizationImportViewProjection } from "./organization/import/organization-import-view-projection.js";
+import { OrganizationSourceReading } from "./organization/import/organization-source-reading.js";
+import type { OrganizationSourceReader } from "./organization/import/organization-source-reader.js";
 import type { Memberships } from "./organization/memberships.js";
-import type { GoogleWorkspaceClient } from "./organization/import/google/google-workspace-client.js";
 import { ResourceAggregate } from "./resource/resource-aggregate.js";
 import { ResourceCatalogProjection } from "./resource/resource-catalog-projection.js";
 import { ResourceRegistrationProcessManager } from "./resource/resource-registration-process.js";
@@ -132,8 +136,8 @@ import { AuditEntryProjection } from "./audit/audit-entry-projection.js";
 export interface ResourcesContextOptions {
   /** The memberships, which an organization claims for the people it registers. */
   readonly memberships: Memberships;
-  /** The client of Google Workspace that reads the data of organizations. */
-  readonly googleWorkspaceClient: GoogleWorkspaceClient;
+  /** The readers of the outside systems organizations are imported from. */
+  readonly organizationSourceReaders: readonly OrganizationSourceReader[];
   /** The store of the subscriptions to the context. */
   readonly subscriptions?: StandSubscriptionRegistry;
 }
@@ -211,6 +215,13 @@ export const ResourcesContext = {
     const askingImport = (invoker: MemberRegistered["invoker"]): OrganizationId[] =>
       invoker.case === "organizationImport" ? [invoker.value] : [];
     const importRouting = EventRouting.create<OrganizationId>()
+      .route(OrganizationImportPreparationStartedSchema, (event) =>
+        event.id === undefined ? [] : [event.id],
+      )
+      .route(OrganizationSourceReadSchema, (event) => (event.id === undefined ? [] : [event.id]))
+      .route(OrganizationSourceReadingFailedSchema, (rejection) =>
+        rejection.id === undefined ? [] : [rejection.id],
+      )
       .route(MemberRegisteredSchema, (event) => askingImport(event.invoker))
       .route(MemberAlreadyRegisteredSchema, (rejection) => askingImport(rejection.invoker))
       .route(MemberRegistrationFailedSchema, (event) => askingImport(event.invoker))
@@ -261,6 +272,7 @@ export const ResourcesContext = {
       ResourceRegisteredSchema,
       ResourceRegistrationFailedSchema,
       OrganizationImportPreparedSchema,
+      OrganizationImportPreparationFailedSchema,
       OrganizationImportConfirmedSchema,
       OrganizationMemberImportedSchema,
       OrganizationMemberNotImportedSchema,
@@ -309,12 +321,8 @@ export const ResourcesContext = {
         eventRouting: memberRegistrationEvents,
         onCreate: (entity) => new MemberRegistrationProcessManager(entity, options.memberships),
       })
-      .add(OrganizationImportProcessManager, {
-        eventRouting: importRouting,
-        onCreate: (entity) =>
-          new OrganizationImportProcessManager(entity, options.googleWorkspaceClient),
-      })
-      .add(OrganizationImportViewProjection)
+      .add(OrganizationImportProcessManager, { eventRouting: importRouting })
+      .addAssignee(new OrganizationSourceReading(options.organizationSourceReaders))
       .add(ResourceRegistrationProcessManager, { eventRouting: resourceRegistrationProcmanRouting })
       .add(ResourceAggregate)
       .add(ResourceCatalogProjection)

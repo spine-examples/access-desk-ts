@@ -12,7 +12,7 @@
  * and limitations under the License.
  */
 
-import { create } from "@bufbuild/protobuf";
+import { create, equals } from "@bufbuild/protobuf";
 import type { BlackBox, BlackBoxScope } from "@spine-event-engine/testing";
 import { OrganizationRole } from "@access-desk/identity-model/generated/accessdesk/identity/values_pb.js";
 import {
@@ -20,8 +20,8 @@ import {
   PrepareOrganizationImportSchema,
 } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/commands_pb.js";
 import {
-  OrganizationImportViewSchema,
-  type OrganizationImportView,
+  OrganizationImportSchema,
+  type OrganizationImport,
 } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/organization_import_pb.js";
 import {
   AccessLevelSchema,
@@ -35,9 +35,10 @@ import {
   type ImportedOrganization_Resource,
   type ImportedOrganization_ResourceType,
   ImportService,
+  type OrganizationSource,
 } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 
-import { organizationId, readAll } from "../../../given/resources-context.js";
+import { organizationId, readAll, sourceAnswering } from "../../../given/resources-context.js";
 
 /** The one type of resource the tests import: a group, restricted, for a day. */
 export const GROUP = create(ImportedOrganization_ResourceTypeSchema, {
@@ -86,19 +87,54 @@ export function importedOrganization(
   });
 }
 
-/** Posts `PrepareOrganizationImport` for the tenant organization. */
+/**
+ * Posts `PrepareOrganizationImport` for the tenant organization, with an
+ * access to the outside system that holds these people and resources.
+ */
 export function prepareImport(
   scope: BlackBoxScope,
   preparedBy: string,
   organization: ImportedOrganization,
 ) {
+  return prepareImportWith(scope, preparedBy, sourceAnswering(organization));
+}
+
+/**
+ * Posts `PrepareOrganizationImport` for the tenant organization, from an
+ * outside system with an access.
+ */
+export function prepareImportWith(
+  scope: BlackBoxScope,
+  preparedBy: string,
+  source: OrganizationSource,
+) {
   return scope.post(
     PrepareOrganizationImportSchema,
     create(PrepareOrganizationImportSchema, {
       id: { value: organizationId },
+      source,
       preparedBy: { uuid: preparedBy },
-      organization,
     }),
+  );
+}
+
+/**
+ * Prepares the import of the tenant organization with these people and
+ * resources, and waits until the import holds them.
+ */
+export async function prepareAndAwaitImport(
+  box: BlackBox,
+  scope: BlackBoxScope,
+  preparedBy: string,
+  organization: ImportedOrganization,
+): Promise<OrganizationImport> {
+  await prepareImport(scope, preparedBy, organization);
+  return awaitImport(
+    box,
+    scope,
+    (state) =>
+      state.organization !== undefined &&
+      equals(ImportedOrganizationSchema, state.organization, organization),
   );
 }
 
@@ -158,12 +194,13 @@ export function groupType(days: number): ImportedOrganization_ResourceType {
  * groups, then confirms it with every person and every group.
  */
 export async function importOrganization(
+  box: BlackBox,
   scope: BlackBoxScope,
   importedBy: string,
   members: readonly ImportedOrganization_Member[],
   resources: readonly ImportedOrganization_Resource[],
 ) {
-  await prepareImport(scope, importedBy, importedOrganization(members, resources));
+  await prepareAndAwaitImport(box, scope, importedBy, importedOrganization(members, resources));
   return confirmImport(scope, importedBy, {
     members: members.map((member) => member.emailAddress?.value ?? ""),
     resources: resources.map((resource) => resource.id?.uuid ?? ""),
@@ -171,18 +208,19 @@ export async function importOrganization(
 }
 
 /**
- * Waits until the view of the import passes a check, and returns it.
+ * Waits until the import, as its organization administrators read it, passes
+ * a check, and returns it.
  */
-export async function awaitImportView(
+export async function awaitImport(
   box: BlackBox,
   scope: BlackBoxScope,
-  accept: (view: OrganizationImportView) => boolean = (view) => view.whenImported !== undefined,
-): Promise<OrganizationImportView> {
-  const views = await box.eventually(
-    () => readAll(scope, OrganizationImportViewSchema, "query-organization-import-view"),
+  accept: (state: OrganizationImport) => boolean = (state) => state.whenImported !== undefined,
+): Promise<OrganizationImport> {
+  const imports = await box.eventually(
+    () => readAll(scope, OrganizationImportSchema, "query-organization-import"),
     (rows) => rows.some(accept),
   );
-  const found = views.find(accept);
+  const found = imports.find(accept);
   if (found === undefined) {
     throw new Error("The import of the organization does not show.");
   }

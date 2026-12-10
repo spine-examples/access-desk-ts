@@ -15,28 +15,22 @@
 import { create } from "@bufbuild/protobuf";
 import { Time } from "@spine-event-engine/core/time";
 import type { EmailAddress } from "@spine-event-engine/proto";
-import {
-  Assign,
-  Command,
-  ProcessManager,
-  React,
-  Throws,
-  type EntityOptions,
-} from "@spine-event-engine/server";
+import { Assign, Command, ProcessManager, React, Throws } from "@spine-event-engine/server";
 import type {
   OrganizationId,
   PersonId,
 } from "@access-desk/identity-model/generated/accessdesk/identity/identifiers_pb.js";
 import {
-  PrepareOrganizationImportSchema,
+  ReadOrganizationSourceSchema,
   type ConfirmOrganizationImport,
-  type PrepareOrganizationImportFromGoogleWorkspace,
   type PrepareOrganizationImport,
+  type ReadOrganizationSource,
 } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/commands_pb.js";
 import {
-  GoogleWorkspaceReadSchema,
   OrganizationImportConfirmedSchema,
   OrganizationImportedSchema,
+  OrganizationImportPreparationFailedSchema,
+  OrganizationImportPreparationStartedSchema,
   OrganizationImportPreparedSchema,
   OrganizationMemberImportedSchema,
   OrganizationMembersImportCompletedSchema,
@@ -44,9 +38,11 @@ import {
   OrganizationResourceImportedSchema,
   OrganizationResourceNotImportedSchema,
   OrganizationResourcesImportCompletedSchema,
-  type GoogleWorkspaceRead,
+  type OrganizationSourceRead,
   type OrganizationImportConfirmed,
   type OrganizationImported,
+  type OrganizationImportPreparationFailed,
+  type OrganizationImportPreparationStarted,
   type OrganizationImportPrepared,
   type OrganizationMemberImported,
   type OrganizationMembersImportCompleted,
@@ -71,10 +67,10 @@ import {
   type OrganizationImport_Resource,
 } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/organization_import_pb.js";
 import {
-  OrganizationReadingFromGoogleWorkspaceFailed,
   OrganizationAlreadyImported,
   OrganizationImportNotPrepared,
 } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/rejections.js";
+import type { OrganizationSourceReadingFailed } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/rejections_pb.js";
 import {
   RegisterMemberSchema,
   type RegisterMember,
@@ -92,12 +88,6 @@ import type {
   ResourceRegistered,
   ResourceRegistrationFailed,
 } from "@access-desk/resources-model/generated/accessdesk/resources/resource/resource_registration_events_pb.js";
-import { GoogleWorkspaceTranslation } from "./google/google-workspace-translation.js";
-import {
-  GoogleWorkspaceReadingError,
-  type GoogleWorkspaceClient,
-} from "./google/google-workspace-client.js";
-import type { GoogleWorkspace } from "@access-desk/resources-model/generated/accessdesk/resources/google_workspace_pb.js";
 
 /**
  * The import of an organization's members and resources from an outside
@@ -105,120 +95,97 @@ import type { GoogleWorkspace } from "@access-desk/resources-model/generated/acc
  *
  * An organization is imported once.
  *
- * 1. An organization administrator prepares the import from the outside
- *    system, with the access they granted there. The import reads what the
- *    system holds, then translates it into the people and resources to
- *    import. Preparing it again before confirming replaces what was prepared.
- * 2. The organization administrator looks it over, and confirms the import:
+ * 1. An organization administrator prepares the import with the access they
+ *    granted at an outside system. An organization imported already is not
+ *    prepared again.
+ * 2. The people and resources the organization has in the outside system are
+ *    read with the access, and translated. The import is prepared with them.
+ *    Preparing it again before confirming replaces what was prepared, and a
+ *    reading that ends once the import was confirmed changes nothing. The
+ *    preparation fails if the outside system cannot be read, and what was
+ *    prepared before stays.
+ * 3. The organization administrator looks it over, and confirms the import:
  *    the people and the resources to import, and the catalog category,
  *    access levels, longest access, and sensitivity of each resource.
- * 3. Every member is registered at once. A person of another organization is
+ * 4. Every member is registered at once. A person of another organization is
  *    not imported. A person who is a member already counts as imported.
- * 4. Once every member was imported or could not be, every chosen resource is
+ * 5. Once every member was imported or could not be, every chosen resource is
  *    registered at once. A resource is managed by those of its managers who
  *    were imported, or by the organization administrator who confirmed when
  *    none was. A resource whose name is taken is not imported.
- * 5. Once every resource was imported or could not be, the organization is
+ * 6. Once every resource was imported or could not be, the organization is
  *    imported.
- *
- * The outside systems an organization is imported from:
- *
- * - Google Workspace.
  */
 export class OrganizationImportProcessManager extends ProcessManager<
   OrganizationId,
   typeof OrganizationImportSchema
 > {
-  /** The client of Google Workspace that reads the organization's data. */
-  readonly #workspaces: GoogleWorkspaceClient;
-
   /**
-   * @param options The options Spine gives every import it constructs.
-   * @param workspaces The client of Google Workspace that reads the
-   *   organization's data.
-   */
-  constructor(
-    options: EntityOptions<OrganizationId, typeof OrganizationImportSchema>,
-    workspaces: GoogleWorkspaceClient,
-  ) {
-    super(options);
-    this.#workspaces = workspaces;
-  }
-
-  /**
-   * Reads the organization's Google Workspace, with the access its
-   * organization administrator granted at Google, to prepare the import from
-   * it.
-   *
-   * Preparing an import that was confirmed already is rejected with
-   * `OrganizationAlreadyImported`, without reading. A Workspace Google did
-   * not let the import read is rejected with
-   * `OrganizationReadingFromGoogleWorkspaceFailed`.
-   */
-  @Assign
-  @Throws(OrganizationAlreadyImported, OrganizationReadingFromGoogleWorkspaceFailed)
-  async prepareOrganizationImportFromGoogleWorkspace(
-    command: PrepareOrganizationImportFromGoogleWorkspace,
-  ): Promise<GoogleWorkspaceRead> {
-    if (this.state.confirmedBy !== undefined) {
-      throw OrganizationAlreadyImported.create({ id: this.id });
-    }
-    let workspace: GoogleWorkspace;
-    try {
-      workspace = await this.#workspaces.read(command.accessToken);
-    } catch (error) {
-      if (error instanceof GoogleWorkspaceReadingError) {
-        throw OrganizationReadingFromGoogleWorkspaceFailed.create({
-          id: this.id,
-          reason: error.reason,
-        });
-      }
-      throw error;
-    }
-    return create(GoogleWorkspaceReadSchema, {
-      id: this.id,
-      preparedBy: command.preparedBy,
-      workspace,
-    });
-  }
-
-  /** Translates the Workspace the import read into the people and resources to import. */
-  @Command
-  translateGoogleWorkspace(event: GoogleWorkspaceRead): PrepareOrganizationImport {
-    return create(PrepareOrganizationImportSchema, {
-      id: this.id,
-      preparedBy: event.preparedBy,
-      organization:
-        event.workspace === undefined
-          ? undefined
-          : GoogleWorkspaceTranslation.organization(event.workspace, this.id),
-    });
-  }
-
-  /**
-   * Prepares the import with the organization's people and resources, for the
-   * organization administrator to look over.
+   * Starts preparing the import with the access the organization
+   * administrator granted at an outside system.
    *
    * A preparation that arrives once the import was confirmed is rejected with
-   * `OrganizationAlreadyImported`.
+   * `OrganizationAlreadyImported`, and nothing is read.
    */
   @Assign
   @Throws(OrganizationAlreadyImported)
-  prepareOrganizationImport(command: PrepareOrganizationImport): OrganizationImportPrepared {
+  prepareOrganizationImport(
+    command: PrepareOrganizationImport,
+  ): OrganizationImportPreparationStarted {
     if (this.state.confirmedBy !== undefined) {
       throw OrganizationAlreadyImported.create({ id: this.id });
     }
-    const { preparedBy, organization } = command;
+    const { source, preparedBy } = command;
+    return create(OrganizationImportPreparationStartedSchema, { id: this.id, source, preparedBy });
+  }
+
+  /** Asks for the outside system of the organization to be read. */
+  @Command
+  onOrganizationImportPreparationStarted(
+    event: OrganizationImportPreparationStarted,
+  ): ReadOrganizationSource {
+    const { source, preparedBy } = event;
+    return create(ReadOrganizationSourceSchema, { id: this.id, source, preparedBy });
+  }
+
+  /**
+   * Prepares the import with the people and resources read from the outside
+   * system, for the organization administrator to look over.
+   *
+   * A reading that ends once the import was confirmed changes nothing.
+   */
+  @React
+  onOrganizationSourceRead(event: OrganizationSourceRead): OrganizationImportPrepared | undefined {
+    if (this.state.confirmedBy !== undefined) {
+      return undefined;
+    }
+    const { organization, preparedBy } = event;
+    const whenPrepared = Time.currentTime();
     this.update((state) => {
       state.preparedBy = preparedBy;
       state.organization = organization;
+      state.whenPrepared = whenPrepared;
     });
     return create(OrganizationImportPreparedSchema, {
       id: this.id,
       preparedBy,
       organization,
-      whenPrepared: Time.currentTime(),
+      whenPrepared,
     });
+  }
+
+  /**
+   * Records that the import could not be prepared, as the outside system could
+   * not be read.
+   *
+   * The import keeps what was prepared before.
+   */
+  @React
+  onOrganizationSourceReadingFailed(
+    rejection: OrganizationSourceReadingFailed,
+  ): OrganizationImportPreparationFailed {
+    const { reason, preparedBy } = rejection;
+    return create(OrganizationImportPreparationFailedSchema, { id: this.id, reason, preparedBy });
   }
 
   /**
@@ -440,6 +407,7 @@ export class OrganizationImportProcessManager extends ProcessManager<
       const changed = state.member[member];
       if (changed !== undefined) {
         changed.status = ImportItemStatus.NOT_IMPORTED;
+        changed.reason = MemberImportFailure.MEMBER_OF_OTHER_ORGANIZATION;
       }
     });
     const address = addressOf(draft.member[member]?.emailAddress);
@@ -578,6 +546,7 @@ export class OrganizationImportProcessManager extends ProcessManager<
       const changed = state.resource[resource];
       if (changed !== undefined) {
         changed.status = ImportItemStatus.NOT_IMPORTED;
+        changed.reason = ResourceImportFailure.RESOURCE_NAME_ALREADY_USED;
       }
     });
     const notImported = create(OrganizationResourceNotImportedSchema, {

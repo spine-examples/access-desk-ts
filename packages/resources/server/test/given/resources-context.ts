@@ -39,14 +39,16 @@ import { MemberClaimedSchema } from "@access-desk/identity-model/generated/acces
 import { MemberClaimedByOtherOrganizationSchema } from "@access-desk/identity-model/generated/accessdesk/identity/membership/rejections_pb.js";
 
 import {
-  GoogleWorkspaceReadingError,
-  type GoogleWorkspaceClient,
+  OrganizationSourceReadingError,
   type Memberships,
+  type OrganizationSourceReader,
 } from "../../dist/src/index.js";
-import type {
-  GoogleWorkspace,
-  GoogleWorkspaceReadingFailure,
-} from "@access-desk/resources-model/generated/accessdesk/resources/google_workspace_pb.js";
+import {
+  OrganizationSourceSchema,
+  type ImportedOrganization,
+  type OrganizationSource,
+  type OrganizationSourceReadingFailure,
+} from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 
 // The organization is a separate tenant, so its id doubles as the tenant.
 export const organizationId = "acme";
@@ -153,32 +155,48 @@ const standIn: Memberships = {
   },
 };
 
+/** The answer of a reading of an outside system: the organization, or the reason it could not be read. */
+type SourceAnswer = ImportedOrganization | OrganizationSourceReadingFailure;
+
 /**
- * The Google Workspaces, standing in for Google.
+ * The outside system the tests import from, standing in for Google Workspace.
  *
- * A reading answers {@link googleWorkspaceClient.answer} and keeps the access it
- * was given.
+ * A reading answers what the system holds for the access, and keeps the access.
  */
-export const googleWorkspaceClient = {
-  /**
-   * What a reading answers: the Workspace, or the reason it could not be read.
-   * A reading fails when there is nothing.
-   */
-  answer: undefined as GoogleWorkspace | GoogleWorkspaceReadingFailure | undefined,
-  /** The accesses the Workspaces were read with, in order. */
+export const outsideSystem = {
+  /** The answers of the readings, by the access token each is read with. */
+  answers: new Map<string, SourceAnswer>(),
+  /** The access tokens the system was read with, in order. */
   readWith: [] as string[],
 };
 
-/** The stand-in for Google, as the Resources bounded context reads it. */
-const workspacesStandIn: GoogleWorkspaceClient = {
-  read: (accessToken) => {
-    googleWorkspaceClient.readWith.push(accessToken);
-    const { answer } = googleWorkspaceClient;
+/** The number of accesses the tests made up so far. */
+let accesses = 0;
+
+/**
+ * Makes up the outside system to import from, with an access whose reading
+ * answers an organization, or fails for a reason.
+ */
+export function sourceAnswering(answer: SourceAnswer): OrganizationSource {
+  accesses += 1;
+  const accessToken = `access-${String(accesses)}`;
+  outsideSystem.answers.set(accessToken, answer);
+  return create(OrganizationSourceSchema, {
+    kind: { case: "googleWorkspace", value: { accessToken } },
+  });
+}
+
+/** The stand-in for the reader of Google Workspace, as the Resources bounded context reads it. */
+const readerStandIn: OrganizationSourceReader = {
+  kind: "googleWorkspace",
+  read: ({ accessToken }) => {
+    outsideSystem.readWith.push(accessToken);
+    const answer = outsideSystem.answers.get(accessToken);
     if (answer === undefined) {
-      return Promise.reject(new Error("The test gave no Google Workspace to read."));
+      return Promise.reject(new Error(`The test gave no answer to the access ${accessToken}.`));
     }
     return typeof answer === "number"
-      ? Promise.reject(new GoogleWorkspaceReadingError(answer))
+      ? Promise.reject(new OrganizationSourceReadingError(answer))
       : Promise.resolve(answer);
   },
 };
@@ -208,7 +226,7 @@ export async function resourcesBlackBox(
   const box = await BlackBox.from(
     loaded().ResourcesContext.create({
       memberships: standIn,
-      googleWorkspaceClient: workspacesStandIn,
+      organizationSourceReaders: [readerStandIn],
     }),
     {
       tenant: organizationId,
@@ -246,7 +264,7 @@ export async function builtResources(clock?: TimeProvider): Promise<BoundedConte
     .add(
       loaded().ResourcesContext.create({
         memberships: standIn,
-        googleWorkspaceClient: workspacesStandIn,
+        organizationSourceReaders: [readerStandIn],
       }),
     )
     .build();
@@ -283,6 +301,9 @@ export async function closeResourcesBlackBoxes(): Promise<void> {
   memberships.claimed.clear();
   memberships.claims = 0;
   memberships.failing.clear();
+  outsideSystem.answers.clear();
+  outsideSystem.readWith.length = 0;
+  accesses = 0;
   Time.resetProvider();
 }
 
@@ -320,7 +341,7 @@ function statesOf<Schema extends GenMessage<Message>>(
   });
 }
 
-/** Reads every current state of one projection type through the public client. */
+/** Reads every current state of one entity type through the public client. */
 export async function readAll<Schema extends GenMessage<Message>>(
   scope: BlackBoxScope,
   schema: Schema,

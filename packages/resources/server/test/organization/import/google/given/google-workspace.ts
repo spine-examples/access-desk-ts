@@ -13,17 +13,24 @@
  */
 
 import { create } from "@bufbuild/protobuf";
-import type { BlackBoxScope } from "@spine-event-engine/testing";
-import { PrepareOrganizationImportFromGoogleWorkspaceSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/commands_pb.js";
+import { OrganizationIdSchema } from "@access-desk/identity-model/generated/accessdesk/identity/identifiers_pb.js";
 import {
   GoogleWorkspace_GroupMember_Role,
   GoogleWorkspace_GroupMember_Type,
   GoogleWorkspace_SharedDriveMember_Role,
   GoogleWorkspace_SharedDriveMember_Type,
+  GoogleWorkspaceAccessSchema,
   GoogleWorkspaceSchema,
   type GoogleWorkspace,
+  type GoogleWorkspaceAccess,
 } from "@access-desk/resources-model/generated/accessdesk/resources/google_workspace_pb.js";
-import type { ImportedOrganization } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
+import type {
+  ImportedOrganization,
+  OrganizationSourceReadingFailure,
+} from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
+import type { GoogleWorkspaceClient } from "../../../../../src/organization/import/google/google-workspace-client.js";
+import { GoogleWorkspaceTranslation } from "../../../../../src/organization/import/google/google-workspace-translation.js";
+import { OrganizationSourceReadingError } from "../../../../../src/organization/import/organization-source-reader.js";
 import { organizationId } from "../../../../given/resources-context.js";
 
 /**
@@ -142,6 +149,14 @@ export function googleWorkspace(): GoogleWorkspace {
   });
 }
 
+/** Builds the people and resources the Workspace of `example.com` is translated into for the tenant organization. */
+export function translatedGoogleWorkspace(): ImportedOrganization {
+  return GoogleWorkspaceTranslation.organization(
+    googleWorkspace(),
+    create(OrganizationIdSchema, { value: organizationId }),
+  );
+}
+
 /** Builds a Workspace of one super admin and the groups, each by its address and name. */
 export function workspaceOfGroups(groups: readonly (readonly [string, string])[]): GoogleWorkspace {
   return create(GoogleWorkspaceSchema, {
@@ -157,18 +172,25 @@ export function managersOf(organization: ImportedOrganization, name: string): st
     ?.manager.map((manager) => manager.value);
 }
 
-/** Posts `PrepareOrganizationImportFromGoogleWorkspace` for the tenant organization. */
-export function prepareFromGoogleWorkspace(
-  scope: BlackBoxScope,
-  preparedBy: string,
-  accessToken: string,
-) {
-  return scope.post(
-    PrepareOrganizationImportFromGoogleWorkspaceSchema,
-    create(PrepareOrganizationImportFromGoogleWorkspaceSchema, {
-      id: { value: organizationId },
-      preparedBy: { uuid: preparedBy },
-      accessToken,
-    }),
-  );
+/** Builds the access an organization administrator granted at Google. */
+export function googleWorkspaceAccess(accessToken: string): GoogleWorkspaceAccess {
+  return create(GoogleWorkspaceAccessSchema, { accessToken });
+}
+
+/**
+ * Creates a client of Google Workspace standing in for Google, which answers
+ * a Workspace or fails for a reason, and keeps the access tokens it read with.
+ */
+export function googleWorkspaceClientAnswering(
+  answer: GoogleWorkspace | OrganizationSourceReadingFailure,
+  readWith: string[],
+): GoogleWorkspaceClient {
+  return {
+    read: (accessToken) => {
+      readWith.push(accessToken);
+      return typeof answer === "number"
+        ? Promise.reject(new OrganizationSourceReadingError(answer))
+        : Promise.resolve(answer);
+    },
+  };
 }

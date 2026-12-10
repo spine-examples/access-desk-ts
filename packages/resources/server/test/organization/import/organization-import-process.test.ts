@@ -13,16 +13,18 @@
  */
 
 import { create } from "@bufbuild/protobuf";
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { EventRecording } from "@access-desk/testing/event-recording";
 import { OrganizationRole } from "@access-desk/identity-model/generated/accessdesk/identity/values_pb.js";
 import { ConfirmOrganizationImportSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/commands_pb.js";
 import { MemberRegisteredSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/member_registration_events_pb.js";
 import { ResourceRegisteredSchema } from "@access-desk/resources-model/generated/accessdesk/resources/resource/resource_registration_events_pb.js";
 import {
-  GoogleWorkspaceReadSchema,
+  OrganizationSourceReadSchema,
   OrganizationImportConfirmedSchema,
   OrganizationImportedSchema,
+  OrganizationImportPreparationFailedSchema,
+  OrganizationImportPreparationStartedSchema,
   OrganizationImportPreparedSchema,
   OrganizationMemberImportedSchema,
   OrganizationMembersImportCompletedSchema,
@@ -32,41 +34,43 @@ import {
   OrganizationResourcesImportCompletedSchema,
 } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/events_pb.js";
 import {
-  OrganizationReadingFromGoogleWorkspaceFailedSchema,
   OrganizationAlreadyImportedSchema,
   OrganizationImportNotPreparedSchema,
 } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/rejections_pb.js";
-import { GoogleWorkspaceReadingFailure } from "@access-desk/resources-model/generated/accessdesk/resources/google_workspace_pb.js";
 import {
   ImportedOrganization_ResourceTypeSchema,
+  OrganizationSourceReadingFailure,
+  ImportItemStatus,
   MemberImportFailure,
   ResourceImportFailure,
-  ImportService,
   Sensitivity,
 } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 
 import {
   actor,
   closeResourcesBlackBoxes,
-  googleWorkspaceClient,
   loadResourcesContext,
   organizationId,
   memberships,
+  outsideSystem,
   resourcesBlackBox,
+  sourceAnswering,
   testActorContext,
 } from "../../given/resources-context.js";
 import { awaitCatalogItem, registerAndAwaitResource } from "../../resource/given/resource.js";
-import { googleWorkspace, prepareFromGoogleWorkspace } from "./google/given/google-workspace.js";
 import { registerMember } from "../given/member-registration.js";
 import { createOrganization } from "../given/organization.js";
 import {
+  awaitImport,
   importedMember,
   importedResource,
   importedOrganization,
   confirmImport,
   groupType,
   importOrganization,
+  prepareAndAwaitImport,
   prepareImport,
+  prepareImportWith,
 } from "./given/organization-import.js";
 
 const { expectRejection, recordEvents } = EventRecording.of(testActorContext);
@@ -78,134 +82,34 @@ afterEach(closeResourcesBlackBoxes);
 const olivia = "olivia@acme.example";
 
 describe("OrganizationImportProcessManager should", () => {
-  describe("handle 'PrepareOrganizationImportFromGoogleWorkspace', and", () => {
-    beforeEach(() => {
-      googleWorkspaceClient.answer = googleWorkspace();
-      googleWorkspaceClient.readWith.length = 0;
-    });
-
-    it("emit 'GoogleWorkspaceRead' with what Google gives, read with the access granted", async () => {
-      const box = await resourcesBlackBox();
-      const scope = box.onBehalfOf(actor);
-      await createOrganization(scope);
-      const read = await recordEvents(scope, GoogleWorkspaceReadSchema);
-
-      expect((await prepareFromGoogleWorkspace(scope, "person-olivia", "google-access")).kind).toBe(
-        "ok",
-      );
-
-      const event = await read.waitFor(box);
-      expect(googleWorkspaceClient.readWith).toEqual(["google-access"]);
-      expect(event.preparedBy?.uuid).toBe("person-olivia");
-      expect(event.workspace).toEqual(googleWorkspace());
-      expect(
-        JSON.stringify(event, (_key, value: unknown) =>
-          typeof value === "bigint" ? value.toString() : value,
-        ),
-      ).not.toContain("google-access");
-      await read.cancel();
-    });
-
-    it("translate the Workspace it read, and emit 'OrganizationImportPrepared' with its people and resources", async () => {
-      const box = await resourcesBlackBox();
-      const scope = box.onBehalfOf(actor);
-      await createOrganization(scope);
-      const prepared = await recordEvents(scope, OrganizationImportPreparedSchema);
-
-      await prepareFromGoogleWorkspace(scope, "person-olivia", "google-access");
-
-      const event = await prepared.waitFor(box);
-      expect(event.preparedBy?.uuid).toBe("person-olivia");
-      expect(event.whenPrepared).toBeDefined();
-      expect(event.organization?.source).toMatchObject({
-        service: ImportService.GOOGLE_WORKSPACE,
-        name: "example.com",
-      });
-      expect(event.organization?.resource.map((resource) => resource.name)).toContain(
-        "Finance reports (shared drive)",
-      );
-      await prepared.cancel();
-    });
-
-    it("reject a Workspace Google does not let read with 'OrganizationReadingFromGoogleWorkspaceFailed', keeping what was prepared before", async () => {
-      const box = await resourcesBlackBox();
-      const scope = box.onBehalfOf(actor);
-      await createOrganization(scope);
-      const prepared = await recordEvents(scope, OrganizationImportPreparedSchema);
-      await prepareFromGoogleWorkspace(scope, "person-olivia", "first-access");
-      const { organization } = await prepared.waitFor(box);
-      await prepared.cancel();
-      googleWorkspaceClient.answer = GoogleWorkspaceReadingFailure.NOT_PERMITTED;
-
-      const rejection = await expectRejection(
-        box,
-        scope,
-        OrganizationReadingFromGoogleWorkspaceFailedSchema,
-        () => prepareFromGoogleWorkspace(scope, "person-olivia", "second-access"),
-      );
-
-      expect(rejection.reason).toBe(GoogleWorkspaceReadingFailure.NOT_PERMITTED);
-      const confirmed = await recordEvents(scope, OrganizationImportConfirmedSchema);
-      const choices = {
-        members: organization?.member.map((member) => member.emailAddress?.value ?? "") ?? [],
-        resources: organization?.resource.map((resource) => resource.id?.uuid ?? "") ?? [],
-      };
-      expect((await confirmImport(scope, "person-olivia", choices)).kind).toBe("ok");
-      await confirmed.waitFor(box);
-      await confirmed.cancel();
-    });
-
-    it("reject preparing once the import was confirmed with 'OrganizationAlreadyImported', reading nothing", async () => {
-      const box = await resourcesBlackBox();
-      const scope = box.onBehalfOf(actor);
-      await createOrganization(scope);
-      expect(
-        (
-          await importOrganization(
-            scope,
-            "person-olivia",
-            [importedMember("noah@acme.example")],
-            [importedResource("vpn", "VPN")],
-          )
-        ).kind,
-      ).toBe("ok");
-
-      await expectRejection(box, scope, OrganizationAlreadyImportedSchema, () =>
-        prepareFromGoogleWorkspace(scope, "person-olivia", "late-access"),
-      );
-      expect(googleWorkspaceClient.readWith).toEqual([]);
-    });
-  });
-
   describe("handle 'PrepareOrganizationImport', and", () => {
-    it("emit 'OrganizationImportPrepared' with the people and resources", async () => {
+    it("emit 'OrganizationImportPreparationStarted' with the outside system and the access to it", async () => {
       const box = await resourcesBlackBox();
       const scope = box.onBehalfOf(actor);
       await createOrganization(scope);
-      const prepared = await recordEvents(scope, OrganizationImportPreparedSchema);
-      const organization = importedOrganization(
-        [importedMember("noah@acme.example")],
-        [importedResource("payroll", "Payroll")],
+      const started = await recordEvents(scope, OrganizationImportPreparationStartedSchema);
+      const source = sourceAnswering(importedOrganization([importedMember("noah@acme.example")]));
+
+      expect((await prepareImportWith(scope, "person-olivia", source)).kind).toBe("ok");
+
+      expect(await started.waitFor(box)).toEqual(
+        create(OrganizationImportPreparationStartedSchema, {
+          id: { value: organizationId },
+          source,
+          preparedBy: { uuid: "person-olivia" },
+        }),
       );
-
-      expect((await prepareImport(scope, "person-olivia", organization)).kind).toBe("ok");
-
-      expect(await prepared.waitFor(box)).toMatchObject({
-        id: { value: organizationId },
-        preparedBy: { uuid: "person-olivia" },
-        organization,
-        whenPrepared: { seconds: expect.any(BigInt) as bigint },
-      });
-      await prepared.cancel();
+      await started.cancel();
     });
 
-    it("reject a preparation that arrives once the import was confirmed with 'OrganizationAlreadyImported'", async () => {
+    it("reject a preparation that arrives once the import was confirmed with 'OrganizationAlreadyImported', reading nothing", async () => {
       const box = await resourcesBlackBox();
       const scope = box.onBehalfOf(actor);
       await createOrganization(scope);
       expect(
         (
           await importOrganization(
+            box,
             scope,
             "person-olivia",
             [importedMember("noah@acme.example")],
@@ -213,6 +117,7 @@ describe("OrganizationImportProcessManager should", () => {
           )
         ).kind,
       ).toBe("ok");
+      const readBefore = [...outsideSystem.readWith];
 
       await expectRejection(box, scope, OrganizationAlreadyImportedSchema, () =>
         prepareImport(
@@ -224,6 +129,157 @@ describe("OrganizationImportProcessManager should", () => {
           ),
         ),
       );
+
+      expect(outsideSystem.readWith).toEqual(readBefore);
+    });
+  });
+
+  describe("react on 'OrganizationImportPreparationStarted', and", () => {
+    it("read the organization from the outside system with the access", async () => {
+      const box = await resourcesBlackBox();
+      const scope = box.onBehalfOf(actor);
+      await createOrganization(scope);
+      const read = await recordEvents(scope, OrganizationSourceReadSchema);
+      const organization = importedOrganization([importedMember("noah@acme.example")]);
+
+      await prepareImport(scope, "person-olivia", organization);
+
+      expect(await read.waitFor(box)).toEqual(
+        create(OrganizationSourceReadSchema, {
+          id: { value: organizationId },
+          organization,
+          preparedBy: { uuid: "person-olivia" },
+        }),
+      );
+      expect(outsideSystem.readWith).toEqual(["access-1"]);
+      await read.cancel();
+    });
+  });
+
+  describe("react on 'OrganizationSourceRead', and", () => {
+    it("emit 'OrganizationImportPrepared' with the people and resources read", async () => {
+      const box = await resourcesBlackBox();
+      const scope = box.onBehalfOf(actor);
+      await createOrganization(scope);
+      const prepared = await recordEvents(scope, OrganizationImportPreparedSchema);
+      const organization = importedOrganization(
+        [importedMember("noah@acme.example")],
+        [importedResource("payroll", "Payroll")],
+      );
+
+      await prepareImport(scope, "person-olivia", organization);
+
+      expect(await prepared.waitFor(box)).toMatchObject({
+        id: { value: organizationId },
+        preparedBy: { uuid: "person-olivia" },
+        organization,
+        whenPrepared: { seconds: expect.any(BigInt) as bigint },
+      });
+      await prepared.cancel();
+    });
+
+    it("keep the people and resources to look over, and the time they were prepared, replacing those prepared before", async () => {
+      const box = await resourcesBlackBox();
+      const scope = box.onBehalfOf(actor);
+      await createOrganization(scope);
+      await prepareAndAwaitImport(
+        box,
+        scope,
+        "person-olivia",
+        importedOrganization([importedMember("noah@acme.example")]),
+      );
+
+      const prepared = await prepareAndAwaitImport(
+        box,
+        scope,
+        "person-olivia",
+        importedOrganization(
+          [importedMember("maya@acme.example")],
+          [importedResource("vpn", "VPN")],
+        ),
+      );
+
+      expect(prepared).toMatchObject({
+        preparedBy: { uuid: "person-olivia" },
+        whenPrepared: { seconds: expect.any(BigInt) as bigint },
+      });
+      expect(prepared.organization?.member.map((member) => member.emailAddress?.value)).toEqual([
+        "maya@acme.example",
+      ]);
+      expect(prepared.organization?.resource.map((resource) => resource.name)).toEqual(["VPN"]);
+      expect(prepared.confirmedBy).toBeUndefined();
+    });
+
+    it("change nothing once the import was confirmed", async () => {
+      const box = await resourcesBlackBox();
+      const scope = box.onBehalfOf(actor);
+      await createOrganization(scope);
+      await importOrganization(
+        box,
+        scope,
+        "person-olivia",
+        [importedMember("noah@acme.example")],
+        [importedResource("vpn", "VPN")],
+      );
+      const prepared = await recordEvents(scope, OrganizationImportPreparedSchema);
+
+      await scope.postEvent(
+        OrganizationSourceReadSchema,
+        create(OrganizationSourceReadSchema, {
+          id: { value: organizationId },
+          organization: importedOrganization([importedMember("liam@acme.example")]),
+          preparedBy: { uuid: "person-olivia" },
+        }),
+      );
+
+      // The import handles what it receives in order, so the rejection comes
+      // after the reading that ended late.
+      await expectRejection(box, scope, OrganizationAlreadyImportedSchema, () =>
+        confirmImport(scope, "person-olivia", {
+          members: ["noah@acme.example"],
+          resources: ["vpn"],
+        }),
+      );
+      expect(prepared.received).toEqual([]);
+      const held = await awaitImport(box, scope, (state) => state.confirmedBy !== undefined);
+      expect(held.organization?.member.map((member) => member.emailAddress?.value)).toEqual([
+        "noah@acme.example",
+      ]);
+      await prepared.cancel();
+    });
+  });
+
+  describe("react on 'OrganizationSourceReadingFailed', and", () => {
+    it("emit 'OrganizationImportPreparationFailed' with the reason, keeping what was prepared before", async () => {
+      const box = await resourcesBlackBox();
+      const scope = box.onBehalfOf(actor);
+      await createOrganization(scope);
+      await prepareAndAwaitImport(
+        box,
+        scope,
+        "person-olivia",
+        importedOrganization([importedMember("noah@acme.example")]),
+      );
+      const failed = await recordEvents(scope, OrganizationImportPreparationFailedSchema);
+
+      await prepareImportWith(
+        scope,
+        "person-olivia",
+        sourceAnswering(OrganizationSourceReadingFailure.AUTHORIZATION_ENDED),
+      );
+
+      expect(await failed.waitFor(box)).toEqual(
+        create(OrganizationImportPreparationFailedSchema, {
+          id: { value: organizationId },
+          reason: OrganizationSourceReadingFailure.AUTHORIZATION_ENDED,
+          preparedBy: { uuid: "person-olivia" },
+        }),
+      );
+      await failed.cancel();
+      const held = await awaitImport(box, scope, (state) => state.organization !== undefined);
+      expect(held.organization?.member.map((member) => member.emailAddress?.value)).toEqual([
+        "noah@acme.example",
+      ]);
     });
   });
 
@@ -232,7 +288,8 @@ describe("OrganizationImportProcessManager should", () => {
       const box = await resourcesBlackBox();
       const scope = box.onBehalfOf(actor);
       await createOrganization(scope);
-      await prepareImport(
+      await prepareAndAwaitImport(
+        box,
         scope,
         "person-olivia",
         importedOrganization(
@@ -284,7 +341,8 @@ describe("OrganizationImportProcessManager should", () => {
       const scope = box.onBehalfOf(actor);
       await createOrganization(scope);
       const confirmed = await recordEvents(scope, OrganizationImportConfirmedSchema);
-      await prepareImport(
+      await prepareAndAwaitImport(
+        box,
         scope,
         "person-olivia",
         importedOrganization(
@@ -322,7 +380,8 @@ describe("OrganizationImportProcessManager should", () => {
       const scope = box.onBehalfOf(actor);
       await createOrganization(scope);
       const confirmed = await recordEvents(scope, OrganizationImportConfirmedSchema);
-      await prepareImport(
+      await prepareAndAwaitImport(
+        box,
         scope,
         "person-olivia",
         importedOrganization(
@@ -347,7 +406,8 @@ describe("OrganizationImportProcessManager should", () => {
       const scope = box.onBehalfOf(actor);
       await createOrganization(scope);
       const confirmed = await recordEvents(scope, OrganizationImportConfirmedSchema);
-      await prepareImport(
+      await prepareAndAwaitImport(
+        box,
         scope,
         "person-olivia",
         importedOrganization(
@@ -355,7 +415,8 @@ describe("OrganizationImportProcessManager should", () => {
           [importedResource("payroll", "Payroll")],
         ),
       );
-      await prepareImport(
+      await prepareAndAwaitImport(
+        box,
         scope,
         "person-olivia",
         importedOrganization(
@@ -380,7 +441,8 @@ describe("OrganizationImportProcessManager should", () => {
       const scope = box.onBehalfOf(actor);
       await createOrganization(scope);
       const confirmed = await recordEvents(scope, OrganizationImportConfirmedSchema);
-      await prepareImport(
+      await prepareAndAwaitImport(
+        box,
         scope,
         "person-olivia",
         importedOrganization(
@@ -433,7 +495,8 @@ describe("OrganizationImportProcessManager should", () => {
       const confirmed = await recordEvents(scope, OrganizationImportConfirmedSchema);
       const vpn = importedResource("vpn", "VPN");
       vpn.description = " ";
-      await prepareImport(
+      await prepareAndAwaitImport(
+        box,
         scope,
         "person-olivia",
         importedOrganization([importedMember("noah@acme.example")], [vpn]),
@@ -452,7 +515,8 @@ describe("OrganizationImportProcessManager should", () => {
       const box = await resourcesBlackBox();
       const scope = box.onBehalfOf(actor);
       await createOrganization(scope);
-      await prepareImport(
+      await prepareAndAwaitImport(
+        box,
         scope,
         "person-olivia",
         importedOrganization(
@@ -478,7 +542,8 @@ describe("OrganizationImportProcessManager should", () => {
       const box = await resourcesBlackBox();
       const scope = box.onBehalfOf(actor);
       await createOrganization(scope);
-      await prepareImport(
+      await prepareAndAwaitImport(
+        box,
         scope,
         "person-olivia",
         importedOrganization(
@@ -504,7 +569,8 @@ describe("OrganizationImportProcessManager should", () => {
       const box = await resourcesBlackBox();
       const scope = box.onBehalfOf(actor);
       await createOrganization(scope);
-      await prepareImport(
+      await prepareAndAwaitImport(
+        box,
         scope,
         "person-olivia",
         importedOrganization(
@@ -557,6 +623,7 @@ describe("OrganizationImportProcessManager should", () => {
       expect(
         (
           await importOrganization(
+            box,
             scope,
             "person-olivia",
             [importedMember("noah@acme.example")],
@@ -582,6 +649,7 @@ describe("OrganizationImportProcessManager should", () => {
       const registered = await recordEvents(scope, MemberRegisteredSchema);
 
       await importOrganization(
+        box,
         scope,
         "person-olivia",
         [
@@ -615,6 +683,7 @@ describe("OrganizationImportProcessManager should", () => {
       const registered = await recordEvents(scope, MemberRegisteredSchema);
       const done = await recordEvents(scope, OrganizationImportedSchema);
       await importOrganization(
+        box,
         scope,
         "person-olivia",
         [importedMember("noah@acme.example")],
@@ -647,6 +716,7 @@ describe("OrganizationImportProcessManager should", () => {
       const memberImported = await recordEvents(scope, OrganizationMemberImportedSchema);
 
       await importOrganization(
+        box,
         scope,
         "person-olivia",
         [importedMember("noah@acme.example")],
@@ -671,6 +741,7 @@ describe("OrganizationImportProcessManager should", () => {
       const imported = await recordEvents(scope, OrganizationImportedSchema);
 
       await importOrganization(
+        box,
         scope,
         "person-olivia",
         [importedMember("noah@acme.example"), importedMember("maya@acme.example")],
@@ -699,6 +770,7 @@ describe("OrganizationImportProcessManager should", () => {
       const imported = await recordEvents(scope, OrganizationImportedSchema);
 
       await importOrganization(
+        box,
         scope,
         memberships.personOf(olivia),
         [importedMember(olivia, OrganizationRole.ADMINISTRATOR)],
@@ -727,6 +799,7 @@ describe("OrganizationImportProcessManager should", () => {
       const notImported = await recordEvents(scope, OrganizationMemberNotImportedSchema);
 
       await importOrganization(
+        box,
         scope,
         "person-olivia",
         [importedMember("noah@globex.example")],
@@ -746,6 +819,29 @@ describe("OrganizationImportProcessManager should", () => {
       );
       await notImported.cancel();
     });
+
+    it("keep a person of another organization as not imported, with the reason", async () => {
+      const box = await resourcesBlackBox();
+      const scope = box.onBehalfOf(actor);
+      await createOrganization(scope);
+      memberships.belongTo("noah@globex.example", "globex");
+
+      await importOrganization(
+        box,
+        scope,
+        "person-olivia",
+        [importedMember("noah@globex.example")],
+        [importedResource("vpn", "VPN")],
+      );
+
+      expect((await awaitImport(box, scope)).member).toMatchObject([
+        {
+          emailAddress: { value: "noah@globex.example" },
+          status: ImportItemStatus.NOT_IMPORTED,
+          reason: MemberImportFailure.MEMBER_OF_OTHER_ORGANIZATION,
+        },
+      ]);
+    });
   });
 
   describe("react on 'ResourceRegistered', and", () => {
@@ -756,6 +852,7 @@ describe("OrganizationImportProcessManager should", () => {
       const registered = await recordEvents(scope, ResourceRegisteredSchema);
       const done = await recordEvents(scope, OrganizationImportedSchema);
       await importOrganization(
+        box,
         scope,
         "person-olivia",
         [importedMember("noah@acme.example")],
@@ -788,6 +885,7 @@ describe("OrganizationImportProcessManager should", () => {
       const resourceImported = await recordEvents(scope, OrganizationResourceImportedSchema);
 
       await importOrganization(
+        box,
         scope,
         "person-olivia",
         [importedMember("noah@acme.example")],
@@ -815,6 +913,7 @@ describe("OrganizationImportProcessManager should", () => {
       const resourceImported = await recordEvents(scope, OrganizationResourceImportedSchema);
 
       await importOrganization(
+        box,
         scope,
         "person-olivia",
         [importedMember("noah@acme.example")],
@@ -854,6 +953,7 @@ describe("OrganizationImportProcessManager should", () => {
       const completed = await recordEvents(scope, OrganizationResourcesImportCompletedSchema);
       const done = await recordEvents(scope, OrganizationImportedSchema);
       await importOrganization(
+        box,
         scope,
         "person-olivia",
         [importedMember("noah@acme.example")],
@@ -890,6 +990,7 @@ describe("OrganizationImportProcessManager should", () => {
       const notImported = await recordEvents(scope, OrganizationResourceNotImportedSchema);
 
       await importOrganization(
+        box,
         scope,
         "person-olivia",
         [importedMember("noah@acme.example")],
@@ -907,6 +1008,29 @@ describe("OrganizationImportProcessManager should", () => {
       await notImported.cancel();
     });
 
+    it("keep a resource whose name is taken as not imported, with the reason", async () => {
+      const box = await resourcesBlackBox();
+      const scope = box.onBehalfOf(actor);
+      await createOrganization(scope);
+      await registerAndAwaitResource(box, scope, "ledger", { name: "Payroll" });
+
+      await importOrganization(
+        box,
+        scope,
+        "person-olivia",
+        [importedMember("noah@acme.example")],
+        [importedResource("payroll", "payroll")],
+      );
+
+      expect((await awaitImport(box, scope)).resource).toMatchObject([
+        {
+          id: { uuid: "payroll" },
+          status: ImportItemStatus.NOT_IMPORTED,
+          reason: ResourceImportFailure.RESOURCE_NAME_ALREADY_USED,
+        },
+      ]);
+    });
+
     it("count a resource that exists already as imported", async () => {
       const box = await resourcesBlackBox();
       const scope = box.onBehalfOf(actor);
@@ -916,6 +1040,7 @@ describe("OrganizationImportProcessManager should", () => {
       const imported = await recordEvents(scope, OrganizationImportedSchema);
 
       await importOrganization(
+        box,
         scope,
         "person-olivia",
         [importedMember("noah@acme.example")],

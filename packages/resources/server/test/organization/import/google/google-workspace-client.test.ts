@@ -19,9 +19,9 @@ import {
   GoogleWorkspace_GroupMember_Type,
   GoogleWorkspace_SharedDriveMember_Role,
   GoogleWorkspace_SharedDriveMember_Type,
-  GoogleWorkspaceReadingFailure,
   GoogleWorkspaceSchema,
 } from "@access-desk/resources-model/generated/accessdesk/resources/google_workspace_pb.js";
+import { OrganizationSourceReadingFailure } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 
 import { RemoteGoogleWorkspaceClient } from "../../../../src/organization/import/google/google-workspace-client.js";
 import { FakeGoogle, workspaceOfExample } from "./given/google.js";
@@ -154,7 +154,7 @@ describe("The Google Workspaces, read through Google's APIs, should", () => {
     google.refuse("https://admin.googleapis.com/admin/directory/v1/users", 403);
 
     await expect(reader().read(ACCESS)).rejects.toMatchObject({
-      reason: GoogleWorkspaceReadingFailure.NOT_PERMITTED,
+      reason: OrganizationSourceReadingFailure.NOT_PERMITTED,
     });
   });
 
@@ -162,7 +162,7 @@ describe("The Google Workspaces, read through Google's APIs, should", () => {
     google.refuse("https://www.googleapis.com/drive/v3/drives", 403);
 
     await expect(reader().read(ACCESS)).rejects.toMatchObject({
-      reason: GoogleWorkspaceReadingFailure.NOT_PERMITTED,
+      reason: OrganizationSourceReadingFailure.NOT_PERMITTED,
     });
   });
 
@@ -170,11 +170,11 @@ describe("The Google Workspaces, read through Google's APIs, should", () => {
     google.refuse("https://admin.googleapis.com/admin/directory/v1/groups", 401);
 
     await expect(reader().read(ACCESS)).rejects.toMatchObject({
-      reason: GoogleWorkspaceReadingFailure.AUTHORIZATION_ENDED,
+      reason: OrganizationSourceReadingFailure.AUTHORIZATION_ENDED,
     });
   });
 
-  it("ask again when Google fails to answer, and fail with 'GOOGLE_UNAVAILABLE' when it keeps failing", async () => {
+  it("ask again when Google fails to answer, and fail with 'UNAVAILABLE' when it keeps failing", async () => {
     google.refuse("https://admin.googleapis.com/admin/directory/v1/groups", 503, 1);
 
     expect(await reader().read(ACCESS)).toMatchObject({ group: [{}, {}] });
@@ -182,11 +182,11 @@ describe("The Google Workspaces, read through Google's APIs, should", () => {
     google.refuse("https://admin.googleapis.com/admin/directory/v1/groups", 503);
 
     await expect(reader().read(ACCESS)).rejects.toMatchObject({
-      reason: GoogleWorkspaceReadingFailure.GOOGLE_UNAVAILABLE,
+      reason: OrganizationSourceReadingFailure.UNAVAILABLE,
     });
   });
 
-  it("ask again when Google refuses for being asked too often, and fail with 'GOOGLE_UNAVAILABLE' when it keeps refusing", async () => {
+  it("ask again when Google refuses for being asked too often, and fail with 'UNAVAILABLE' when it keeps refusing", async () => {
     google.limit("https://admin.googleapis.com/admin/directory/v1/groups", 1);
 
     expect(await reader().read(ACCESS)).toMatchObject({ group: [{}, {}] });
@@ -194,7 +194,7 @@ describe("The Google Workspaces, read through Google's APIs, should", () => {
     google.limit("https://admin.googleapis.com/admin/directory/v1/groups");
 
     await expect(reader().read(ACCESS)).rejects.toMatchObject({
-      reason: GoogleWorkspaceReadingFailure.GOOGLE_UNAVAILABLE,
+      reason: OrganizationSourceReadingFailure.UNAVAILABLE,
     });
   });
 
@@ -202,7 +202,7 @@ describe("The Google Workspaces, read through Google's APIs, should", () => {
     google.delay("https://admin.googleapis.com/admin/directory/v1/groups", 2_000);
 
     await expect(reader(200).read(ACCESS)).rejects.toMatchObject({
-      reason: GoogleWorkspaceReadingFailure.TOO_LONG,
+      reason: OrganizationSourceReadingFailure.TOO_LONG,
     });
   });
 
@@ -210,14 +210,14 @@ describe("The Google Workspaces, read through Google's APIs, should", () => {
     google.refuse("https://admin.googleapis.com/admin/directory/v1/users", 400);
 
     await expect(reader().read(ACCESS)).rejects.toMatchObject({
-      reason: GoogleWorkspaceReadingFailure.UNEXPECTED_ANSWER,
+      reason: OrganizationSourceReadingFailure.UNEXPECTED_ANSWER,
     });
 
     google = new FakeGoogle(workspaceOfExample());
     google.garble("https://admin.googleapis.com/admin/directory/v1/groups");
 
     await expect(reader().read(ACCESS)).rejects.toMatchObject({
-      reason: GoogleWorkspaceReadingFailure.UNEXPECTED_ANSWER,
+      reason: OrganizationSourceReadingFailure.UNEXPECTED_ANSWER,
     });
   });
 
