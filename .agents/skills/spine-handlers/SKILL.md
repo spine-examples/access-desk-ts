@@ -36,7 +36,7 @@ First parameter = trigger signal; return type = what it produces.
    `model/proto/accessdesk/resources/access/request/`).
 3. Register it in the context factory: `.add(EntityClass)` (or
    `.add(EntityClass, { eventRouting })` for exact routing). Re-run the context
-   `server`'s `compose` + `handlers`. `handlers` writes
+   `server`'s `handlers`, which writes
    `generated/spine-bootstrap.ts`, which the context factory imports first; keep
    that import.
 4. Prove it with a `BlackBox` test importing the context from `dist/` (see
@@ -105,7 +105,7 @@ unlikely.
 - **Handler codegen needs the model *built*, not just generated.** `spine-proto
   handlers` resolves handler signatures against the model package's compiled
   types, so run the model package's `build` (`spine-proto generate && tsc -b`),
-  not only `generate`, before `compose`/`handlers` in the server — otherwise it
+  not only `generate`, before `handlers` in the server — otherwise it
   reports `INVALID_SIGNAL_TYPE`/`UNSUPPORTED_RETURN_TYPE` against current code.
 
 - **Business rejections ack `ok`.** Delivery is deferred; a thrown generated

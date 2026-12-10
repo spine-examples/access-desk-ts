@@ -40,7 +40,7 @@ packages/
   identity/    { model, server }      # global / single-tenant
   resources/   { model, server }
   tenants/     { model, server }      # global / single-tenant
-  app/                                # composition root: complete registry, organization setup, gateway
+  app/                                # composition root: the servers, the type catalog, organization setup, gateway
   web/                                # React + Vite browser client: sign-in and reading one's organization
   testing/                            # what the tests of every package share
 ```
@@ -64,11 +64,12 @@ packages/
   `spine-proto handlers` discovers decorated classes only in the package that runs it.
   The factory's module imports the generated `spine-bootstrap.js` first, so the
   context finds its handlers.
-- **`app`** — `@access-desk/app`, `mode: "application"`, composes **all three**
-  context models into the complete application `TypeRegistry`. It runs as three
+- **`app`** — `@access-desk/app`, `mode: "application"`. Its build links each
+  of its programs into `dist/linked/` with `spine-proto build`, together with
+  the catalog of the types of **all three** context models. It runs as three
   servers: `src/server/` is the application server. It hosts the contexts in
-  worker processes behind a coordinator, and prepares the storage of each tenant
-  the Tenants bounded context registers;
+  worker processes behind a coordinator, and provisions each tenant the Tenants
+  bounded context registers;
   `src/delivery/` is the delivery server, which keeps the messages until a
   worker handles them;
   `src/gateway/` is the browser-facing gateway
@@ -102,19 +103,22 @@ Identity bounded context depends on no other context.
 Generation is dependency-first and reproducible from scripts (never hand-edited):
 
 1. `generate:models` — each `model` runs `spine-proto generate` → its `ProtoModule` + `spine-proto-manifest.json`.
-2. `generate:contexts` — each `server` runs `spine-proto compose` (its registry) then `spine-proto handlers`
-   (its handler registry, discovered from that package's `src`).
-3. `generate:app` — `app` runs `spine-proto compose` → the complete `TypeRegistry`.
+2. `generate:contexts` — each `server` runs `spine-proto handlers` (its handler
+   registry, discovered from that package's `src`).
 
-`pnpm run generate` runs all three in order. Generated output lives in each package's
-`generated/` (git-ignored) plus the committed `spine-proto-manifest.json`.
+`pnpm run generate` runs both in order. The build of `app` then runs
+`spine-proto build` for each program, which writes the catalog of every type to
+`application-generated/` and links it into the program. Generated output lives
+in each package's `generated/` and `application-generated/` (git-ignored) plus
+the committed `spine-proto-manifest.json`.
 
 ## Commands (root `package.json`)
 
 - `pnpm install`
 - `pnpm run generate` — the pipeline above.
-- `pnpm run build` — `pnpm -r run build`: each context and `app` generate and
-  then `tsc -b`, and `web` runs `tsc` and `vite build`. `testing` has no build.
+- `pnpm run build` — `pnpm -r run build`: each context generates and then runs
+  `tsc -b`, `app` runs `tsc -b` and links its programs, and `web` runs `tsc`
+  and `vite build`. `testing` has no build.
 - `pnpm run typecheck` — each package's own typecheck.
 - `pnpm run lint` — each package's ESLint, type-aware: `src` and `test` for
   the context servers and `app`, `src` alone for the other packages.
@@ -180,6 +184,11 @@ Generation is dependency-first and reproducible from scripts (never hand-edited)
   `test/**`, and externalizes `dist` (`server.deps.external`) so the handler registry's
   classes keep the same identity as the classes the context registers (otherwise the
   registry lookup fails with "missing metadata").
+- **The tests get the type catalog through a hook.** The compiled packages
+  import no catalog, so `vitest.config.ts` loads
+  `packages/testing/src/application-proto.ts` with `--import`. It points the
+  framework at the catalog the build of `app` writes, for the tests and the
+  worker processes they start. Without it every command fails validation.
 - Pass `BlackBox.from` the context's builder, and `{ storageFactory }`; a
   multitenant one also `{ tenant }`. Assert the immediate
   command ack directly and use `box.eventually(...)` only for async read-side visibility.
