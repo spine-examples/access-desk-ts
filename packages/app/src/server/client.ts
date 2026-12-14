@@ -14,8 +14,13 @@
 
 import { create, type Message, type MessageShape } from "@bufbuild/protobuf";
 import type { GenMessage } from "@bufbuild/protobuf/codegenv2";
+import type { Any } from "@bufbuild/protobuf/wkt";
 import { Http2SessionManager, createGrpcTransport } from "@connectrpc/connect-node";
-import { Client } from "@spine-event-engine/client-node";
+import {
+  Client,
+  type Subscription,
+  type SubscriptionDelivery,
+} from "@spine-event-engine/client-node";
 import type { OrganizationId } from "@access-desk/identity-model/generated/accessdesk/identity/identifiers_pb.js";
 import { AnyPacker, TypeUrls } from "@spine-event-engine/core";
 import {
@@ -61,31 +66,41 @@ export class ServerConnection {
    * Returns the client for one organization, or for what belongs to none.
    *
    * @param organization The organization, or nothing for what belongs to none.
-   * @throws When an organization has an empty UUID, which cannot name a tenant.
+   * @throws Error If an organization's identifier is empty, which cannot name a tenant.
    */
   in(organization?: OrganizationId): ServerClient {
-    if (organization?.uuid === "") {
-      throw new Error("OrganizationId UUID must not be empty.");
+    if (organization?.value === "") {
+      throw new Error("The organization identifier is empty.");
     }
-    const key = organization?.uuid;
+    const key = organization?.value;
     let client = this.#clients.get(key);
     if (client === undefined) {
       client = Client.usingTransport(
         this.#transport(),
-        organization === undefined ? {} : { tenant: organization.uuid },
+        organization === undefined ? {} : { tenant: organization.value },
       );
       this.#clients.set(key, client);
     }
     return client;
   }
 
-  /** Closes the connection, with everything that was open on it. */
+  /**
+   * Closes the connection, with everything that was open on it.
+   *
+   * The connection ends even when the server does not cancel the
+   * subscriptions of its clients, as when it stopped already.
+   *
+   * @throws Error If the server did not cancel the subscriptions.
+   */
   async close(): Promise<void> {
     const clients = [...this.#clients.values()];
     this.#clients.clear();
-    await Promise.all(clients.map((client) => client.close()));
-    this.#open?.sessions.abort();
-    this.#open = undefined;
+    try {
+      await Promise.all(clients.map((client) => client.close()));
+    } finally {
+      this.#open?.sessions.abort();
+      this.#open = undefined;
+    }
   }
 
   #transport() {
@@ -104,8 +119,35 @@ export class ServerConnection {
 /** A client that acts as one person or program. */
 export type ServerRequest = ReturnType<ServerClient["onBehalfOf"]>;
 
-/** How long to wait for a command's effect by default. */
+/** The time to wait for a command's effect by default. */
 export const PATIENCE_MS = 10_000; // 10 seconds.
+
+/** The answer of the application server to a command it did not take. */
+type Refusal = Extract<
+  Awaited<ReturnType<ServerRequest["postAndSubscribe"]>>,
+  { kind: "refused" }
+>["acknowledgement"];
+
+/** A command the application server did not take. */
+export class CommandRefusedError extends Error {
+  /** The answer of the server. */
+  readonly acknowledgement: Refusal;
+
+  /**
+   * @param command The type of the command.
+   * @param acknowledgement The answer of the server.
+   */
+  constructor(command: string, acknowledgement: Refusal) {
+    const message: unknown =
+      acknowledgement.kind === "error"
+        ? (acknowledgement.error as { message?: unknown }).message
+        : undefined;
+    const reason = typeof message === "string" && message !== "" ? message : acknowledgement.kind;
+    super(`The application server did not take ${command}: ${reason}.`);
+    this.name = "CommandRefusedError";
+    this.acknowledgement = acknowledgement;
+  }
+}
 
 /** A command, and the read model that shows what it changed. */
 export interface AwaitedView<
@@ -127,7 +169,7 @@ export interface AwaitedView<
   /**
    * Picks out what the read model shows once the command has had its effect.
    *
-   * @returns What it shows, or `undefined` while it does not show it yet.
+   * @returns The part that shows the effect, or `undefined` while it does not show it yet.
    */
   readonly shows: (view: MessageShape<View>) => Shown | undefined;
 }
@@ -165,6 +207,7 @@ export const ServerRequests = {
    * @param schema The kind of read model.
    * @param idSchema The kind of its identifier.
    * @param id The identifier.
+   * @param signal Ends the reading when aborted.
    * @returns The read model, or `undefined` when there is none under that identifier.
    */
   async readById<Schema extends GenMessage<Message>, IdSchema extends GenMessage<Message>>(
@@ -172,6 +215,7 @@ export const ServerRequests = {
     schema: Schema,
     idSchema: IdSchema,
     id: MessageShape<IdSchema>,
+    signal?: AbortSignal,
   ): Promise<MessageShape<Schema> | undefined> {
     const type = TypeUrls.derive(schema);
     const response = await request.send(
@@ -179,6 +223,7 @@ export const ServerRequests = {
         id: create(QueryIdSchema, { value: `read-${type}-${crypto.randomUUID()}` }),
         target: Targets.byId(schema, idSchema, id),
       }),
+      signal === undefined ? undefined : { abortOn: signal },
     );
     const state = response.message[0]?.state;
     return state === undefined ? undefined : AnyPacker.tryUnpack(state, schema);
@@ -198,9 +243,10 @@ export const ServerRequests = {
    *
    * @param request The client that posts the command.
    * @param awaited The command, and the read model that shows its effect.
-   * @param patienceMs How long to wait for the update. Ten seconds by default.
-   * @returns What the read model shows, or `undefined` if the command was not
-   *   accepted or the read model did not show its effect in time.
+   * @param patienceMs The time to wait for the update. Ten seconds by default.
+   * @returns The effect the read model shows, or `undefined` if the command was not
+   *   accepted, the read model did not show its effect in time, or the
+   *   subscription ended before it did.
    */
   async postAndAwaitView<
     Command extends GenMessage<Message>,
@@ -212,63 +258,152 @@ export const ServerRequests = {
     awaited: AwaitedView<Command, View, IdSchema, Shown>,
     patienceMs: number = PATIENCE_MS,
   ): Promise<Shown | undefined> {
-    const target = Targets.byId(awaited.view, awaited.idSchema, awaited.id);
-    const type = TypeUrls.derive(awaited.view);
-    const watching = await request.createSubscription(
+    const shown = Promise.withResolvers<Shown | undefined>();
+    const timer = setTimeout(() => {
+      shown.resolve(undefined);
+    }, patienceMs);
+    let subscription: Subscription | undefined;
+    const subscribed = { ended: false };
+    try {
+      subscription = await ServerRequests.subscribeTo(
+        request,
+        awaited.view,
+        awaited.idSchema,
+        awaited.id,
+        (view) => {
+          const effect = awaited.shows(view);
+          if (effect !== undefined) {
+            shown.resolve(effect);
+          }
+        },
+        undefined,
+        () => {
+          subscribed.ended = true;
+          shown.resolve(undefined);
+        },
+      );
+      const given = await request.post(awaited.command, awaited.message);
+      return given.kind === "ok" ? await shown.promise : undefined;
+    } finally {
+      clearTimeout(timer);
+      if (!subscribed.ended) {
+        await subscription?.cancel();
+      }
+    }
+  },
+
+  /**
+   * Subscribes to the state of one entity, such as a projection, by its ID.
+   *
+   * The subscription brings the state each time it changes, from the moment
+   * the subscription is active. What the entity held before is read with
+   * `readById`.
+   *
+   * @param request The client that subscribes.
+   * @param schema The type of the entity state.
+   * @param idSchema The type of the entity ID.
+   * @param id The entity ID.
+   * @param observe Takes each state the subscription brings.
+   * @param signal Ends the activation of the subscription when aborted.
+   * @param ended Learns that the subscription brings no more states, as it was
+   *   canceled or the server ended it, or as `observe` failed.
+   * @returns The active subscription, which the caller cancels.
+   */
+  async subscribeTo<Schema extends GenMessage<Message>, IdSchema extends GenMessage<Message>>(
+    request: ServerRequest,
+    schema: Schema,
+    idSchema: IdSchema,
+    id: MessageShape<IdSchema>,
+    observe: (state: MessageShape<Schema>) => void,
+    signal?: AbortSignal,
+    ended?: () => void,
+  ): Promise<Subscription> {
+    const target = Targets.byId(schema, idSchema, id);
+    const type = TypeUrls.derive(schema);
+    const subscription = await request.createSubscription(
       create(TopicSchema, {
-        id: create(TopicIdSchema, { value: `awaited-${type}-${crypto.randomUUID()}` }),
-        target,
+        id: create(TopicIdSchema, { value: `subscribed-${type}-${crypto.randomUUID()}` }),
+        target: [target],
       }),
       {
         kind: "entity",
-        authoritativeQuery: () =>
+        queryOnReconnect: () =>
           create(QuerySchema, {
-            id: create(QueryIdSchema, { value: `awaited-${type}-${crypto.randomUUID()}` }),
+            id: create(QueryIdSchema, { value: `subscribed-${type}-${crypto.randomUUID()}` }),
             target,
           }),
       },
     );
-    const shownBy = (state: Parameters<typeof AnyPacker.tryUnpack>[0] | undefined) => {
-      const view = state === undefined ? undefined : AnyPacker.tryUnpack(state, awaited.view);
-      return view === undefined ? undefined : awaited.shows(view);
-    };
-    const shown = (async (): Promise<Shown | undefined> => {
-      for await (const delivery of watching.updates) {
-        const states =
-          delivery.kind === "resynchronization"
-            ? delivery.response.message.map(({ state }) => state)
-            : delivery.update.update.case === "entityUpdates"
-              ? delivery.update.update.value.update.map(({ kind }) =>
-                  kind.case === "state" ? kind.value : undefined,
-                )
-              : [];
-        for (const state of states) {
-          const result = shownBy(state);
-          if (result !== undefined) {
-            return result;
+    void (async () => {
+      try {
+        for await (const delivery of subscription.updates) {
+          for (const state of statesOf(delivery)) {
+            const unpacked = state === undefined ? undefined : AnyPacker.tryUnpack(state, schema);
+            if (unpacked !== undefined) {
+              observe(unpacked);
+            }
+          }
+        }
+      } finally {
+        ended?.();
+      }
+    })().catch(() => {
+      // The subscription ends with its updates.
+    });
+    try {
+      await subscription.activate(signal === undefined ? undefined : { abortOn: signal });
+    } catch (error) {
+      await subscription.cancel();
+      throw error;
+    }
+    return subscription;
+  },
+
+  /**
+   * Posts a command, and subscribes to the events and rejections its handler emits.
+   *
+   * The subscription brings only what the handler emits for the command, not
+   * what other entities emit later in reaction. Such later steps show in an
+   * entity the caller subscribes to with `subscribeTo`.
+   *
+   * @param request The client that posts the command.
+   * @param schema The type of the command.
+   * @param message The command.
+   * @param outcomes The types of the events and rejections to subscribe to.
+   * @param observe Takes each event or rejection, packed.
+   * @param signal Ends the posting and the activation of the subscription when aborted.
+   * @returns The subscription, which the caller cancels.
+   * @throws CommandRefusedError if the server did not take the command.
+   */
+  async postAndSubscribe<Schema extends GenMessage<Message>>(
+    request: ServerRequest,
+    schema: Schema,
+    message: MessageShape<Schema>,
+    outcomes: readonly GenMessage<Message>[],
+    observe: (outcome: Any) => void,
+    signal?: AbortSignal,
+  ): Promise<Subscription> {
+    const posted = await request.postAndSubscribe(schema, message, {
+      events: [...outcomes],
+      ...(signal === undefined ? {} : { abortOn: signal }),
+    });
+    if (posted.kind !== "accepted") {
+      throw new CommandRefusedError(schema.typeName, posted.acknowledgement);
+    }
+    void (async () => {
+      for await (const delivery of posted.subscription.updates) {
+        if (delivery.kind === "update" && delivery.update.update.case === "eventUpdates") {
+          for (const event of delivery.update.update.value.event) {
+            if (event.message !== undefined) {
+              observe(event.message);
+            }
           }
         }
       }
-      return undefined;
-    })();
-    shown.catch(() => undefined);
-    let giveUp: ReturnType<typeof setTimeout> | undefined;
-    const tooLate = new Promise<undefined>((resolve) => {
-      giveUp = setTimeout(() => {
-        resolve(undefined);
-      }, patienceMs);
+    })().catch(() => {
+      // The subscription ends with its updates.
     });
-    try {
-      await watching.activate();
-      const given = await request.post(awaited.command, awaited.message);
-      if (given.kind !== "ok") {
-        return undefined;
-      }
-      return await Promise.race([shown, tooLate]);
-    } finally {
-      clearTimeout(giveUp);
-      await watching.cancel();
-    }
+    return posted.subscription;
   },
 
   /**
@@ -276,7 +411,7 @@ export const ServerRequests = {
    *
    * @param request The client that reads.
    * @param schema The kind of read model.
-   * @param query What to look for, built from the read model's generated query.
+   * @param query The query, built from the read model's generated query.
    * @returns Those that match.
    */
   async find<Schema extends GenMessage<Message>>(
@@ -291,3 +426,20 @@ export const ServerRequests = {
     });
   },
 };
+
+/**
+ * Returns the states of a read model that one delivery of its subscription brings.
+ *
+ * @param delivery The delivery.
+ * @returns The packed states, with `undefined` for an update that carries none.
+ */
+function statesOf(delivery: SubscriptionDelivery): (Any | undefined)[] {
+  if (delivery.kind === "resynchronization") {
+    return delivery.response.message.map(({ state }) => state);
+  }
+  return delivery.update.update.case === "entityUpdates"
+    ? delivery.update.update.value.update.map(({ kind }) =>
+        kind.case === "state" ? kind.value : undefined,
+      )
+    : [];
+}

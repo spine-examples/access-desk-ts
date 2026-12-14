@@ -26,6 +26,7 @@ option (type_url_prefix) = "type.accessdesk";
 // the person who signs in with it.
 message ExternalIdentity {
     option (entity).kind = PROCESS_MANAGER;
+    option (internal_type) = true;
 
     // The account with the identity provider.
     accessdesk.identity.ExternalIdentityId id = 1;
@@ -43,7 +44,6 @@ message ExternalIdentity {
 // An account with an identity provider and the person who signs in with it.
 message ExternalIdentityView {
     option (entity).kind = PROJECTION;
-    option (entity).visibility = FULL;
 
     // The account with the identity provider.
     accessdesk.identity.ExternalIdentityId id = 1;

@@ -36,6 +36,8 @@ COPY packages/identity/model/package.json packages/identity/model/
 COPY packages/identity/server/package.json packages/identity/server/
 COPY packages/resources/model/package.json packages/resources/model/
 COPY packages/resources/server/package.json packages/resources/server/
+COPY packages/tenants/model/package.json packages/tenants/model/
+COPY packages/tenants/server/package.json packages/tenants/server/
 COPY packages/app/package.json packages/app/
 COPY packages/web/package.json packages/web/
 COPY packages/testing/package.json packages/testing/

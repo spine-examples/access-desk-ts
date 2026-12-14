@@ -27,6 +27,7 @@ option (type_url_prefix) = "type.accessdesk";
 // An access request awaiting approval, denial, or cancellation.
 message AccessRequest {
     option (entity).kind = PROCESS_MANAGER;
+    option (internal_type) = true;
 
     // The request identifier.
     accessdesk.resources.AccessRequestId id = 1;
@@ -44,7 +45,6 @@ message AccessRequest {
 // An access request and its current status.
 message AccessRequestView {
     option (entity).kind = PROJECTION;
-    option (entity).visibility = FULL;
 
     // The request identifier.
     accessdesk.resources.AccessRequestId id = 1;
@@ -71,7 +71,6 @@ message AccessRequestView {
 // The pending access requests assigned to a manager.
 message AccessDecisionAssignment {
     option (entity).kind = PROJECTION;
-    option (entity).visibility = FULL;
 
     // The assigned manager.
     accessdesk.identity.PersonId id = 1;

@@ -21,31 +21,39 @@ import {
 
 import {
   IDENTITY,
-  IDENTITY_MEMBERSHIPS,
+  MEMBER_REGISTRATIONS,
   RESOURCES,
   RESOURCES_VIEWS,
   STRATEGY,
+  TENANTS,
   placed,
   receiverId,
   shardsOf,
 } from "./given/receivers.js";
 
 describe("The shards of Access Desk should", () => {
-  it("give Identity and Identity memberships one shard each, and Resources and Resources views four each", () => {
-    expect(STRATEGY.shardCount).toBe(10);
+  it("give Identity, the member registrations, and Tenants one shard each, and Resources and Resources views four each", () => {
+    expect(STRATEGY.shardCount).toBe(11);
     expect(
-      placed([...IDENTITY, ...IDENTITY_MEMBERSHIPS, ...RESOURCES, ...RESOURCES_VIEWS]).every(
-        (shard) => shard.ofTotal === 10,
-      ),
+      placed([
+        ...IDENTITY,
+        ...MEMBER_REGISTRATIONS,
+        ...RESOURCES,
+        ...RESOURCES_VIEWS,
+        ...TENANTS,
+      ]).every((shard) => shard.ofTotal === 11),
     ).toBe(true);
     expect(shardsOf(IDENTITY).size).toBe(1);
-    expect(shardsOf(IDENTITY_MEMBERSHIPS).size).toBe(1);
+    expect(shardsOf(MEMBER_REGISTRATIONS).size).toBe(1);
     expect(shardsOf(RESOURCES).size).toBe(4);
     expect(shardsOf(RESOURCES_VIEWS).size).toBe(4);
+    expect(shardsOf(TENANTS).size).toBe(1);
   });
 
   it("keep every range apart from the others", () => {
-    const ranges = [IDENTITY, IDENTITY_MEMBERSHIPS, RESOURCES, RESOURCES_VIEWS].map(shardsOf);
+    const ranges = [IDENTITY, MEMBER_REGISTRATIONS, RESOURCES, RESOURCES_VIEWS, TENANTS].map(
+      shardsOf,
+    );
 
     const all = ranges.flatMap((range) => [...range]);
     expect(new Set(all).size).toBe(all.length);

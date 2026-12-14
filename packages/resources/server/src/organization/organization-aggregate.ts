@@ -21,16 +21,16 @@ import {
 } from "@access-desk/identity-model/generated/accessdesk/identity/identifiers_pb.js";
 import { equals } from "../proto/equals.js";
 import {
-  type AddOrganizationMember,
+  type AddMember,
   type AddResource,
   type CreateOrganization,
 } from "@access-desk/resources-model/generated/accessdesk/resources/organization/commands_pb.js";
 import {
   OrganizationCreatedSchema,
-  OrganizationMemberAddedSchema,
+  MemberAddedSchema,
   ResourceAddedSchema,
   type OrganizationCreated,
-  type OrganizationMemberAdded,
+  type MemberAdded,
   type ResourceAdded,
 } from "@access-desk/resources-model/generated/accessdesk/resources/organization/events_pb.js";
 import { OrganizationSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/organization_pb.js";
@@ -39,6 +39,7 @@ import {
   OrganizationResourceSchema,
 } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 import {
+  MemberAlreadyAdded,
   OrganizationAlreadyExists,
   OrganizationResourceNameAlreadyUsed,
 } from "@access-desk/resources-model/generated/accessdesk/resources/organization/rejections.js";
@@ -58,22 +59,37 @@ export class OrganizationAggregate extends Aggregate<OrganizationId, typeof Orga
       throw OrganizationAlreadyExists.create({ id: this.id });
     }
     this.update((draft) => {
-      Object.assign(draft, create(OrganizationSchema, { id: this.id, name: command.name }));
+      draft.id = this.id;
+      draft.name = command.name;
     });
     return create(OrganizationCreatedSchema, { id: this.id, name: command.name });
   }
 
   /**
-   * Makes a person a member of the organization, at most once each.
+   * Makes a person a member of the organization.
+   *
+   * Adding a person the organization lists already is rejected with
+   * `MemberAlreadyAdded`. Adding a person to an organization not created yet
+   * fails with an error.
    */
   @Assign
-  addOrganizationMember(command: AddOrganizationMember): OrganizationMemberAdded {
+  @Throws(MemberAlreadyAdded)
+  addMember(command: AddMember): MemberAdded {
     const person = command.person;
     if (person === undefined) {
-      throw new Error("AddOrganizationMember requires a person.");
+      throw new Error("`AddMember` names no person.");
+    }
+    if (this.state.name === "") {
+      throw new Error(
+        `\`AddMember\` adds a person to organization ${this.id.value}, which is not created yet.`,
+      );
     }
     if (this.state.membership.some((item) => equals(PersonIdSchema, item.person, person))) {
-      throw new Error("A person is added to an organization once.");
+      throw MemberAlreadyAdded.create({
+        id: this.id,
+        person,
+        emailAddress: command.emailAddress,
+      });
     }
     const role = command.role;
     this.update((draft) => {
@@ -82,8 +98,8 @@ export class OrganizationAggregate extends Aggregate<OrganizationId, typeof Orga
         create(OrganizationMemberSchema, { person, emailAddress: command.emailAddress, role }),
       ];
     });
-    return create(OrganizationMemberAddedSchema, {
-      organizationId: this.id,
+    return create(MemberAddedSchema, {
+      id: this.id,
       person,
       emailAddress: command.emailAddress,
       role,
@@ -99,7 +115,7 @@ export class OrganizationAggregate extends Aggregate<OrganizationId, typeof Orga
   addResource(command: AddResource): ResourceAdded {
     const resourceId = command.resourceId;
     if (resourceId === undefined) {
-      throw new Error("AddResource requires a resource id.");
+      throw new Error("`AddResource` names no resource.");
     }
     const existing = this.state.resource.find((reserved) =>
       equals(ResourceIdSchema, reserved.id, resourceId),
@@ -120,8 +136,8 @@ export class OrganizationAggregate extends Aggregate<OrganizationId, typeof Orga
       });
     }
     return create(ResourceAddedSchema, {
+      id: this.id,
       resourceId,
-      organizationId: this.id,
       name: command.name,
     });
   }

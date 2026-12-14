@@ -20,8 +20,9 @@ import { Storage } from "../storage.js";
 /**
  * The application server.
  *
- * It hosts the Identity and Resources contexts, in a coordinator and its
- * workers, which take the messages for the contexts from the delivery server.
+ * It hosts the Identity, Resources, and Tenants bounded contexts, in a
+ * coordinator and its workers. The workers take the messages for the contexts
+ * from the delivery server.
  */
 
 const settings = Settings.ofServer(process.env);

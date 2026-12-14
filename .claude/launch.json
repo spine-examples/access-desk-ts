@@ -4,13 +4,13 @@
     {
       "name": "access-desk-server",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["--env-file-if-exists=.env", "packages/app/dist/src/server/main.js"],
+      "runtimeArgs": ["--env-file-if-exists=.env", "packages/app/dist/linked/server.js"],
       "port": 8090
     },
     {
       "name": "access-desk-gateway",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["--env-file-if-exists=.env", "packages/app/dist/src/gateway/main.js"],
+      "runtimeArgs": ["--env-file-if-exists=.env", "packages/app/dist/linked/gateway.js"],
       "port": 8080
     }
   ]

@@ -25,6 +25,7 @@ option (type_url_prefix) = "type.accessdesk";
 // A protected system, dataset, or tool that people request access to.
 message Resource {
     option (entity).kind = AGGREGATE;
+    option (internal_type) = true;
 
     // The resource identifier.
     accessdesk.resources.ResourceId id = 1;
@@ -46,7 +47,6 @@ message Resource {
 // A resource listed with its access policy.
 message ResourceCatalogItem {
     option (entity).kind = PROJECTION;
-    option (entity).visibility = FULL;
 
     // The resource identifier.
     accessdesk.resources.ResourceId id = 1;

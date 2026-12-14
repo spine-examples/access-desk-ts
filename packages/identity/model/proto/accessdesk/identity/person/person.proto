@@ -26,6 +26,7 @@ option (type_url_prefix) = "type.accessdesk";
 // with identity providers.
 message Person {
     option (entity).kind = AGGREGATE;
+    option (internal_type) = true;
 
     // The person's identifier.
     accessdesk.identity.PersonId id = 1;
@@ -40,14 +41,13 @@ message Person {
     repeated accessdesk.identity.ExternalIdentityId account = 4;
 
     // The organization the person belongs to, once they joined one.
-    accessdesk.identity.OrganizationId organization = 5;
+    accessdesk.identity.OrganizationId organization = 5 [(validate) = true];
 }
 
 // A person with every account they sign in with and the organization they
 // belong to.
 message PersonView {
     option (entity).kind = PROJECTION;
-    option (entity).visibility = FULL;
 
     // The person's identifier.
     accessdesk.identity.PersonId id = 1;
@@ -62,5 +62,5 @@ message PersonView {
     repeated accessdesk.identity.ExternalIdentityId account = 4;
 
     // The organization the person belongs to, once they belong to one.
-    accessdesk.identity.OrganizationId organization = 5;
+    accessdesk.identity.OrganizationId organization = 5 [(validate) = true];
 }

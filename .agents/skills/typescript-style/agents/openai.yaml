@@ -1,0 +1,4 @@
+interface:
+  display_name: "TypeScript Style"
+  short_description: "Place functions and class members, name things, and read settings in Access Desk TypeScript"
+  default_prompt: "Use $typescript-style after reading AGENTS.md when writing or restructuring TypeScript under packages/*, keeping exports in named objects, private methods under their first caller, and settings in the root .env."

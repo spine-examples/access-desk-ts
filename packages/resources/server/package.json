@@ -10,27 +10,30 @@
     }
   },
   "scripts": {
-    "compose": "spine-proto compose",
     "handlers": "spine-proto handlers",
-    "generate": "pnpm run compose && pnpm run handlers",
-    "build": "spine-proto compose && spine-proto handlers && tsc -b",
+    "generate": "pnpm run handlers",
+    "build": "spine-proto handlers && tsc -b",
     "build:ts": "tsc -b",
-    "typecheck": "spine-proto compose && spine-proto handlers && tsc -b --pretty false",
+    "typecheck": "spine-proto handlers && tsc -b --pretty false",
     "lint": "eslint src test --no-error-on-unmatched-pattern"
   },
   "dependencies": {
-    "@bufbuild/protobuf": "2.12.1",
-    "@spine-event-engine/core": "2.0.0-snapshot.31",
-    "@spine-event-engine/proto": "2.0.0-snapshot.31",
-    "@spine-event-engine/server": "2.0.0-snapshot.31",
-    "@spine-event-engine/storage": "2.0.0-snapshot.31",
     "@access-desk/identity-model": "0.0.0",
-    "@access-desk/resources-model": "0.0.0"
+    "@access-desk/resources-model": "0.0.0",
+    "@bufbuild/protobuf": "2.12.1",
+    "@googleapis/admin": "37.0.3",
+    "@googleapis/drive": "27.1.0",
+    "@spine-event-engine/core": "2.0.0-snapshot.36",
+    "@spine-event-engine/proto": "2.0.0-snapshot.36",
+    "@spine-event-engine/server": "2.0.0-snapshot.36",
+    "@spine-event-engine/storage": "2.0.0-snapshot.36",
+    "gaxios": "8.4.0",
+    "p-queue": "10.0.0"
   },
   "devDependencies": {
     "@access-desk/testing": "0.0.0",
-    "@spine-event-engine/proto-tools": "2.0.0-snapshot.31",
-    "@spine-event-engine/testing": "2.0.0-snapshot.31",
+    "@spine-event-engine/proto-tools": "2.0.0-snapshot.36",
+    "@spine-event-engine/testing": "2.0.0-snapshot.36",
     "@types/node": "24.13.2",
     "typescript": "6.0.3",
     "vitest": "5.0.3"

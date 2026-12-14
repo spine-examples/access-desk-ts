@@ -13,6 +13,7 @@
  */
 
 import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { parseEnv } from "node:util";
 import { defineConfig } from "vitest/config";
 
@@ -30,12 +31,21 @@ const settings = Object.fromEntries(
   ),
 );
 
+/**
+ * The module that points the framework at the types of every message of
+ * Access Desk, in the tests and in the servers they start.
+ */
+const APPLICATION_PROTO = fileURLToPath(
+  new URL("./packages/testing/src/application-proto.ts", import.meta.url),
+);
+
 export default defineConfig({
   test: {
     include: ["packages/*/test/**/*.test.ts", "packages/*/*/test/**/*.test.ts"],
     // The tests keep their data in throwaway databases made on the server of
     // ACCESS_DESK_DATABASE_HOST.
     env: settings,
+    execArgv: ["--import", APPLICATION_PROTO],
     // BlackBox tests drive asynchronous cross-entity delivery and use bounded
     // `eventually` waits; multi-hop reconciliation needs headroom over the 5s
     // default.

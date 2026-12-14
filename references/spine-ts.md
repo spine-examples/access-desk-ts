@@ -12,20 +12,21 @@ snapshots. Before relying on an API, inspect in this order:
 2. the matching local `spine-ts` checkout at the same snapshot/commit, using
    its references and examples.
 
-Record the resolved package path and version/commit in implementation evidence.
 If neither source establishes an API, treat it as a blocker; do not infer a call
 from another Spine language, an older snapshot, or memory.
 
 The most useful `spine-ts` sources are:
 
 - `docs/USER_GUIDE.md`
+- `docs/STORAGE_LAYOUT.md`
 - `packages/proto/{README.md,REFERENCE.md}`
 - `packages/proto-tools/{README.md,REFERENCE.md}`
 - `packages/core/{README.md,REFERENCE.md}`
 - `packages/server/{README.md,REFERENCE.md}`
-- `packages/storage-datastore/{README.md,REFERENCE.md}`
 - `packages/storage-postgres/{README.md,REFERENCE.md}`
 - `packages/auth/{README.md,REFERENCE.md}`
+- `packages/delivery-client/{README.md,REFERENCE.md}`
+- `packages/delivery-server/{README.md,REFERENCE.md}`
 - `packages/client-web/{README.md,REFERENCE.md}`
 - `packages/client-react/{README.md,REFERENCE.md}`
 - `packages/testing/{README.md,REFERENCE.md}`
@@ -37,20 +38,20 @@ published versions.
 
 Use only packages required by the implemented slice. The anticipated family is:
 
-| Responsibility                               | Package                                 |
-| -------------------------------------------- | --------------------------------------- |
-| Bounded contexts, entities, handlers, server | `@spine-event-engine/server`            |
-| Spine Proto contracts/options                | `@spine-event-engine/proto`             |
-| Model and handler generation                 | `@spine-event-engine/proto-tools`       |
-| Type registry, type URLs, `Any` helpers      | `@spine-event-engine/core`              |
-| Common storage contract                      | `@spine-event-engine/storage`           |
-| Google Cloud Datastore adapter               | `@spine-event-engine/storage-datastore` |
-| PostgreSQL adapter                           | `@spine-event-engine/storage-postgres`  |
-| Gateway authentication primitives            | `@spine-event-engine/auth`              |
-| Same-server command client                   | `@spine-event-engine/client-node`       |
-| Browser client                               | `@spine-event-engine/client-web`        |
-| React hooks/provider                         | `@spine-event-engine/client-react`      |
-| Black-box tests                              | `@spine-event-engine/testing`           |
+| Responsibility                               | Package                                                                      |
+| -------------------------------------------- | ---------------------------------------------------------------------------- |
+| Bounded contexts, entities, handlers, server | `@spine-event-engine/server`                                                 |
+| Spine Proto contracts/options                | `@spine-event-engine/proto`                                                  |
+| Model and handler generation                 | `@spine-event-engine/proto-tools`                                            |
+| Type catalog, type URLs, `Any` helpers       | `@spine-event-engine/core`                                                   |
+| Common storage contract                      | `@spine-event-engine/storage`                                                |
+| PostgreSQL adapter                           | `@spine-event-engine/storage-postgres`                                       |
+| Delivery server and its client               | `@spine-event-engine/delivery-server`, `@spine-event-engine/delivery-client` |
+| Gateway authentication primitives            | `@spine-event-engine/auth`                                                   |
+| Same-server command client                   | `@spine-event-engine/client-node`                                            |
+| Browser client                               | `@spine-event-engine/client-web`                                             |
+| React hooks/provider                         | `@spine-event-engine/client-react`                                           |
+| Black-box tests                              | `@spine-event-engine/testing`                                                |
 
 Application model and runtime code also use the exact compatible
 `@bufbuild/protobuf` family the Spine packages select. Verify peer/dependency
@@ -69,16 +70,16 @@ packages/
   web/
 ```
 
-Each bounded context is two packages. Its `model` package owns canonical
+Each bounded context is two packages. Its `model` package keeps canonical
 `.proto` sources and an authored `spine-proto.json` in `mode: "model"`. Its
 `server` package holds the decorated handlers and the `BoundedContext` factory
 and is in `mode: "application"`, because `spine-proto handlers` discovers
 decorated classes only in the package that runs it; each context therefore
-composes a separate model subset and generates a handler registry. The
-top-level `app` package is also `mode: "application"`: it composes the complete
-application TypeRegistry from every context model and assembles the server. The
-accompanying `spine-proto-manifest.json` is generated output, not an authored
-file; commit it if the examples do, but never hand-edit it.
+generates a handler registry of its own. The top-level `app` package is also
+`mode: "application"`: it assembles the servers, and `spine-proto build`
+links each of its programs with the catalog of every type. The accompanying
+`spine-proto-manifest.json` is generated output, not an authored file; commit
+it if the examples do, but never hand-edit it.
 
 Generate dependencies first. From each affected `mode: "model"` package, in
 dependency order, run generation from that package's working directory:
@@ -88,21 +89,37 @@ dependency order, run generation from that package's working directory:
 ```
 
 After the required model manifests exist, generate each affected context's
-handlers from its `server` package, then compose the complete application
-TypeRegistry from the `app` package:
+handlers from its `server` package, then link each program of the `app`
+package from its compiled entry:
 
 ```sh
-(cd packages/resources/server && spine-proto compose)
 (cd packages/resources/server && spine-proto handlers)
-(cd packages/app && spine-proto compose)
+(cd packages/app && spine-proto build src/server/main.ts dist/linked/server.js)
 ```
 
 Re-run generation in dependency order after a change: a model's `generate` after
-its `.proto` or `spine-proto.json` changes; the affected `server`'s `compose` +
-`handlers` (and the `app`'s `compose`) after any model manifest change; a
-`server`'s `handlers` after its decorated handler source changes. Repository pnpm
-scripts should expose this sequence. Generated sources, manifests, registries,
-declarations, and build output are never hand-edited.
+its `.proto` or `spine-proto.json` changes; the affected `server`'s `handlers`
+after any model manifest change or a change of its decorated handlers; the
+`app`'s `spine-proto build` after any of them. Repository pnpm scripts should
+expose this sequence. Generated sources, manifests, registries, declarations,
+and build output are never hand-edited.
+
+**Type catalog.** The framework finds every message type in one catalog,
+`KnownTypes`, which `@spine-event-engine/core` imports as
+`#spine-application-proto`. `spine-proto build` writes the catalog of the
+application to `application-generated/` and links it into the program; it
+checks the handler declarations, but not the TypeScript types, so `tsc -b`
+runs first. Code that runs without it, such as a test of compiled packages,
+fails at the first lookup of a type, and validation then fails every command.
+Such code maps `#spine-application-proto` to the catalog itself, with a
+`registerHooks` module loaded through `--import`.
+
+**Entity visibility.** The state of every entity is public: clients query and
+subscribe to it, and another context subscribes to its updates.
+`option (internal_type) = true;` on the state message, or `(internal_all)` on
+its file, keeps it inside its context. A client's read of an internal state is
+rejected; a handler's `this.select()` inside the context still reads it.
+`(entity).visibility` is ignored, and the generation warns about each use.
 
 `handlers` also writes `generated/spine-bootstrap.ts`, which registers the
 handler metadata of the package's decorated classes. The module that builds a
@@ -130,7 +147,11 @@ roll back the transition. Do not implement business rejection as arbitrary
 transport exceptions. **A business rejection acks `ok`, not `error`** — command
 delivery is deferred through the entity inbox, so a thrown generated rejection
 fires asynchronously and never reaches the post outcome. Validation errors ack
-`error` synchronously; business rejections do not.
+`error` synchronously; business rejections do not. A validation rule sees
+one message alone, so it cannot compare a command with the state of the entity
+that handles it. `(validate)` skips a nested message equal to its default, so
+the rules of that message, such as `(min)` on its fields, do not run for it.
+Only `(required)` on the field refuses such a message.
 
 **Declare every rejection a command handler may throw with `@Throws(Companion)`**
 — the generated rejection companion, e.g. `@Throws(ResourceNameAlreadyUsed)`, on
@@ -144,8 +165,8 @@ is delivered. (`box.assertEvents()` does not include rejection events; subscribe
 ## Bounded contexts and handlers
 
 Choose `BoundedContext.singleTenant()` or `.multiTenant()` explicitly. Access
-Desk uses a single-tenant Identity bounded context and a multitenant Resources
-bounded context.
+Desk uses single-tenant Identity and Tenants bounded contexts and a
+multitenant Resources bounded context.
 
 Use generated handler metadata with bare `@Assign`, `@Command`, `@React`, and
 `@Subscribe` decorators. Aggregates protect one consistency boundary;
@@ -162,7 +183,7 @@ from this table rather than guessing:
 | `@Assign`    | command → event(s)             | Aggregate, PM | **Only `@Assign` makes a command postable** (adds it to `acceptedCommandTypes`); must return ≥1 event. |
 | `@Command`   | event **or** command → command | PM            | Command **reaction / substitution**. Does **not** register its trigger as a postable command.          |
 | `@React`     | event → event(s)               | PM            | Domestic event reactor (produces events, never commands).                                              |
-| `@Subscribe` | event → `void` (mutates state) | Projection    | Read-model / process state update; use `External<T>` on the parameter for a cross-context event.       |
+| `@Subscribe` | event → `void` (mutates state) | Projection    | Read-model update; takes the event from its own context and from every other context.                  |
 
 **Handler return types.** A handler declares what it produces with
 ordinary TypeScript types, resolved by `spine-proto handlers` to generated
@@ -276,30 +297,53 @@ route that takes two arguments also receives the `EventContext`. It holds:
 An event posted with a `BlackBox` scope's `postEvent` has no producer and no
 version, and its origin is `importContext`.
 
-## External events
+**Asynchronous command handler.** A class extending `AsyncCommandHandler`
+handles a command in an `async` `@Assign` method and is added with
+`addAssignee(new Handler(...))`. It is no entity: it has no state, no Inbox,
+and no shard. The command bus checks the tenant, starts the method, and
+returns at once; the method runs in the process the command was posted in.
+Its events or declared rejection carry the context of the command. Closing
+the context waits for the method. A method cut short by a stopped process is
+lost: nothing records it, and nothing runs it again.
 
-Mark a cross-context event receptor with direct first-parameter
-`External<T>`. External commands are invalid. The built-in IntegrationBroker:
+## Events of other contexts
 
-- exports only event types requested by another context;
-- filters domestic and external origin to prevent loops;
-- has no durable inbox, retry, replay, deduplication, cursor, fencing, or
-  producer election;
-- is therefore a best-effort typed context boundary, not the complete
-  production delivery guarantee.
+Every receptor takes a matching event from its own context and from every
+other context of the Application: `@Subscribe`, `@React`, and `@Command` on
+an event. An event of another context has `EventContext.external` set. A
+receiver whose `takesEventsOfOtherContexts()` returns `false` takes only the
+events of its own context. A `@Subscribe` on the state of another context's
+entity takes the updates of that state; for an internal state the
+Application fails to build. Commands and queries never pass between
+contexts.
 
-A single-tenant producer's event has no tenant, while a multitenant entity
-handler requires one, so a raw event of the Identity bounded context cannot
-reach a handler of the Resources bounded context. Access Desk needs no such
-delivery: the Identity and Resources bounded contexts exchange no facts, and
-the gateway carries the signed-in person to the Resources bounded context as
-the actor.
+Each context has an integration broker:
 
-## Protobuf Any and type registries
+- it sends another context only the event types that context asked for;
+- the receiving context checks the tenant, stores the event, and delivers it
+  through its own Inbox;
+- an event from another context is not sent on, and does not reach client
+  subscriptions;
+- the transport is in memory, inside one process. `publish()` returns once
+  the event is queued, and nothing retries, replays, or keeps it, so a
+  process that stops before the receiving context stores the event loses it.
+  The failures of receivers come out when the Application closes.
+
+A context takes an event of another context only if both are single-tenant or
+both are multitenant. Any other event is skipped without a log entry.
+`ThirdPartyContext.singleTenant(name)` and `.multiTenant(name)`, added to the
+Application, emit events once the Application is built. The single-tenant one
+emits an event with no tenant, and the multitenant one with the tenant of the
+actor given to `emittedEvent`. Only they reach a context of the other kind. The receiving
+context's routing reads the tenant from `EventContext.origin`
+(`importContext`).
+
+## Protobuf Any
 
 Pack and unpack `Any` with `AnyPacker`: `pack` takes a generated message
-schema, `tryUnpack` returns nothing for another type, `unpack` throws. The server application composes the complete generated TypeRegistry;
-do not depend on runtime package scanning or mutable global schema registration.
+schema; `unpack` and `tryUnpack` find the type in the type catalog, or check
+the schema they are given. `tryUnpack` returns nothing for another type,
+`unpack` throws.
 
 **Reading Protobuf enum custom options** (the "enum with `EnumValueOptions`
 extension" pattern): `getOption` from `@bufbuild/protobuf`,
@@ -334,9 +378,8 @@ block (Spine leaves `EnumValueOptions` free).
 - **One Delivery for all contexts.** By default, all messages of all contexts
   go through one shard, one after another. A handler that waits for another
   context of the same process waits forever, since that context's messages
-  queue behind it. With delivery in the database, a `deliveryStrategy` that
-  gives each context a separate shard avoids it; with a delivery server, the
-  other shard also needs another process.
+  queue behind it. A `deliveryStrategy` that gives each context a separate
+  shard avoids it.
 - **Tenant index.** One per Application, for all its multitenant contexts.
   `PersistentTenantIndex.create({ storageFactory, group })`, given with
   `setTenantIndex`, keeps the tenants in a group of their own, so on
@@ -344,7 +387,19 @@ block (Spine leaves `EnumValueOptions` free).
   given in a tenant only once the index keeps the tenant, and refuses
   anything else as `TENANT_UNKNOWN`. Spine never calls `keep()` itself. It
   asks `contains()` on every request in a tenant and before delivering each
-  message from the Inbox.
+  message from the Inbox. `contains()` reads the storage each time, so a
+  tenant another process keeps is admitted at once. A query in a tenant the
+  index does not keep fails with gRPC code 5, not found. The index cannot
+  forget a tenant. While the Application is built, each multitenant context
+  reads the index page by page and creates the tables of every tenant, so the
+  index must be readable before the build.
+- **Record tables.** On PostgreSQL, the records of a `StorageGroup` go to a
+  table named `<group>_<record type>`, and the states of an entity to a table
+  named after the full name of its state type. A group named after a package
+  can therefore take the table of an entity of that package.
+- **Tenant storage.** Spine creates no database. It creates a tenant's tables
+  when the first message of the tenant arrives, or at once with
+  `application.createStorageStructures(tenantId)`.
 - **Restart.** With local delivery, the Inbox is kept in the shared
   database, with the tenant inside each message, and a message is delivered
   after a restart only once the index admits its tenant. Subscriptions are
@@ -357,29 +412,46 @@ block (Spine leaves `EnumValueOptions` free).
   coordinator and `processCount` workers. Each worker runs the same
   `moduleUrl` and calls `createServer`; the framework marks it with
   `SPINE_MANAGED_SERVER_CHILD=true`, and closes the Application it builds
-  there once its server stops.
+  there once its server stops. `run` takes `SIGINT` and `SIGTERM`;
+  `ManagedServerApplication.start` leaves them, and the caller closes the
+  handle.
+- **Routes.** Neither the coordinator nor a worker's `Server` takes routes of
+  the application. The gateway's `BrowserServer` does, through `authRoutes`.
 - **Coordinator.** It passes a command or a query to one ready worker, and a
   subscription to every ready worker. It replaces a worker that exits.
 - **Subscriptions.** A worker's contexts must keep subscriptions in an
   `InMemorySubscriptionRegistry`; a worker with any other registry does not
   start.
-- **Remote delivery.** `RemoteDelivery.connectTo({ endpoint })`, from
-  `@spine-event-engine/delivery-client`, as the `delivery` setting of the
+- **Remote delivery.** `RemoteDelivery.connectTo({ endpoint, notifications })`,
+  from `@spine-event-engine/delivery-client`, as the `delivery` setting of the
   environment. A post returns once the delivery server has the message.
-- **One shard at a time.** With a delivery server, each process handles one
-  shard at a time, and keeps it until no message is left there. A handler
-  that waits for a message of another shard needs another process to handle
-  it. With local delivery, one process handles all shards at once.
+- **Several shards at once.** A process delivers several shards at once, and
+  keeps each until no message is left there. `maxConcurrentDeliveries` of the
+  `"delivery-server"` notifications limits how many; with no limit, a process
+  takes every shard it hears of. A process at its limit skips the notice of
+  another shard.
+- **Work notices.** The delivery server tells every process of a free shard
+  with messages: when the process connects, when a message arrives in a free
+  shard, when a shard is released with messages left, and again every
+  `workReminderSeconds`, ten by default. A message that arrives in a held
+  shard brings no notice. A process misses the notice sent at the release of
+  its own shard when the notice comes before its run ends, so such a message
+  waits for the repeated notice.
+- **A held shard stays held.** A process keeps a shard from pickup to
+  release. A shard of a process that stopped stays held until
+  `ReleaseSessions`, `DeliveryClient.releaseExpired`, or a restart of the
+  delivery server. `processingTimeoutSeconds` lets another process take a
+  shard over once it was held that long, but the delivery server sends no
+  notice of a held shard, so no process tries. Its default is 0, takeover
+  off.
 - **Shard strategy.** Every process that shares the delivery server must use
   the same `deliveryStrategy`, and it must not change while messages wait.
 - **Delivery server.** `DeliveryServer` from
   `@spine-event-engine/delivery-server` keeps everything in memory only:
-  messages that wait are lost when it stops. By default it keeps at most
-  10 000 messages and 32 MiB, and refuses more with `RESOURCE_EXHAUSTED`.
+  messages that wait are lost when it stops. It sets no limit on the messages
+  it keeps, so only the memory of the process bounds them.
 
 ## PostgreSQL
-
-Access Desk keeps its data in PostgreSQL through `@spine-event-engine/storage-postgres`.
 
 - **Shared and tenant databases.** `setOptions({ url })` names the shared
   database. It keeps every single-tenant context, the subscription registry
@@ -396,8 +468,7 @@ Access Desk keeps its data in PostgreSQL through `@spine-event-engine/storage-po
 - **Schema.** Spine creates its tables, with their primary keys and the
   indexes its own records declare. The databases must exist already.
 - **Pools.** One per database, ten connections by default. Spine's pools do not
-  listen for `error`, so a dropped idle connection can stop the process. Pools
-  Access Desk opens itself listen.
+  listen for `error`, so a dropped idle connection can stop the process.
 - **Subscription records** outlast restarts in the storage-backed registry,
   but their streams of updates do not. A record nobody cancels stays until
   its time runs out.
@@ -417,8 +488,8 @@ Connect endpoint. The client does not probe/fallback between protocols and does
 not retry commands. Use `@spine-event-engine/client-react` only for React query
 and subscription lifecycle; it is not a cache, router, or authentication system.
 
-Subscriptions are best-effort notices. Entity subscriptions need an
-authoritative query for reconnect/gap recovery. Command validation remains
+Subscriptions are best-effort notices. Entity subscriptions need a
+`queryOnReconnect` for reconnect/gap recovery. Command validation remains
 server-side.
 
 The gateway, not a bounded context, performs the provider, session, and origin
@@ -426,7 +497,7 @@ controls defined in the architecture.
 
 - `BrowserServer.open(undefined, { backend: { baseUrl }, … })` starts a
   standalone gateway in front of an application server in another program.
-  Pass `registry` so `authorize` receives each command decoded.
+  `authorize` receives each command decoded through the type catalog.
 - A standalone gateway with sessions needs `bindings`. `BrowserServer` treats
   them as durable only if they are a `DurableSubscriptionBindings`. Only then
   does it stop expired subscriptions on the application server and restore
@@ -512,23 +583,11 @@ decorators from raw TS source; the root `vitest.config.ts` externalizes `dist`
 so handler classes keep the identity the registry registered. Multitenant
 BlackBox: pass `{ tenant }` to `BlackBox.from`.
 
-**Emitting from a third-party context.** `ThirdPartyContext.multiTenant(name)`,
-added to an Application, emits an event into every context of the Application
-as an external event once the Application is built, with the tenant taken from
-the actor passed to `emittedEvent`. The environment's `typeRegistry` must be
-complete. The receiving
-context's routing reads the tenant from `EventContext.origin`
-(`importContext`). In this snapshot a client subscription did not receive the
-domestic facts that followed from an imported event; assert those through
-queries or `box.assertEvents()`.
-
-**Testing an `External<T>` subscription** posts the producing fact directly to
+**Testing an event of another context** posts the producing fact directly to
 the consumer's BlackBox actor scope: `await box.onBehalfOf("producer")
 .postExternalEvent(EventSchema, create(EventSchema, {...}))`. The scope retains
 the BlackBox tenant, actor, zone, and timestamp; the event is marked external,
-reaches only external handlers, and is not recorded as a context-produced
-event. Build multitenant consumers with `BlackBox.from(ctx, { tenant })`
+reaches the ordinary handlers, and is not recorded as a context-produced
+event. It goes past the broker and its tenant check, so it proves nothing
+about the delivery between contexts. Build multitenant consumers with `BlackBox.from(ctx, { tenant })`
 and use `box.eventually(query)` when the read-side projection is asynchronous.
-In this snapshot, `postExternalEvent()` omits `producerId`; a consumer repository
-that would otherwise use default event routing must declare exact `EventRouting`
-routes for the tested external schemas.

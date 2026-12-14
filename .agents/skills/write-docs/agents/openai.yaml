@@ -1,0 +1,4 @@
+interface:
+  display_name: "Write Docs"
+  short_description: "Word TSDoc, proto comments, READMEs, references, commits, and PR text the Access Desk way"
+  default_prompt: "Use $write-docs after reading AGENTS.md whenever writing, trimming, or reviewing a doc comment, README, reference, commit message, or PR text, then scan the changed lines for the forbidden openings and words."

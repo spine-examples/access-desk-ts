@@ -15,15 +15,15 @@
 import { create } from "@bufbuild/protobuf";
 import { expect } from "vitest";
 import { MembershipIdSchema } from "@access-desk/identity-model/generated/accessdesk/identity/identifiers_pb.js";
-import { AddMemberSchema } from "@access-desk/identity-model/generated/accessdesk/identity/membership/commands_pb.js";
-import {
-  MembershipViewSchema,
-  type MembershipView,
-} from "@access-desk/identity-model/generated/accessdesk/identity/membership/membership_pb.js";
-import { MembershipViewQuery } from "@access-desk/identity-model/generated/accessdesk/identity/membership/membership_query.js";
+import { RegisterMemberSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/member_registration_commands_pb.js";
+import { MembershipViewSchema } from "@access-desk/identity-model/generated/accessdesk/identity/membership/membership_pb.js";
 import { OrganizationRole } from "@access-desk/identity-model/generated/accessdesk/identity/values_pb.js";
-import { AddOrganizationMemberSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/commands_pb.js";
-import { OrganizationViewSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/organization_pb.js";
+import { AddMemberSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/commands_pb.js";
+import {
+  OrganizationViewSchema,
+  type OrganizationView,
+} from "@access-desk/resources-model/generated/accessdesk/resources/organization/organization_pb.js";
+import { OrganizationViewQuery } from "@access-desk/resources-model/generated/accessdesk/resources/organization/organization_query.js";
 import type { OrganizationMember } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 
 import {
@@ -38,19 +38,10 @@ import {
 import { session, signIn, type PEOPLE, type Signed } from "./sign-in.js";
 
 /**
- * Has somebody add a person to an organization by their email address.
- *
- * @param running The running application.
- * @param as Who adds the person.
- * @param organization The organization's name.
- * @param email The email address of the person to add.
- * @param role The role the person is to hold. A member's when left out.
- * @param addedBy The identifier of the administrator the command names as the
- *   one who adds. Whoever adds when left out, so any other person here is one
- *   the gateway must refuse.
- * @returns `"ok"` when the gateway let the command through, and why not otherwise.
+ * Has somebody add a person to an organization by their email address, in
+ * that organization.
  */
-export function addMember(
+export function registerMember(
   running: Running,
   as: Acting,
   organization: string,
@@ -60,31 +51,25 @@ export function addMember(
 ): Promise<string> {
   return post(
     running,
-    as,
-    AddMemberSchema,
-    create(AddMemberSchema, {
+    { ...as, organization },
+    RegisterMemberSchema,
+    create(RegisterMemberSchema, {
       id: { emailAddress: { value: email } },
       organization: organizationId(organization),
       role,
-      addedBy: { uuid: addedBy },
+      registeredBy: { uuid: addedBy },
     }),
   );
 }
 
 /**
- * Tries to add a person to an organization's members in Resources, through
- * the gateway.
+ * Tries to add a person to an organization's members in the Resources bounded
+ * context, through the gateway.
  *
- * People are not allowed to do that. Identity adds a member itself, once the
- * person joins.
- *
- * @param running The running application.
- * @param as Who adds the person.
- * @param organization The organization's name.
- * @param person The identifier of the person to add.
- * @returns `"ok"` when the gateway let the command through, and why not otherwise.
+ * People are not allowed to do that. The Member Registration process adds a
+ * member, once the Identity bounded context claimed the person.
  */
-export function addOrganizationMember(
+export function addMember(
   running: Running,
   as: Acting,
   organization: string,
@@ -93,9 +78,9 @@ export function addOrganizationMember(
   return post(
     running,
     as,
-    AddOrganizationMemberSchema,
-    create(AddOrganizationMemberSchema, {
-      organizationId: organizationId(organization),
+    AddMemberSchema,
+    create(AddMemberSchema, {
+      id: organizationId(organization),
       person: { uuid: person },
       emailAddress: { value: "somebody@acme.example" },
       role: OrganizationRole.ADMINISTRATOR,
@@ -105,48 +90,30 @@ export function addOrganizationMember(
 }
 
 /**
- * Reads who was added to an organization through the gateway, as the browser
- * client does.
- *
- * @param running The running application.
- * @param as The signed-in person who reads.
- * @param of The name of the organization whose memberships are asked for.
- * @returns The memberships, or `"refused"` when the request was not answered.
+ * Reads an organization, with its members, through the gateway, as the
+ * browser client does.
  */
-export function readMemberships(
+export function readOrganization(
   running: Running,
   as: Signed,
   of: string,
-): Promise<MembershipView[] | "refused"> {
+): Promise<OrganizationView[] | "refused"> {
   return read(
     running,
-    as,
-    MembershipViewSchema,
-    MembershipViewQuery.create().organization().is(organizationId(of)).build(),
+    { ...as, organization: of },
+    OrganizationViewSchema,
+    OrganizationViewQuery.create().byId(organizationId(of)).build(),
   );
 }
 
-/**
- * Reads the membership of an email address, as the application server holds it.
- *
- * @param running The running application.
- * @param email The email address, in lower case.
- * @returns The membership, or `undefined` when the address was added to no organization.
- */
+/** Reads the membership of an email address, as the application server holds it. */
 export function membership(running: Running, email: string) {
   return running.identity
     .stand()
     .read(MembershipViewSchema, create(MembershipIdSchema, { emailAddress: { value: email } }));
 }
 
-/**
- * Reads what an organization records about one of its members, as the application server holds it.
- *
- * @param running The running application.
- * @param organization The organization's name.
- * @param person The person's identifier.
- * @returns The membership, or `undefined` when the person is not a member.
- */
+/** Reads what an organization records about one of its members, as the application server holds it. */
 export async function member(
   running: Running,
   organization: string,
@@ -159,13 +126,8 @@ export async function member(
 }
 
 /**
- * Has an administrator add an email address to their organization as a
- * member, and waits until the address is listed.
- *
- * @param running The running application.
- * @param administrator An administrator of the organization.
- * @param organization The organization's name.
- * @param email The email address to add.
+ * Has an organization administrator add an email address to their organization
+ * as a member, and waits until the address is listed.
  */
 export async function givenAdded(
   running: Running,
@@ -173,21 +135,16 @@ export async function givenAdded(
   organization: string,
   email: string,
 ): Promise<void> {
-  expect(await addMember(running, administrator, organization, email)).toBe("ok");
+  expect(await registerMember(running, administrator, organization, email)).toBe("ok");
   await eventually(
     () => membership(running, email),
-    (added) => added?.organization?.uuid === organization,
+    (added) => added?.organization?.value === organization,
   );
 }
 
 /**
  * Signs in a person who was added to an organization, and checks that the
  * session works in it.
- *
- * @param running The running application.
- * @param person The key of one of the people of the tests, who was added to the organization.
- * @param organization The organization's name.
- * @returns The person, with a session in the organization.
  */
 export async function givenMember(
   running: Running,
@@ -200,13 +157,7 @@ export async function givenMember(
   return signed;
 }
 
-/**
- * Has the administrator add `maya` to Acme, and `maya` sign in.
- *
- * @param running The running application.
- * @param administrator An administrator of Acme.
- * @returns `maya`, with a session in Acme.
- */
+/** Has the organization administrator add `maya` to Acme, and `maya` sign in. */
 export async function givenMaya(running: Running, administrator: Signed): Promise<Signed> {
   await givenAdded(running, administrator, "acme", "maya@acme.example");
   return givenMember(running, "maya", "acme");

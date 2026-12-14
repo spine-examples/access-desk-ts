@@ -13,7 +13,7 @@
  */
 
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { eventRecording } from "../given/event-recording.js";
+import { EventRecording } from "@access-desk/testing/event-recording";
 
 import { Sensitivity } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 import {
@@ -44,7 +44,7 @@ import {
   registerResource,
 } from "./given/resource.js";
 
-const { expectRejection, recordEvents } = eventRecording(testActorContext);
+const { expectRejection, recordEvents } = EventRecording.of(testActorContext);
 
 // The Resource aggregate is NONE-visibility, so each command handler is verified
 // only through the policy fact it publishes.

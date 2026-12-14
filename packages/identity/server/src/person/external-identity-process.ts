@@ -124,7 +124,7 @@ export class ExternalIdentityProcessManager extends ProcessManager<
   private linked(event: SignInAccountAdded): ExternalIdentityLinked {
     const person = event.id;
     if (person === undefined) {
-      throw new Error("An account is linked to a person.");
+      throw new Error("`SignInAccountAdded` names no person.");
     }
     this.update((draft) => {
       draft.person = person;

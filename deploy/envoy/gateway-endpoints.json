@@ -3,5 +3,7 @@
   "/auth/external/start",
   "/auth/external/complete",
   "/auth/session",
-  "/auth/sign-out"
+  "/auth/sign-out",
+  "/auth/google/access/start",
+  "/auth/google/access/complete"
 ]

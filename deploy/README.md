@@ -8,7 +8,7 @@ own, laid out as in production.
 | `web`      | The web client, served by nginx.                                                                                         | `https://<ACCESS_DESK_WEB_HOST>:<ACCESS_DESK_WEB_PORT>`                   |
 | `envoy`    | An Envoy proxy that takes the web client's calls over HTTPS and passes them on to the gateway.                           | `https://<ACCESS_DESK_API_HOST>:<ACCESS_DESK_API_PORT>`                   |
 | `gateway`  | The framework's browser server: signs people in through Google and passes their allowed gRPC-Web calls on to the server. | Not published.                                                            |
-| `server`   | The gRPC server of the Identity and Resources bounded contexts.                                                          | Not published.                                                            |
+| `server`   | The gRPC server of the Identity, Resources, and Tenants bounded contexts.                                                | Not published.                                                            |
 | `delivery` | The delivery server, which keeps the messages for the contexts until a worker of `server` handles them.                  | Not published.                                                            |
 | `postgres` | The databases of the application server and the gateway.                                                                 | `<ACCESS_DESK_DATABASE_HOST>:<ACCESS_DESK_DATABASE_PORT>`, for the tests. |
 

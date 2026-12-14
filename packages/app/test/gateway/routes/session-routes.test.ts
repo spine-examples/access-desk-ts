@@ -26,8 +26,22 @@ describe("Gateway session routes should", () => {
       person: { id: "person-1", email: "maya@example.com", name: "Maya" },
       accounts: [{ provider: "google", subject: "1" }],
       organization: { id: "acme", name: "Acme", role: "administrator" },
+      applicationAdministrator: false,
     });
     expect(desk.organization).toHaveBeenCalledWith(organization);
+  });
+
+  it("tell an application administrator that they are one, whatever the case of their email address", async () => {
+    const { call, sessions } = fixture();
+    sessions.resolve.mockResolvedValueOnce({
+      principal: { id: "person-1", attributes: { email: "Ada@Access-Desk.example", name: "Ada" } },
+    });
+
+    const response = await call("/auth/session");
+
+    expect(
+      ((await response.json()) as { applicationAdministrator: unknown }).applicationAdministrator,
+    ).toBe(true);
   });
 
   it("tell a person who belongs to no organization that they have none", async () => {

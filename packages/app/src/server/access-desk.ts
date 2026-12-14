@@ -16,31 +16,35 @@ import {
   Application,
   Environment,
   InMemorySubscriptionRegistry,
-  PersistentTenantIndex,
   ServerEnvironment,
   type ServerEnvironmentDelivery,
   type TenantIndex,
 } from "@spine-event-engine/server";
-import { StorageGroup, type StorageFactory } from "@spine-event-engine/storage";
+import type { StorageFactory } from "@spine-event-engine/storage";
 import { IdentityContext } from "@access-desk/identity-server";
-import { ResourcesContext } from "@access-desk/resources-server";
-import { typeRegistry } from "../../generated/model-registry.js";
+import {
+  GoogleWorkspaceReader,
+  ResourcesContext,
+  type GoogleWorkspaceClient,
+} from "@access-desk/resources-server";
+import { TenantsContext, type DeclaredTenantsContext } from "@access-desk/tenants-server";
 import { Closing } from "../closing.js";
-import { ReachedOrganizationMembers } from "./organization-members.js";
+import { ReachedMemberships } from "./memberships.js";
 import { AccessDeskDeliveryStrategy } from "./delivery-strategy.js";
+import { ApplicationTenantProvisioning } from "./tenant-provisioning.js";
 
-/** How the application is assembled. */
+/** The options the application is assembled with. */
 export interface AccessDeskOptions {
   /**
    * Returns the address of the application server, once it listens.
    *
-   * Identity uses it to add a person to an organization's members when an
-   * administrator adds them.
+   * The Resources bounded context uses it to ask the Identity bounded context
+   * for the person an organization adds to its members.
    */
   readonly server: () => string;
   /**
-   * Where the application keeps its data: each organization apart, and
-   * everything that belongs to no organization together.
+   * The storage the application keeps its data in: each organization apart,
+   * and everything that belongs to no organization together.
    */
   readonly storage: StorageFactory;
   /**
@@ -51,25 +55,25 @@ export interface AccessDeskOptions {
    * process delivers them.
    */
   readonly delivery?: ServerEnvironmentDelivery;
+  /** The client of Google Workspace that reads the data of organizations. */
+  readonly googleWorkspaceClient: GoogleWorkspaceClient;
 }
 
 /** The assembled application. */
 export interface AccessDesk {
-  /** The application, with both contexts, for a server to serve. */
+  /** The application, with its three contexts, for a server to serve. */
   readonly application: Application;
   /**
-   * The service through which Identity adds people to organizations' members.
+   * The memberships, which the Resources bounded context claims for the
+   * people an organization registers.
    *
    * It holds a connection to the application server, which the server closes
    * when it stops.
    */
-  readonly members: ReachedOrganizationMembers;
-  /** The register of the organizations the application keeps. */
-  readonly organizations: TenantIndex;
+  readonly memberships: ReachedMemberships;
+  /** The tenant index of the application, with a tenant for each organization. */
+  readonly tenantIndex: TenantIndex;
 }
-
-/** The storage group the register of organizations is kept in. */
-const ORGANIZATIONS = new StorageGroup("organizations");
 
 /** Assembles the application. */
 export const AccessDesk = {
@@ -78,15 +82,16 @@ export const AccessDesk = {
    *
    * 1. Sets up the server environment over the storage. The messages go in
    *    the shards of `AccessDeskDeliveryStrategy`.
-   * 2. Opens the register of the organizations the application keeps. The
-   *    register is kept in the shared database, which is the one list of the
-   *    organizations, so Resources takes only what is given in a registered
-   *    organization.
-   * 3. Builds the application with both contexts.
+   * 2. Declares the Tenants bounded context with its tenant index. The
+   *    Resources bounded context takes only what is given in a tenant the
+   *    index lists.
+   * 3. Builds the application with the three contexts. The framework creates
+   *    the tables of every registered organization, and starts watching the
+   *    subscriptions people hold.
    *
    * When a step fails, closes what the steps before it opened.
    *
-   * @param options How to assemble the application.
+   * @param options The options to assemble the application with.
    * @returns The application, ready to be served.
    */
   async assemble(options: AccessDeskOptions): Promise<AccessDesk> {
@@ -96,7 +101,6 @@ export const AccessDesk = {
         .under(Environment.instance().type, (settings) => {
           settings.use({
             storageFactory: options.storage,
-            typeRegistry,
             deliveryStrategy: AccessDeskDeliveryStrategy,
             ...(options.delivery === undefined ? {} : { delivery: options.delivery }),
           });
@@ -105,28 +109,43 @@ export const AccessDesk = {
     } catch (error) {
       return abandon(error, [options.delivery, options.storage]);
     }
-    let organizations: TenantIndex;
+    let application: Application | undefined;
+    const provisioning = ApplicationTenantProvisioning.of(() => {
+      if (application === undefined) {
+        throw new Error("A tenant is registered before the application is built.");
+      }
+      return application;
+    });
+    let tenants: DeclaredTenantsContext;
     try {
-      organizations = await PersistentTenantIndex.create({
-        storageFactory: options.storage,
-        group: ORGANIZATIONS,
+      tenants = await TenantsContext.create({
+        storage: options.storage,
+        provisioning,
+        subscriptions: new InMemorySubscriptionRegistry(),
       });
     } catch (error) {
       return abandon(error, [environment]);
     }
-    const members = ReachedOrganizationMembers.through(options.server);
+    const memberships = ReachedMemberships.through(options.server);
     const builder = Application.newBuilder();
     try {
-      const application = await builder
+      application = await builder
         .setServerEnvironment(environment)
-        .setTenantIndex(organizations)
-        .add(IdentityContext.create({ members, subscriptions: new InMemorySubscriptionRegistry() }))
-        .add(ResourcesContext.create({ subscriptions: new InMemorySubscriptionRegistry() }))
+        .setTenantIndex(tenants.index)
+        .add(IdentityContext.create({ subscriptions: new InMemorySubscriptionRegistry() }))
+        .add(
+          ResourcesContext.create({
+            memberships,
+            organizationSourceReaders: [new GoogleWorkspaceReader(options.googleWorkspaceClient)],
+            subscriptions: new InMemorySubscriptionRegistry(),
+          }),
+        )
+        .add(tenants.context)
         .build();
-      return { application, members, organizations: application.tenantIndex() };
     } catch (error) {
-      return abandon(error, [builder, organizations, environment, members]);
+      return abandon(error, [builder, tenants.index, environment, memberships]);
     }
+    return { application, memberships, tenantIndex: application.tenantIndex() };
   },
 };
 
@@ -134,9 +153,9 @@ export const AccessDesk = {
  * Closes what was opened for an application that was not built, and throws
  * why it was not built.
  *
- * @param error Why the application was not built.
- * @param opened What was opened for it, in the order to close it; `undefined`
- *   stands for what was not given.
+ * @param error The cause of the failed build.
+ * @param opened The resources opened for it, in the order to close them;
+ *   `undefined` stands for one that was not given.
  */
 async function abandon(
   error: unknown,
