@@ -12,12 +12,23 @@
  * and limitations under the License.
  */
 
-import { create, isMessage, type Message, type MessageShape } from "@bufbuild/protobuf";
+import { create, equals, isMessage, type Message, type MessageShape } from "@bufbuild/protobuf";
 import type { GenMessage } from "@bufbuild/protobuf/codegenv2";
 import type { Any } from "@bufbuild/protobuf/wkt";
 import type { AuthenticatedPrincipal, IncomingRequest } from "@spine-event-engine/auth";
 import { AnyPacker, TypeUrls } from "@spine-event-engine/core";
-import { Filter_Operator, type Target } from "@spine-event-engine/proto/client";
+import {
+  CommandIdSchema,
+  OriginSchema,
+  TenantIdSchema,
+  type ActorContext,
+  type Origin,
+} from "@spine-event-engine/proto";
+import {
+  CompositeFilter_CompositeOperator,
+  Filter_Operator,
+  type Target,
+} from "@spine-event-engine/proto/client";
 import { AccessGrantViewSchema } from "@access-desk/resources-model/generated/accessdesk/resources/access/grant/resource_access_pb.js";
 import { RevokeAccessGrantSchema } from "@access-desk/resources-model/generated/accessdesk/resources/access/grant/commands_pb.js";
 import {
@@ -31,6 +42,17 @@ import {
   SubmitAccessExtensionRequestSchema,
   SubmitAccessRequestSchema,
 } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/commands_pb.js";
+import {
+  AccessExtensionRequestSubmissionStartedSchema,
+  AccessRequestCanceledSchema,
+  AccessRequestSubmissionStartedSchema,
+} from "@access-desk/resources-model/generated/accessdesk/resources/access/request/events_pb.js";
+import {
+  AccessLevelNotOfferedSchema,
+  RequestAlreadyDecidedSchema,
+  RequestAlreadyPendingSchema,
+  ResourceNotOpenForRequestsSchema,
+} from "@access-desk/resources-model/generated/accessdesk/resources/access/request/rejections_pb.js";
 import { AuditEntrySchema } from "@access-desk/resources-model/generated/accessdesk/resources/audit/audit_entry_pb.js";
 import { CreateOrganizationSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/commands_pb.js";
 import { OrganizationCreatedSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/events_pb.js";
@@ -322,14 +344,103 @@ const ADMINISTRATOR_EVENTS: ReadonlySet<string> = new Set(
   ),
 );
 
+/**
+ * The outcomes of the commands a member sends, by the type of the command.
+ *
+ * An outcome is an event or a rejection the command itself causes. A member
+ * watches the outcome of a command they sent to learn how it ended.
+ */
+const MEMBER_OUTCOMES: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  outcomesOf(
+    SubmitAccessRequestSchema,
+    AccessRequestSubmissionStartedSchema,
+    ResourceNotOpenForRequestsSchema,
+    AccessLevelNotOfferedSchema,
+    RequestAlreadyPendingSchema,
+  ),
+  outcomesOf(
+    SubmitAccessExtensionRequestSchema,
+    AccessExtensionRequestSubmissionStartedSchema,
+    ResourceNotOpenForRequestsSchema,
+    RequestAlreadyPendingSchema,
+  ),
+  outcomesOf(CancelAccessRequestSchema, AccessRequestCanceledSchema, RequestAlreadyDecidedSchema),
+]);
+
+/** Pairs the type of a command with the types of its outcomes. */
+function outcomesOf(
+  command: GenMessage<Message>,
+  ...outcomes: readonly GenMessage<Message>[]
+): [string, ReadonlySet<string>] {
+  return [TypeUrls.derive(command), new Set(outcomes.map((outcome) => TypeUrls.derive(outcome)))];
+}
+
 /** Whether a member may read or watch what a request asks for. */
 function mayRead(target: Target, asking: Asking, desk: AccessDesk): boolean | Promise<boolean> {
   return MEMBER_READS.get(target.type)?.(target, asking, desk) ?? false;
 }
 
+/**
+ * Whether a target asks only for an outcome of one command the person sent.
+ *
+ * Its one condition names the command as the event's direct origin. The
+ * origin and the subscription both name the person as the actor and their
+ * organization as the tenant.
+ */
+function watchesOwnOutcome(target: Target, context: ActorContext, asking: Asking): boolean {
+  const origin = onlyOrigin(target);
+  const command = origin?.message;
+  const id =
+    command?.id === undefined ? undefined : AnyPacker.tryUnpack(command.id, CommandIdSchema);
+  const tenant = create(TenantIdSchema, {
+    kind: { case: "value", value: asking.organization.value },
+  });
+  return (
+    origin !== undefined &&
+    command !== undefined &&
+    id !== undefined &&
+    id.uuid.trim() !== "" &&
+    (MEMBER_OUTCOMES.get(command.typeUrl)?.has(target.type) ?? false) &&
+    origin.actorContext?.actor?.value === asking.person.uuid &&
+    context.actor?.value === asking.person.uuid &&
+    origin.actorContext.tenantId !== undefined &&
+    context.tenantId !== undefined &&
+    equals(TenantIdSchema, origin.actorContext.tenantId, tenant) &&
+    equals(TenantIdSchema, context.tenantId, tenant)
+  );
+}
+
+/**
+ * The origin a target names as the only condition on its events.
+ *
+ * A target with any other condition beside it, or with none, names no origin.
+ */
+function onlyOrigin(target: Target): Origin | undefined {
+  if (target.criterion.case !== "filters") {
+    return undefined;
+  }
+  const { idFilter, filter: composites } = target.criterion.value;
+  const [composite] = composites;
+  const [only] = composite?.filter ?? [];
+  if (
+    idFilter !== undefined ||
+    composites.length !== 1 ||
+    composite?.operator !== CompositeFilter_CompositeOperator.ALL ||
+    composite.compositeFilter.length > 0 ||
+    composite.filter.length !== 1 ||
+    only?.operator !== Filter_Operator.EQUAL ||
+    only.fieldPath?.fieldName.join(".") !== "context.past_message" ||
+    only.value === undefined
+  ) {
+    return undefined;
+  }
+  return AnyPacker.tryUnpack(only.value, OriginSchema);
+}
+
 /** Whether a subscription names at least one target and a member may watch each of them. */
 async function mayWatch(
   targets: readonly Target[],
+  context: ActorContext,
   asking: Asking,
   desk: AccessDesk,
 ): Promise<boolean> {
@@ -338,6 +449,7 @@ async function mayWatch(
   }
   for (const target of targets) {
     const allowed =
+      watchesOwnOutcome(target, context, asking) ||
       (asking.administrator && ADMINISTRATOR_EVENTS.has(target.type)) ||
       (await mayRead(target, asking, desk));
     if (!allowed) {
@@ -472,7 +584,8 @@ export const Policy = {
    *    among its members.
    * 2. A command must be one a member may give.
    * 3. A query, and each target of a subscription, must be for something the
-   *    member may see.
+   *    member may see. A subscription may also ask for the outcome of a
+   *    command the member sent.
    * 4. An application query is refused: the application answers none to a
    *    member yet.
    *
@@ -531,7 +644,7 @@ export const Policy = {
         case "query":
           return mayRead(request.target, asking, desk);
         case "subscribe":
-          return mayWatch(request.targets, asking, desk);
+          return mayWatch(request.targets, request.requestedContext, asking, desk);
         case "app-query":
           return false;
         case "activate":

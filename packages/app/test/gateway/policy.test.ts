@@ -15,7 +15,11 @@
 import { create } from "@bufbuild/protobuf";
 import type { AuthenticatedPrincipal, IncomingRequest } from "@spine-event-engine/auth";
 import { TypeUrls } from "@spine-event-engine/core";
-import { Filter_Operator, TargetSchema } from "@spine-event-engine/proto/client";
+import {
+  CompositeFilter_CompositeOperator,
+  Filter_Operator,
+  TargetSchema,
+} from "@spine-event-engine/proto/client";
 import { describe, expect, it } from "vitest";
 import { OrganizationRole } from "@access-desk/identity-model/generated/accessdesk/identity/values_pb.js";
 import {
@@ -53,7 +57,25 @@ import {
 } from "@access-desk/resources-model/generated/accessdesk/resources/organization/commands_pb.js";
 import { RegisterResourceSchema } from "@access-desk/resources-model/generated/accessdesk/resources/resource/resource_registration_commands_pb.js";
 import { OrganizationViewSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/organization_pb.js";
-import { CancelAccessRequestSchema } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/commands_pb.js";
+import {
+  ApproveAccessRequestSchema,
+  CancelAccessRequestSchema,
+  SubmitAccessExtensionRequestSchema,
+  SubmitAccessRequestSchema,
+} from "@access-desk/resources-model/generated/accessdesk/resources/access/request/commands_pb.js";
+import {
+  AccessExtensionRequestSubmissionStartedSchema,
+  AccessRequestApprovalStartedSchema,
+  AccessRequestCanceledSchema,
+  AccessRequestSubmissionStartedSchema,
+  AccessRequestSubmittedSchema,
+} from "@access-desk/resources-model/generated/accessdesk/resources/access/request/events_pb.js";
+import {
+  AccessLevelNotOfferedSchema,
+  RequestAlreadyDecidedSchema,
+  RequestAlreadyPendingSchema,
+  ResourceNotOpenForRequestsSchema,
+} from "@access-desk/resources-model/generated/accessdesk/resources/access/request/rejections_pb.js";
 import { OpenResourceForRequestsSchema } from "@access-desk/resources-model/generated/accessdesk/resources/resource/commands_pb.js";
 import { RegisterTenantSchema } from "@access-desk/tenants-model/generated/accessdesk/tenants/commands_pb.js";
 import { TenantRegisteredSchema } from "@access-desk/tenants-model/generated/accessdesk/tenants/events_pb.js";
@@ -67,6 +89,7 @@ import {
   ADMINISTRATORS,
   NOBODY,
   appQuery,
+  bentOutcomeOf,
   applicationAdministrator,
   byId,
   command,
@@ -74,12 +97,17 @@ import {
   everythingOf,
   googleWorkspace,
   inOrganization,
+  forMe,
+  forSomebodyElse,
   me,
+  originOf,
+  outcomeOf,
   payroll,
   principal,
   readOrWatch,
   somebodyElse,
   subscription,
+  watching,
   where,
 } from "./given/policy.js";
 
@@ -512,6 +540,179 @@ describe("Gateway policy should", () => {
             },
           ],
         }),
+      ),
+    ).toBe(false);
+  });
+
+  it("let a member watch how each command they sent ended", async () => {
+    const member = Policy.authorization(desk() as unknown as AccessDesk, NOBODY);
+    const submitted = originOf(SubmitAccessRequestSchema);
+    const extended = originOf(SubmitAccessExtensionRequestSchema);
+    const canceled = originOf(CancelAccessRequestSchema);
+
+    expect(
+      await member(
+        principal,
+        watching([
+          outcomeOf(AccessRequestSubmissionStartedSchema, submitted),
+          outcomeOf(ResourceNotOpenForRequestsSchema, submitted),
+          outcomeOf(AccessLevelNotOfferedSchema, submitted),
+          outcomeOf(RequestAlreadyPendingSchema, submitted),
+        ]),
+      ),
+    ).toBe(true);
+    expect(
+      await member(
+        principal,
+        watching([
+          outcomeOf(AccessExtensionRequestSubmissionStartedSchema, extended),
+          outcomeOf(ResourceNotOpenForRequestsSchema, extended),
+          outcomeOf(RequestAlreadyPendingSchema, extended),
+        ]),
+      ),
+    ).toBe(true);
+    expect(
+      await member(
+        principal,
+        watching([
+          outcomeOf(AccessRequestCanceledSchema, canceled),
+          outcomeOf(RequestAlreadyDecidedSchema, canceled),
+        ]),
+      ),
+    ).toBe(true);
+  });
+
+  it("refuse watching how a command of another person ended, or a command sent in another organization", async () => {
+    const member = Policy.authorization(desk() as unknown as AccessDesk, NOBODY);
+    const started = (origin: ReturnType<typeof originOf>) =>
+      outcomeOf(AccessRequestSubmissionStartedSchema, origin);
+
+    expect(
+      await member(
+        principal,
+        watching([started(originOf(SubmitAccessRequestSchema, { actor: "person-2" }))]),
+      ),
+    ).toBe(false);
+    expect(
+      await member(
+        principal,
+        watching([started(originOf(SubmitAccessRequestSchema))], { actor: "person-2" }),
+      ),
+    ).toBe(false);
+    expect(
+      await member(
+        principal,
+        watching([started(originOf(SubmitAccessRequestSchema, { organization: "globex" }))]),
+      ),
+    ).toBe(false);
+    expect(
+      await member(
+        principal,
+        watching([started(originOf(SubmitAccessRequestSchema))], { organization: "globex" }),
+      ),
+    ).toBe(false);
+  });
+
+  it("refuse watching an event the command does not cause itself, or how a command a member does not send ended", async () => {
+    const member = Policy.authorization(desk() as unknown as AccessDesk, NOBODY);
+    const submitted = originOf(SubmitAccessRequestSchema);
+
+    // A later step of the request, and the outcome of another command.
+    expect(
+      await member(principal, watching([outcomeOf(AccessRequestSubmittedSchema, submitted)])),
+    ).toBe(false);
+    expect(
+      await member(principal, watching([outcomeOf(AccessRequestCanceledSchema, submitted)])),
+    ).toBe(false);
+    expect(
+      await member(
+        principal,
+        watching([
+          outcomeOf(AccessRequestApprovalStartedSchema, originOf(ApproveAccessRequestSchema)),
+        ]),
+      ),
+    ).toBe(false);
+  });
+
+  it("refuse watching an outcome with another condition beside its origin, every outcome of a kind, or the outcome of a command with no ID", async () => {
+    const member = Policy.authorization(desk() as unknown as AccessDesk, NOBODY);
+
+    expect(
+      await member(
+        principal,
+        watching([
+          outcomeOf(
+            AccessRequestSubmissionStartedSchema,
+            originOf(SubmitAccessRequestSchema),
+            forMe,
+          ),
+        ]),
+      ),
+    ).toBe(false);
+    expect(
+      await member(principal, watching([everythingOf(AccessRequestSubmissionStartedSchema)])),
+    ).toBe(false);
+    expect(
+      await member(
+        principal,
+        watching([
+          outcomeOf(
+            AccessRequestSubmissionStartedSchema,
+            originOf(SubmitAccessRequestSchema, { id: " " }),
+          ),
+        ]),
+      ),
+    ).toBe(false);
+  });
+
+  it("refuse watching an outcome whose origin is joined by another operator, sits beside other conditions or identifiers, compares otherwise, or names another field", async () => {
+    const member = Policy.authorization(desk() as unknown as AccessDesk, NOBODY);
+    const canceled = originOf(CancelAccessRequestSchema);
+    const bent = (shape: Parameters<typeof bentOutcomeOf>[2]) =>
+      watching([bentOutcomeOf(AccessRequestCanceledSchema, canceled, shape)]);
+
+    // The origin alone, as the client sends it, passes.
+    expect(await member(principal, bent({}))).toBe(true);
+    // Either the person's own cancel, or anybody's cancel of another person's request.
+    expect(
+      await member(
+        principal,
+        bent({ joined: CompositeFilter_CompositeOperator.EITHER, nested: [forSomebodyElse] }),
+      ),
+    ).toBe(false);
+    expect(
+      await member(principal, bent({ joined: CompositeFilter_CompositeOperator.EITHER })),
+    ).toBe(false);
+    expect(await member(principal, bent({ nested: [forSomebodyElse] }))).toBe(false);
+    expect(await member(principal, bent({ ids: [me] }))).toBe(false);
+    expect(await member(principal, bent({ comparison: Filter_Operator.GREATER_THAN }))).toBe(false);
+    expect(await member(principal, bent({ path: ["context", "origin"] }))).toBe(false);
+  });
+
+  it("refuse watching how a command sent in no organization ended", async () => {
+    const member = Policy.authorization(desk() as unknown as AccessDesk, NOBODY);
+    const nowhere = originOf(SubmitAccessRequestSchema, { organization: null });
+
+    expect(
+      await member(
+        principal,
+        watching([outcomeOf(AccessRequestSubmissionStartedSchema, nowhere)], {
+          organization: null,
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it("refuse a subscription that joins the outcome of the person's command with a target they may not watch", async () => {
+    const member = Policy.authorization(desk() as unknown as AccessDesk, NOBODY);
+
+    expect(
+      await member(
+        principal,
+        watching([
+          outcomeOf(AccessRequestSubmissionStartedSchema, originOf(SubmitAccessRequestSchema)),
+          everythingOf(AccessRequestCanceledSchema),
+        ]),
       ),
     ).toBe(false);
   });
