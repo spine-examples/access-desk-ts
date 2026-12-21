@@ -220,11 +220,11 @@ describe("AccessDesk should", () => {
         }),
       )
       .mockResolvedValueOnce(
-        create(ResourceCatalogItemSchema, { id: resource, policy: { manager: [person] } }),
-      )
-      .mockResolvedValueOnce(
         create(AccessRequestViewSchema, { id: accessRequest, snapshot: { requester: person } }),
       );
+    reads.find.mockResolvedValueOnce([
+      create(ResourceCatalogItemSchema, { id: resource, policy: { manager: [person] } }),
+    ]);
 
     expect((await desk.member(organization, person))?.emailAddress).toEqual(email);
     expect(await desk.manages(organization, person, resource)).toBe(true);
@@ -232,14 +232,19 @@ describe("AccessDesk should", () => {
     expect(inOrganization).toHaveBeenCalledWith(organization);
     expect(reads.readById.mock.calls.map((call): unknown => call[3])).toEqual([
       organization,
-      resource,
       accessRequest,
     ]);
+    expect(reads.find).toHaveBeenCalledWith(
+      expect.anything(),
+      ResourceCatalogItemSchema,
+      expect.anything(),
+    );
   });
 
   it("report no membership, management, or request ownership when their views are absent", async () => {
     const { desk } = givenDesk();
     reads.readById.mockResolvedValue(undefined);
+    reads.find.mockResolvedValue([]);
 
     expect(await desk.member(organization, person)).toBeUndefined();
     expect(

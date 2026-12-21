@@ -14,7 +14,7 @@
 
 import { create } from "@bufbuild/protobuf";
 import type { Any } from "@bufbuild/protobuf/wkt";
-import { AnyPacker, TypeUrls } from "@spine-event-engine/core";
+import { AnyPacker, Ordering, TypeUrl } from "@spine-event-engine/core";
 import { TopicSchema } from "@spine-event-engine/proto/client";
 import { expect } from "vitest";
 import { PersonIdSchema } from "@access-desk/identity-model/generated/accessdesk/identity/identifiers_pb.js";
@@ -28,7 +28,10 @@ import {
   AuditEntrySchema,
   type AuditEntry,
 } from "@access-desk/resources-model/generated/accessdesk/resources/audit/audit_entry_pb.js";
-import { AuditEntryQuery } from "@access-desk/resources-model/generated/accessdesk/resources/audit/audit_entry_query.js";
+import {
+  AuditEntryQuery,
+  AuditEntryQueryColumns,
+} from "@access-desk/resources-model/generated/accessdesk/resources/audit/audit_entry_query.js";
 import {
   AccessRequestIdSchema,
   ResourceIdSchema,
@@ -43,6 +46,7 @@ import { RegisterResourceSchema } from "@access-desk/resources-model/generated/a
 import { ResourceCatalogItemSchema } from "@access-desk/resources-model/generated/accessdesk/resources/resource/resource_pb.js";
 import { Sensitivity } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 
+import { stateOf } from "../../server/given/hosted.js";
 import {
   afterwards,
   browserClient,
@@ -65,6 +69,7 @@ export function registerResource(
   resource: string,
   organization = "acme",
   manager: string = administrator.person,
+  name: string = resource,
 ): Promise<string> {
   return post(
     running,
@@ -73,11 +78,34 @@ export function registerResource(
     create(RegisterResourceSchema, {
       id: { uuid: resource },
       organization: organizationId(organization),
-      name: resource,
+      name,
       description: `${resource} production`,
       category: "application",
       sensitivity: Sensitivity.RESTRICTED,
       manager: [{ uuid: manager }],
+      accessLevel: [{ name: "Read", rank: 1 }],
+      maximumDuration: { seconds: 3600n },
+    }),
+  );
+}
+
+/** Has an organization administrator of Acme register a resource described in five megabytes. */
+export function registerOversizedResource(
+  running: Running,
+  administrator: Signed,
+): Promise<string> {
+  return post(
+    running,
+    { ...administrator, organization: "acme" },
+    RegisterResourceSchema,
+    create(RegisterResourceSchema, {
+      id: { uuid: "oversized" },
+      organization: organizationId("acme"),
+      name: "oversized",
+      description: "x".repeat(5 * 1024 * 1024),
+      category: "application",
+      sensitivity: Sensitivity.RESTRICTED,
+      manager: [{ uuid: administrator.person }],
       accessLevel: [{ name: "Read", rank: 1 }],
       maximumDuration: { seconds: 3600n },
     }),
@@ -104,7 +132,7 @@ export function readAuditTrail(
       : AuditEntryQuery.create()
           .resource()
           .is(create(ResourceIdSchema, { uuid: of }))
-          .orderBy("when", "desc")
+          .orderBy(AuditEntryQueryColumns.when, Ordering.descending)
           .build(),
   );
 }
@@ -122,7 +150,7 @@ export function readAuditTrailOfActor(
     AuditEntryQuery.create()
       .actor()
       .is(create(PersonIdSchema, { uuid: actor }))
-      .orderBy("when", "desc")
+      .orderBy(AuditEntryQueryColumns.when, Ordering.descending)
       .build(),
   );
 }
@@ -154,11 +182,12 @@ export const AuditTrail = {
 
 /** Reads a resource of an organization's catalog, as the application server holds it. */
 export function catalogItem(running: Running, organization: string, resource: string) {
-  return running.resources
-    .stand()
-    .read(ResourceCatalogItemSchema, create(ResourceIdSchema, { uuid: resource }), {
-      tenantId: tenant(organization),
-    });
+  return stateOf(
+    running.resources.stand(),
+    ResourceCatalogItemSchema,
+    create(ResourceIdSchema, { uuid: resource }),
+    { tenantId: tenant(organization) },
+  );
 }
 
 /**
@@ -180,6 +209,56 @@ export async function givenOpenResource(running: Running): Promise<Signed> {
   ).toBe("ok");
   await eventually(catalogued, (item) => item?.policy?.openForRequests === true);
   return noah;
+}
+
+/**
+ * Has an organization administrator of Acme register payroll, then register a
+ * second resource under the same name with another manager, and waits until the
+ * second registration fails.
+ */
+export async function givenFailedRegistration(
+  running: Running,
+  administrator: Signed,
+  manager: Signed,
+): Promise<void> {
+  expect(await registerResource(running, administrator, "payroll")).toBe("ok");
+  await registrationEnded(running, administrator, "payroll", "ResourceRegistered");
+  expect(
+    await registerResource(
+      running,
+      administrator,
+      "payroll-again",
+      "acme",
+      manager.person,
+      "payroll",
+    ),
+  ).toBe("ok");
+  await registrationEnded(running, administrator, "payroll-again", "ResourceRegistrationFailed");
+}
+
+/** Waits until the audit trail of Acme records how the registration of a resource ended. */
+async function registrationEnded(
+  running: Running,
+  administrator: Signed,
+  resource: string,
+  ending: string,
+): Promise<void> {
+  const ended = (entries: AuditEntry[] | "refused") =>
+    entries !== "refused" && entries.some((entry) => AuditTrail.eventOf(entry) === ending);
+  const entries = await eventually(() => readAuditTrail(running, administrator, resource), ended);
+  if (!ended(entries)) {
+    throw new Error(`The registration of ${resource} did not end with ${ending}.`);
+  }
+}
+
+/** Has somebody open a resource of Acme for requests. */
+export function openForRequests(running: Running, as: Signed, resource: string): Promise<string> {
+  return post(
+    running,
+    { ...as, organization: "acme" },
+    OpenResourceForRequestsSchema,
+    create(OpenResourceForRequestsSchema, { id: { uuid: resource } }),
+  );
 }
 
 /** Has somebody ask for an hour of read access to payroll. */
@@ -206,11 +285,12 @@ export function submitRequest(
 
 /** Reads a request of an organization, as the application server holds it. */
 export function accessRequest(running: Running, organization: string, id: string) {
-  return running.resources
-    .stand()
-    .read(AccessRequestViewSchema, create(AccessRequestIdSchema, { uuid: id }), {
-      tenantId: tenant(organization),
-    });
+  return stateOf(
+    running.resources.stand(),
+    AccessRequestViewSchema,
+    create(AccessRequestIdSchema, { uuid: id }),
+    { tenantId: tenant(organization) },
+  );
 }
 
 /**
@@ -274,7 +354,7 @@ export async function watchCatalog(
       id: { value: `catalog-${crypto.randomUUID()}` },
       target: [
         {
-          type: TypeUrls.derive(ResourceCatalogItemSchema),
+          type: TypeUrl.from(ResourceCatalogItemSchema),
           criterion: { case: "includeAll", value: true },
         },
       ],

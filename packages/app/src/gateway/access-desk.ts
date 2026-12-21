@@ -28,7 +28,6 @@ import { ExternalIdentityViewSchema } from "@access-desk/identity-model/generate
 import { PersonViewSchema } from "@access-desk/identity-model/generated/accessdesk/identity/person/person_pb.js";
 import {
   AccessRequestIdSchema,
-  ResourceIdSchema,
   type AccessRequestId,
   type ResourceId,
 } from "@access-desk/resources-model/generated/accessdesk/resources/identifiers_pb.js";
@@ -38,6 +37,7 @@ import {
   type OrganizationView,
 } from "@access-desk/resources-model/generated/accessdesk/resources/organization/organization_pb.js";
 import { ResourceCatalogItemSchema } from "@access-desk/resources-model/generated/accessdesk/resources/resource/resource_pb.js";
+import { ResourceCatalogItemQuery } from "@access-desk/resources-model/generated/accessdesk/resources/resource/resource_query.js";
 import type { OrganizationMember } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 import { ServerRequests, type ServerConnection, type ServerRequest } from "../server/client.js";
 
@@ -205,11 +205,10 @@ export class AccessDesk {
     person: PersonId,
     resource: ResourceId,
   ): Promise<boolean> {
-    const item = await ServerRequests.readById(
+    const [item] = await ServerRequests.find(
       this.#in(organization),
       ResourceCatalogItemSchema,
-      ResourceIdSchema,
-      resource,
+      ResourceCatalogItemQuery.create().byId(resource).deleted().is(false).build(),
     );
     return item?.policy?.manager.some((manager) => manager.uuid === person.uuid) ?? false;
   }
