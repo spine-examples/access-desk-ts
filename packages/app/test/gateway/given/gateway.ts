@@ -16,7 +16,7 @@ import { generateKeyPairSync } from "node:crypto";
 import { create, type Message, type MessageShape } from "@bufbuild/protobuf";
 import type { GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { Client } from "@spine-event-engine/client-web";
-import { AnyPacker, TypeUrls } from "@spine-event-engine/core";
+import { AnyPacker, TypeUrl } from "@spine-event-engine/core";
 import { EmailAddressSchema, UserIdSchema } from "@spine-event-engine/proto";
 import {
   QueryIdSchema,
@@ -39,6 +39,7 @@ import {
   give,
   givenServer,
   organizationView,
+  stateOf,
   tenant as tenantOf,
   type Hosted,
 } from "../../server/given/hosted.js";
@@ -50,12 +51,12 @@ type ProvidersModule = typeof import("../../../dist/src/gateway/providers.js");
 type External = NonNullable<Parameters<AppModule["Gateway"]["start"]>[0]["external"]>;
 
 /** The address of the page that calls the gateway. */
-export const ORIGIN = "http://app.test";
+const ORIGIN = "http://app.test";
 /** The page an outside identity provider sends people back to. */
 export const CALLBACK = "https://app.test/signed-in";
 
 /** The key the gateways of the tests sign sessions with. */
-export const SESSION_KEY = await sessionKey();
+const SESSION_KEY = await sessionKey();
 
 /** The email address of the application administrator of the tests. */
 export const APPLICATION_ADMINISTRATOR = "ada@access-desk.example";
@@ -138,9 +139,9 @@ function fakeProviders(providers: ProvidersModule): External {
 }
 
 /**
- * Creates an identity provider that confirms `<subject>:<email>:<name>` codes,
- * for the tests. A code without an email address stands for an account the provider
- * has verified no address for. The name may be left out.
+ * Creates an identity provider that confirms `<subject>:<email>:<name>:<picture>`
+ * codes, for the tests. A code without an email address stands for an account the
+ * provider has verified no address for. The name and the picture may be left out.
  */
 function fakeProvider(
   kind: IdentityProvider,
@@ -158,11 +159,18 @@ function fakeProvider(
       provider: {
         issuer,
         exchangeAuthorizationCode({ code }) {
-          const [subject = "", email = "", name = ""] = code.split(":");
+          const [subject = "", email = "", name = "", ...address] = code.split(":");
+          const picture = address.join(":");
           return Promise.resolve(
             subject === "" || email === ""
               ? undefined
-              : identities.of(issuer, subject, email, name === "" ? undefined : name),
+              : identities.of(
+                  issuer,
+                  subject,
+                  email,
+                  name === "" ? undefined : name,
+                  picture === "" ? undefined : picture,
+                ),
           );
         },
       },
@@ -207,7 +215,7 @@ async function givenOrganization(
     throw new Error(`${administrator} was not added to ${name}.`);
   }
   const joined = await eventually(
-    () => hosted.identity.stand().read(PersonViewSchema, person),
+    () => stateOf(hosted.identity.stand(), PersonViewSchema, person),
     (view) => view?.organization?.value === name,
   );
   if (joined?.organization?.value !== name) {
@@ -383,7 +391,7 @@ export function everything(
   return create(QuerySchema, {
     id: create(QueryIdSchema, { value: `all-${crypto.randomUUID()}` }),
     target: create(TargetSchema, {
-      type: TypeUrls.derive(schema),
+      type: TypeUrl.from(schema),
       criterion: { case: "includeAll", value: true },
     }),
     context: new SignalMetadata().actorContext({

@@ -13,7 +13,12 @@
  */
 
 import { describe, expect, it, vi } from "vitest";
-import { organization, sessionRoutesFixture as fixture } from "../given/session-routes.js";
+import { ACCOUNT_PICTURE } from "../given/providers.js";
+import {
+  organization,
+  pictured,
+  sessionRoutesFixture as fixture,
+} from "../given/session-routes.js";
 
 describe("Gateway session routes should", () => {
   it("serialize typed session values with the organization the session works in", async () => {
@@ -23,12 +28,23 @@ describe("Gateway session routes should", () => {
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
-      person: { id: "person-1", email: "maya@example.com", name: "Maya" },
+      person: { id: "person-1", email: "maya@example.com", name: "Maya", picture: null },
       accounts: [{ provider: "google", subject: "1" }],
       organization: { id: "acme", name: "Acme", role: "administrator" },
       applicationAdministrator: false,
     });
     expect(desk.organization).toHaveBeenCalledWith(organization);
+  });
+
+  it("show the picture of the account the session was signed in with", async () => {
+    const { call, sessions } = fixture();
+    sessions.resolve.mockResolvedValueOnce({ principal: pictured });
+
+    const response = await call("/auth/session");
+
+    expect(((await response.json()) as { person: { picture: unknown } }).person.picture).toBe(
+      ACCOUNT_PICTURE,
+    );
   });
 
   it("tell an application administrator that they are one, whatever the case of their email address", async () => {

@@ -39,6 +39,8 @@ export interface Session {
   readonly person: SignedIn;
   /** The organization the person belongs to, when they belong to one. */
   readonly organization: OrganizationId | undefined;
+  /** The address of the picture of the account the person signed in with, when it has one. */
+  readonly picture: string | undefined;
 }
 
 /** The token of the session a request carries. */
@@ -147,7 +149,7 @@ async function sessionOf(
 ): Promise<Session | undefined> {
   const token = SessionToken.of(request);
   const principal = token === undefined ? undefined : (await sessions.resolve(token))?.principal;
-  const { email, name, organization } = principal?.attributes ?? {};
+  const { email, name, organization, picture } = principal?.attributes ?? {};
   return principal === undefined || email === undefined
     ? undefined
     : {
@@ -160,5 +162,6 @@ async function sessionOf(
           organization === undefined
             ? undefined
             : create(OrganizationIdSchema, { value: organization }),
+        picture,
       };
 }

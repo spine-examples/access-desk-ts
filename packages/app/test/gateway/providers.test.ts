@@ -15,6 +15,7 @@
 import { describe, expect, it } from "vitest";
 import { IdentityProvider } from "@access-desk/identity-model/generated/accessdesk/identity/values_pb.js";
 import { ConfirmedIdentity } from "../../src/gateway/providers.js";
+import { ACCOUNT_PICTURE, FOREIGN_PICTURES } from "./given/providers.js";
 
 describe("Gateway provider mapping should", () => {
   it("carry a confirmed account's issuer, subject, email, and display name", () => {
@@ -44,6 +45,34 @@ describe("Gateway provider mapping should", () => {
     expect(ConfirmedIdentity.personIn(IdentityProvider.GOOGLE, identity)?.name).toBe(
       "no-name@example.com",
     );
+  });
+
+  it("keep the picture of a Google account, and leave it out of the person Identity is asked about", () => {
+    const identity = ConfirmedIdentity.of(
+      "issuer",
+      "subject-4",
+      "maya@example.com",
+      "Maya Chen",
+      ACCOUNT_PICTURE,
+    );
+
+    expect(ConfirmedIdentity.pictureOf(identity)).toBe(ACCOUNT_PICTURE);
+    expect(ConfirmedIdentity.personIn(IdentityProvider.GOOGLE, identity)).not.toHaveProperty(
+      "picture",
+    );
+  });
+
+  it("show no picture that is not the picture of a Google account served over HTTPS", () => {
+    for (const picture of FOREIGN_PICTURES) {
+      expect(
+        ConfirmedIdentity.pictureOf({
+          issuer: "issuer",
+          subject: "subject-5",
+          claims: { email: "maya@example.com", picture },
+        }),
+        picture,
+      ).toBeUndefined();
+    }
   });
 
   it("refuse an identity with no verified email claim", () => {
