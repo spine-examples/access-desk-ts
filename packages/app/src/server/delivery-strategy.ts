@@ -13,7 +13,6 @@
  */
 
 import type { Any } from "@bufbuild/protobuf/wkt";
-import { TypeUrl } from "@spine-event-engine/core";
 import {
   ShardIndex,
   UniformAcrossAllShards,
@@ -39,17 +38,17 @@ import { ResourceCatalogItemSchema } from "@access-desk/resources-model/generate
  */
 export const WORKERS = 4;
 
-/** The part every type URL of a receiver of the Identity bounded context contains. */
-const IDENTITY_TYPE_URL_PART = "/accessdesk.identity.";
+/** The start of the type name of every receiver of the Identity bounded context. */
+const IDENTITY_TYPE_START = "accessdesk.identity.";
 
-/** The part every type URL of a receiver of the Tenants bounded context contains. */
-const TENANTS_TYPE_URL_PART = "/accessdesk.tenants.";
+/** The start of the type name of every receiver of the Tenants bounded context. */
+const TENANTS_TYPE_START = "accessdesk.tenants.";
 
-/** The type URL of the registration of a person as a member of an organization. */
-const MEMBER_REGISTRATION_TYPE_URL = TypeUrl.from(MemberRegistrationSchema);
+/** The type name of the registration of a person as a member of an organization. */
+const MEMBER_REGISTRATION_TYPE = MemberRegistrationSchema.typeName;
 
-/** The type URLs of the views of the Resources bounded context. */
-const RESOURCES_VIEW_TYPE_URLS: ReadonlySet<string> = new Set(
+/** The type names of the views of the Resources bounded context. */
+const RESOURCES_VIEW_TYPES: ReadonlySet<string> = new Set(
   [
     OrganizationViewSchema,
     ResourceCatalogItemSchema,
@@ -57,7 +56,7 @@ const RESOURCES_VIEW_TYPE_URLS: ReadonlySet<string> = new Set(
     AccessDecisionAssignmentSchema,
     AccessGrantViewSchema,
     AuditEntrySchema,
-  ].map((schema) => TypeUrl.from(schema)),
+  ].map((schema) => schema.typeName),
 );
 
 /** A range of shards shared by a group of receivers. */
@@ -169,14 +168,14 @@ export const AccessDeskDeliveryStrategy: DeliveryStrategy = {
 
 /** Finds the range of a receiver, by the type of its state. */
 function rangeOf(targetType: string): ShardRange {
-  if (targetType === MEMBER_REGISTRATION_TYPE_URL) {
+  if (targetType === MEMBER_REGISTRATION_TYPE) {
     return MEMBER_REGISTRATIONS;
   }
-  if (targetType.includes(IDENTITY_TYPE_URL_PART)) {
+  if (targetType.startsWith(IDENTITY_TYPE_START)) {
     return IDENTITY;
   }
-  if (targetType.includes(TENANTS_TYPE_URL_PART)) {
+  if (targetType.startsWith(TENANTS_TYPE_START)) {
     return TENANTS;
   }
-  return RESOURCES_VIEW_TYPE_URLS.has(targetType) ? RESOURCES_VIEWS : RESOURCES;
+  return RESOURCES_VIEW_TYPES.has(targetType) ? RESOURCES_VIEWS : RESOURCES;
 }
