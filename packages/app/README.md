@@ -338,7 +338,12 @@ Answers `200`:
 
 ```json
 {
-  "person": { "id": "…", "email": "noah@acme.example", "name": "Noah Reyes" },
+  "person": {
+    "id": "…",
+    "email": "noah@acme.example",
+    "name": "Noah Reyes",
+    "picture": "https://lh3.googleusercontent.com/a/…"
+  },
   "accounts": [{ "provider": "google", "subject": "1001" }],
   "organization": { "id": "acme", "name": "acme", "role": "administrator" },
   "applicationAdministrator": false
@@ -347,13 +352,18 @@ Answers `200`:
 
 | Field                      | Value                                                                                                                                                               |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `person`                   | The signed-in person.                                                                                                                                               |
+| `person`                   | The signed-in person, with the `picture` of the account they signed in with, or `null` when it has none.                                                            |
 | `accounts`                 | The accounts the person signs in with, each by its provider and the name the provider gives it.                                                                     |
 | `organization`             | The organization the session works in, or `null` when the person belongs to none: its `id`, its `name`, and the person's `role` there, `member` or `administrator`. |
 | `applicationAdministrator` | Whether the person is an application administrator.                                                                                                                 |
 
 A person who was added to an organization after they signed in sees it from
 their next sign-in.
+
+The picture is the one the provider gave at sign-in. The Google provider keeps
+only a picture served over HTTPS from `lh3.googleusercontent.com`. The session
+holds the picture, and the Identity bounded context never learns it, so a new
+picture shows from the next sign-in.
 
 Answers `401` when there is no session or it has ended.
 
@@ -432,27 +442,32 @@ address, with the same `Authorization` header, as the Spine web client sends
 them. The gateway judges each as it passes and refuses whatever is not listed
 here.
 
+A request or an answer may be at most 4 MiB, and a request that opens a
+subscription at most 1 MiB. Up to 64 updates of one subscription, 1 MiB in
+all, may wait for the browser. One more closes the subscription's stream.
+
 A request names the organization it acts in, which must be the one the person
 belongs to. An application administrator also sets up the organization a
 request names, and registers tenants in a request that names no organization.
 
-| Request                                                             | Who may send it                                                            |
-| ------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `RegisterMember`                                                    | An organization administrator, for their organization, in their own name.  |
-| `PrepareOrganizationImport`, naming its outside system              | An organization administrator, for their organization, in their own name.  |
-| `ConfirmOrganizationImport`                                         | An organization administrator, for their organization, in their own name.  |
-| `SubmitAccessRequest`, `SubmitAccessExtensionRequest`               | A member, as the requester.                                                |
-| `CancelAccessRequest`                                               | The member who made the request.                                           |
-| `ApproveAccessRequest`, `DenyAccessRequest`, `RevokeAccessGrant`    | A member, as the manager. The domain checks that they manage the resource. |
-| `OpenResourceForRequests`, `CloseResourceForRequests`               | A manager of the resource, or an organization administrator.               |
-| `RegisterResource`                                                  | An organization administrator, for their organization.                     |
-| Query or subscription on a read model                               | A member, as [What a member may read](#what-a-member-may-read) describes.  |
-| Opening or canceling a subscription                                 | The person who made it, in the organization they made it in.               |
-| `CreateOrganization`                                                | An application administrator, for the organization the request names.      |
-| `RegisterMember` of an organization administrator, in nobody's name | An application administrator, for the organization the request names.      |
-| Subscription to how those two end                                   | An application administrator, in the organization the request names.       |
-| `RegisterTenant`                                                    | An application administrator, in a request that names no organization.     |
-| Subscription to how registering a tenant ends                       | An application administrator, in a request that names no organization.     |
+| Request                                                             | Who may send it                                                                                             |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `RegisterMember`                                                    | An organization administrator, for their organization, in their own name.                                   |
+| `PrepareOrganizationImport`, naming its outside system              | An organization administrator, for their organization, in their own name.                                   |
+| `ConfirmOrganizationImport`                                         | An organization administrator, for their organization, in their own name.                                   |
+| `SubmitAccessRequest`, `SubmitAccessExtensionRequest`               | A member, as the requester.                                                                                 |
+| `CancelAccessRequest`                                               | The member who made the request.                                                                            |
+| `ApproveAccessRequest`, `DenyAccessRequest`, `RevokeAccessGrant`    | A member, as the manager. The domain checks that they manage the resource.                                  |
+| `OpenResourceForRequests`, `CloseResourceForRequests`               | A manager of the resource, or an organization administrator.                                                |
+| `RegisterResource`                                                  | An organization administrator, for their organization.                                                      |
+| Query or subscription on a read model                               | A member, as [What a member may read](#what-a-member-may-read) describes.                                   |
+| Subscription to the outcome of a command                            | The member who sent it, as [Outcomes a member may subscribe to](#outcomes-a-member-may-subscribe-to) lists. |
+| Opening or canceling a subscription                                 | The person who made it, in the organization they made it in.                                                |
+| `CreateOrganization`                                                | An application administrator, for the organization the request names.                                       |
+| `RegisterMember` of an organization administrator, in nobody's name | An application administrator, for the organization the request names.                                       |
+| Subscription to how those two end                                   | An application administrator, in the organization the request names.                                        |
+| `RegisterTenant`                                                    | An application administrator, in a request that names no organization.                                      |
+| Subscription to how registering a tenant ends                       | An application administrator, in a request that names no organization.                                      |
 
 ### What a member may read
 
@@ -477,8 +492,33 @@ refused.
 
 An organization administrator may also watch
 `OrganizationImportPreparationFailed` and the rejection
-`OrganizationAlreadyImported` in their organization, the only events a member
-may subscribe to.
+`OrganizationAlreadyImported` in their organization.
 
 A subscription takes the same condition as a filter on its topic. The decision
 queue is asked for by its identifier, which is the manager's identifier.
+
+### Outcomes a member may subscribe to
+
+A member may subscribe to the outcome of a command they sent, but only of the
+commands the table names, and only to the events and the rejections it names
+for each.
+
+The subscription asks for the outcome by one condition alone. The event's
+`context.past_message` equals the origin of the command. That origin, and the
+subscription, name the member as the actor and their organization as the
+tenant. `postAndSubscribe` of the Spine web client builds such a subscription.
+
+| Command                        | Outcomes a member may subscribe to                                                                                  |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| `SubmitAccessRequest`          | `AccessRequestSubmissionStarted`, or `ResourceNotOpenForRequests`, `AccessLevelNotOffered`, `RequestAlreadyPending` |
+| `SubmitAccessExtensionRequest` | `AccessExtensionRequestSubmissionStarted`, or `ResourceNotOpenForRequests`, `RequestAlreadyPending`                 |
+| `CancelAccessRequest`          | `AccessRequestCanceled`, or `RequestAlreadyDecided`                                                                 |
+| `DenyAccessRequest`            | `AccessRequestDenied`, or `RequestAlreadyDecided`, `NotAnEligibleManager`                                           |
+| `RevokeAccessGrant`            | `AccessGrantRevoked`, or `NotResourceManager`, `AccessGrantNotActive`                                               |
+
+`AccessRequestDenied` and `AccessGrantRevoked` carry the reason the manager
+gave. A manager subscribes to them only as the outcome of their own denial or
+revocation, and no member reads them any other way.
+
+How a request ends after it starts, submitted or failed, approved or denied,
+shows in `AccessRequestView`.
