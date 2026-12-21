@@ -121,7 +121,7 @@ export interface GoogleOAuthEndpoints {
 }
 
 /** The addresses of Google's own OAuth 2.0 server. */
-export const GOOGLE_OAUTH: GoogleOAuthEndpoints = {
+const GOOGLE_OAUTH: GoogleOAuthEndpoints = {
   authorization: "https://accounts.google.com/o/oauth2/v2/auth",
   token: "https://oauth2.googleapis.com/token",
 };
