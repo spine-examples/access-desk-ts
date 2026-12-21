@@ -27,10 +27,8 @@ import {
   type NewAccessRequest,
   type ResourcePolicy,
 } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
-import {
-  AccessRequestSchema,
-  AccessRequestViewSchema,
-} from "@access-desk/resources-model/generated/accessdesk/resources/access/request/access_request_pb.js";
+import { AccessRequestSchema } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/access_request_pb.js";
+import { AccessRequestViewQuery } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/access_request_query.js";
 import {
   CheckRequestedAccessSchema,
   CheckRequestedExtensionSchema,
@@ -48,7 +46,8 @@ import type {
   RequestedExtensionChecked,
 } from "@access-desk/resources-model/generated/accessdesk/resources/access/grant/events_pb.js";
 import type { AccessGrantNotActive as GrantNotActive } from "@access-desk/resources-model/generated/accessdesk/resources/access/grant/rejections_pb.js";
-import { ResourceCatalogItemSchema } from "@access-desk/resources-model/generated/accessdesk/resources/resource/resource_pb.js";
+import type { ResourceCatalogItem } from "@access-desk/resources-model/generated/accessdesk/resources/resource/resource_pb.js";
+import { ResourceCatalogItemQuery } from "@access-desk/resources-model/generated/accessdesk/resources/resource/resource_query.js";
 import {
   AccessRequestSnapshotSchema,
   AccessRequestStatus,
@@ -544,8 +543,7 @@ export class AccessRequestProcessManager extends ProcessManager<
     id: AccessRequestId,
     resource: ResourceId,
   ): Promise<ResourcePolicy> {
-    const policy = (await this.select(ResourceCatalogItemSchema, {}).findById(resource as never))
-      ?.policy;
+    const policy = (await this.catalogItem(resource))?.policy;
     if (!policy?.openForRequests) {
       throw ResourceNotOpenForRequests.create({ id });
     }
@@ -558,8 +556,15 @@ export class AccessRequestProcessManager extends ProcessManager<
   ): Promise<AccessDuration | undefined> {
     return resource === undefined
       ? undefined
-      : (await this.select(ResourceCatalogItemSchema, {}).findById(resource as never))?.policy
-          ?.maximumDuration;
+      : (await this.catalogItem(resource))?.policy?.maximumDuration;
+  }
+
+  /** Reads the catalog entry of the resource, unless the resource is deleted. */
+  private async catalogItem(resource: ResourceId): Promise<ResourceCatalogItem | undefined> {
+    const [item] = await this.select(
+      ResourceCatalogItemQuery.create().byId(resource).deleted().is(false).build(),
+    ).read();
+    return item;
   }
 
   /** The resource's access level that matches the request, or `AccessLevelNotOffered`. */
@@ -631,7 +636,9 @@ export class AccessRequestProcessManager extends ProcessManager<
     thisRequest: AccessRequestId,
     grant?: AccessGrantId,
   ): Promise<boolean> {
-    const requests = await this.select(AccessRequestViewSchema, {}).all();
+    const requests = await this.select(
+      AccessRequestViewQuery.create().requester().is(requester).build(),
+    ).read();
     return requests.some((request) => {
       if (equals(AccessRequestIdSchema, request.id, thisRequest)) {
         return false;
