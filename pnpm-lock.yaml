@@ -15,44 +15,44 @@ importers:
         specifier: 9.39.1
         version: 9.39.1
       '@spine-event-engine/auth':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       '@spine-event-engine/client-node':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       '@spine-event-engine/client-react':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36(@types/react@19.2.18)(react@19.2.8)
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37(@types/react@19.2.18)(react@19.2.8)
       '@spine-event-engine/client-web':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       '@spine-event-engine/core':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       '@spine-event-engine/delivery-client':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36(@spine-event-engine/auth@2.0.0-snapshot.36)
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37(@spine-event-engine/auth@2.0.0-snapshot.37)
       '@spine-event-engine/delivery-server':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       '@spine-event-engine/proto':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       '@spine-event-engine/proto-tools':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       '@spine-event-engine/server':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36(@spine-event-engine/auth@2.0.0-snapshot.36)
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37(@spine-event-engine/auth@2.0.0-snapshot.37)
       '@spine-event-engine/storage':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       '@spine-event-engine/storage-postgres':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       '@spine-event-engine/testing':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36(@spine-event-engine/auth@2.0.0-snapshot.36)
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37(@spine-event-engine/auth@2.0.0-snapshot.37)
       '@types/node':
         specifier: 24.13.2
         version: 24.13.2
@@ -105,32 +105,32 @@ importers:
         specifier: 2.1.2
         version: 2.1.2(@bufbuild/protobuf@2.12.1)(@connectrpc/connect@2.1.2(@bufbuild/protobuf@2.12.1))
       '@spine-event-engine/auth':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       '@spine-event-engine/client-node':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       '@spine-event-engine/core':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       '@spine-event-engine/delivery-client':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36(@spine-event-engine/auth@2.0.0-snapshot.36)
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37(@spine-event-engine/auth@2.0.0-snapshot.37)
       '@spine-event-engine/delivery-server':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       '@spine-event-engine/proto':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       '@spine-event-engine/server':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36(@spine-event-engine/auth@2.0.0-snapshot.36)
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37(@spine-event-engine/auth@2.0.0-snapshot.37)
       '@spine-event-engine/storage':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       '@spine-event-engine/storage-postgres':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       p-retry:
         specifier: 9.0.0
         version: 9.0.0
@@ -139,11 +139,11 @@ importers:
         specifier: 0.0.0
         version: link:../testing
       '@spine-event-engine/client-web':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       '@spine-event-engine/proto-tools':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       '@types/node':
         specifier: 24.13.2
         version: 24.13.2
@@ -166,15 +166,15 @@ importers:
         specifier: 2.12.1
         version: 2.12.1
       '@spine-event-engine/core':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       '@spine-event-engine/proto':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
     devDependencies:
       '@spine-event-engine/proto-tools':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -191,27 +191,27 @@ importers:
         specifier: 2.12.1
         version: 2.12.1
       '@spine-event-engine/core':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       '@spine-event-engine/proto':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       '@spine-event-engine/server':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36(@spine-event-engine/auth@2.0.0-snapshot.36)
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37(@spine-event-engine/auth@2.0.0-snapshot.37)
       '@spine-event-engine/storage':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
     devDependencies:
       '@access-desk/testing':
         specifier: 0.0.0
         version: link:../../testing
       '@spine-event-engine/proto-tools':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       '@spine-event-engine/testing':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36(@spine-event-engine/auth@2.0.0-snapshot.36)
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37(@spine-event-engine/auth@2.0.0-snapshot.37)
       '@types/node':
         specifier: 24.13.2
         version: 24.13.2
@@ -231,15 +231,15 @@ importers:
         specifier: 2.12.1
         version: 2.12.1
       '@spine-event-engine/core':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       '@spine-event-engine/proto':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
     devDependencies:
       '@spine-event-engine/proto-tools':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -265,17 +265,17 @@ importers:
         specifier: 27.1.0
         version: 27.1.0
       '@spine-event-engine/core':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       '@spine-event-engine/proto':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       '@spine-event-engine/server':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36(@spine-event-engine/auth@2.0.0-snapshot.36)
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37(@spine-event-engine/auth@2.0.0-snapshot.37)
       '@spine-event-engine/storage':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       gaxios:
         specifier: 8.4.0
         version: 8.4.0
@@ -287,11 +287,11 @@ importers:
         specifier: 0.0.0
         version: link:../../testing
       '@spine-event-engine/proto-tools':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       '@spine-event-engine/testing':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36(@spine-event-engine/auth@2.0.0-snapshot.36)
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37(@spine-event-engine/auth@2.0.0-snapshot.37)
       '@types/node':
         specifier: 24.13.2
         version: 24.13.2
@@ -311,15 +311,15 @@ importers:
         specifier: 2.12.1
         version: 2.12.1
       '@spine-event-engine/core':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       '@spine-event-engine/proto':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
     devDependencies:
       '@spine-event-engine/proto-tools':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -336,27 +336,27 @@ importers:
         specifier: 2.12.1
         version: 2.12.1
       '@spine-event-engine/core':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       '@spine-event-engine/proto':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       '@spine-event-engine/server':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36(@spine-event-engine/auth@2.0.0-snapshot.36)
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37(@spine-event-engine/auth@2.0.0-snapshot.37)
       '@spine-event-engine/storage':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
     devDependencies:
       '@access-desk/testing':
         specifier: 0.0.0
         version: link:../../testing
       '@spine-event-engine/proto-tools':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       '@spine-event-engine/testing':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36(@spine-event-engine/auth@2.0.0-snapshot.36)
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37(@spine-event-engine/auth@2.0.0-snapshot.37)
       '@types/node':
         specifier: 24.13.2
         version: 24.13.2
@@ -373,23 +373,23 @@ importers:
         specifier: 2.12.1
         version: 2.12.1
       '@spine-event-engine/core':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       '@spine-event-engine/proto':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       '@spine-event-engine/server':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36(@spine-event-engine/auth@2.0.0-snapshot.36)
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37(@spine-event-engine/auth@2.0.0-snapshot.37)
       '@spine-event-engine/storage':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       '@spine-event-engine/storage-postgres':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       '@spine-event-engine/testing':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36(@spine-event-engine/auth@2.0.0-snapshot.36)
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37(@spine-event-engine/auth@2.0.0-snapshot.37)
       pg:
         specifier: 8.23.0
         version: 8.23.0
@@ -418,18 +418,21 @@ importers:
       '@bufbuild/protobuf':
         specifier: 2.12.1
         version: 2.12.1
+      '@connectrpc/connect':
+        specifier: 2.1.2
+        version: 2.1.2(@bufbuild/protobuf@2.12.1)
       '@spine-event-engine/client-react':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36(@types/react@19.2.18)(react@19.2.8)
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37(@types/react@19.2.18)(react@19.2.8)
       '@spine-event-engine/client-web':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       '@spine-event-engine/core':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       '@spine-event-engine/proto':
-        specifier: 2.0.0-snapshot.36
-        version: 2.0.0-snapshot.36
+        specifier: 2.0.0-snapshot.37
+        version: 2.0.0-snapshot.37
       react:
         specifier: 19.2.8
         version: 19.2.8
@@ -993,64 +996,64 @@ packages:
   '@rolldown/pluginutils@1.0.1':
     resolution: {integrity: sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw==}
 
-  '@spine-event-engine/ai@2.0.0-snapshot.36':
-    resolution: {integrity: sha512-b5BnqIlrjgWenN6dIhxLBuWz6+gQeowtpAyUBWz+QP/B/wcS91GfiuyiDSPKDIjbrJ2LA/fZZF+2yiQgAyOJVg==}
+  '@spine-event-engine/ai@2.0.0-snapshot.37':
+    resolution: {integrity: sha512-K+KQukQUj6bJKi494fRbAXoJ6sTHvK7WdePv9o9JLGyQBbEBOwOVmBQ5CT7e/TlUuL2LBRDw5XZZDMqZNTgFqQ==}
 
-  '@spine-event-engine/auth@2.0.0-snapshot.36':
-    resolution: {integrity: sha512-SLaCuWeF4AuRU2xD6RyHLLgQlEB7EGBeN/OnouzVaLxUsc46W1zAMUcLrAMvtXcCo6Y3anuQXjtD/nUffsOcmA==}
+  '@spine-event-engine/auth@2.0.0-snapshot.37':
+    resolution: {integrity: sha512-18g65FNjIDEYC0wJJXZxWks8X9OriR5mb1yvg75mpscZM/XokGTfbY1yUtL0SSjXBTh66pcnWR/TPhev6BOkQw==}
 
-  '@spine-event-engine/client-node@2.0.0-snapshot.36':
-    resolution: {integrity: sha512-iC0wRiXZ4dNhy0gDEj3ArynXBO/0lpoArBecrt/PsM6N17IqNYmhLyDRBiuz30m28TZZb47WTa7vHPuTngcCHQ==}
+  '@spine-event-engine/client-node@2.0.0-snapshot.37':
+    resolution: {integrity: sha512-hB/dNA+e2ufVQ1s/kUFf8ZHSZSg+eAhFO7SsMDGybIC8738pZs0HIsoLsl0Brv+266kEifFJn1LjqS+BHEN3eQ==}
     hasBin: true
 
-  '@spine-event-engine/client-react@2.0.0-snapshot.36':
-    resolution: {integrity: sha512-a1Q0zLMCydGrdtYVo3ebW1Vnz6EdJ4QkuWvnLPUml+PSTZyloaeZGDsyqgqGBWDTUwcDjcpRR+xEfJSmOXWiiw==}
+  '@spine-event-engine/client-react@2.0.0-snapshot.37':
+    resolution: {integrity: sha512-zqPCDAokZVInSRa6VVSOKn7cb+PGOCv9DfjHhhrkNzSnjyRECKxWMBlc8NwyURophRm9YeM31tdYVGBAEkkjwg==}
     peerDependencies:
       '@types/react': ^19.2.7
       react: ^19.2.8
 
-  '@spine-event-engine/client-web@2.0.0-snapshot.36':
-    resolution: {integrity: sha512-PTLkoQEe8QTR9C+CX3TbPrm7GE1auzr7JlH702YQ5/sDOCixmAiU+fP2qKJUWvRLO+hAVcou/CQQyPxImpOPjA==}
+  '@spine-event-engine/client-web@2.0.0-snapshot.37':
+    resolution: {integrity: sha512-R/gSqbdFZf00U6xGNcPrGx6wpOGGTuQkDdou09TXJlSXNzSIHMvch/Pp6PlGtdTYA1IbSIjBlATOvO1n9QQ3UA==}
 
-  '@spine-event-engine/core@2.0.0-snapshot.36':
-    resolution: {integrity: sha512-vyIlZsRnyFyLOavjb8zpPfc3cOgn4m97axYeiGsDpzZJf35mABtfILKTFTJfcIIlAxJM7IYJKuNaHb8J40FZdQ==}
+  '@spine-event-engine/core@2.0.0-snapshot.37':
+    resolution: {integrity: sha512-SkguQu7p09J/+1+GDEhPvY/m52gzaBv8mqE+GlGuETFO2iZKOljTqItkmUYcNukeLXI0w7Snqv1m/hbby5CVgA==}
 
-  '@spine-event-engine/delivery-client@2.0.0-snapshot.36':
-    resolution: {integrity: sha512-i1junT7Vx0z9U6nquGZ+Fhs86/GZtvUbZXv1Qucch4Tjp/nDP+XpGBE0W4EGx5uJ3hoOvUbRAvagtmZnc+gJrg==}
+  '@spine-event-engine/delivery-client@2.0.0-snapshot.37':
+    resolution: {integrity: sha512-81X0kwREQs7zNCdy9Hgrz5Z3NxsTcN3bDtEbGyLL7/japvXBXSi0US/kMpRSRgBKkv82BxMtdIlhq+IJWMNJ4g==}
 
-  '@spine-event-engine/delivery-server@2.0.0-snapshot.36':
-    resolution: {integrity: sha512-5Ft8EpzTP7d6oRfTDAHVkZn9o+8cDhxVn2D7My5hNlWgDyYHarxQpbAhrrg20c0Wuhmkx+P8mHBImH6/uPb31w==}
+  '@spine-event-engine/delivery-server@2.0.0-snapshot.37':
+    resolution: {integrity: sha512-zhSpMcffaybj3QWlcsKau2qymftttDxH8Ow7XkOJeLE1Xls6SAbwHtFHLuku5/YjeXnX8APbE+RosAhLOe+zNg==}
     hasBin: true
 
-  '@spine-event-engine/deployment@2.0.0-snapshot.36':
-    resolution: {integrity: sha512-vLmC+9kV8pKMPrThLunxz+GG5r1tBxy9xfqgpQc6BCKvUyjwy0illso3xtcQUT8NQspJJUDJwXF9/8BjgybvUA==}
+  '@spine-event-engine/deployment@2.0.0-snapshot.37':
+    resolution: {integrity: sha512-mPn7c2A2M0BHvBTZg+u9cIygYzpct88w72oSWy7pi90Q4ZEDTba4EEvzx/CZNA6LAoEG7JLn5mCqBFfaaNHDwQ==}
 
-  '@spine-event-engine/proto-tools@2.0.0-snapshot.36':
-    resolution: {integrity: sha512-tteQNva+/xEcwSO+gCw3yBDDltJd/H8bO4qI8bnRcPFe61hBaCUAMtTbpDCg+es7mJ1e147+duWH2Sel+buxbQ==}
+  '@spine-event-engine/proto-tools@2.0.0-snapshot.37':
+    resolution: {integrity: sha512-MmcLuMTRqZiwTz8mW8B5zeMTmCHOrV+S17hkRKsBxMJEiGUiggpGUnvWOzJ0WUdQ7grrrXl6aQwNX5GfYevAmA==}
     hasBin: true
 
-  '@spine-event-engine/proto@2.0.0-snapshot.36':
-    resolution: {integrity: sha512-EAYwnAGHEmXKsOp4uuF0+W2zoTvALVux0gkrkWwnq9nBL0omQdFmAtKccSczVl5z13v2R53nTUinkf458gQG9g==}
+  '@spine-event-engine/proto@2.0.0-snapshot.37':
+    resolution: {integrity: sha512-I+preidsa1rZXHW+eqWIC4S/mjrzzDyNEs4q95JxFK8QqmyOkFkgmSTJW0sUQ1HTvaCnZLkg+6YaaW1awjcU8w==}
 
-  '@spine-event-engine/server@2.0.0-snapshot.36':
-    resolution: {integrity: sha512-DKIpsk//CAIS/dl+FCsevfEwdBVNtRrWfStv7d9faj0sLLRdjTigjf+ATf4rYelKH6e1Uy2X4u2FMCuC2Cyh/Q==}
+  '@spine-event-engine/server@2.0.0-snapshot.37':
+    resolution: {integrity: sha512-GPqfSbpbIEFPsOzuwkCMxYGQUrZHaDvs51r4Sp3iLm9pYE9OJNiGsUUQ4quKEmJQicpnn7c61EbLXPeuIiaNFw==}
     peerDependencies:
-      '@spine-event-engine/auth': 2.0.0-snapshot.36
+      '@spine-event-engine/auth': 2.0.0-snapshot.37
     peerDependenciesMeta:
       '@spine-event-engine/auth':
         optional: true
 
-  '@spine-event-engine/storage-postgres@2.0.0-snapshot.36':
-    resolution: {integrity: sha512-w4549f347xGsTRz0Pb6OIDR3n/Xu+qSdvLuwOIcQ93XnahJf2Em/mJLH7hqfFurtUGaCe/xcM2Nh89e7nB8HaQ==}
+  '@spine-event-engine/storage-postgres@2.0.0-snapshot.37':
+    resolution: {integrity: sha512-UjFTAs0sr5Xa7BBzxYWBDouhGacYAu2OMyhn6Z6J3pCql4ibY8JzqySjuVw8oL1ofCHYqrwH0PXUZCi6S2hNNw==}
 
-  '@spine-event-engine/storage@2.0.0-snapshot.36':
-    resolution: {integrity: sha512-dwoBiJcyDEja5zdc0tu4VjXvrzBwRE8EiEITq2ej2bojYBDznLwOB1Kd+yu0pH57kuxrZ1y5LX/jY1ai4msruQ==}
+  '@spine-event-engine/storage@2.0.0-snapshot.37':
+    resolution: {integrity: sha512-eMNt/uYORQBFk/S6KWHX90EBmJD+SRFITpImzrYNspDsB+YJFDVcwMOFYfXvePrdqzAjb4J36UDLcNDm6rrzoA==}
 
-  '@spine-event-engine/testing@2.0.0-snapshot.36':
-    resolution: {integrity: sha512-6uKNBfpsQiRLhgnkiZNL+gjUlXs/fctrdj9mcgADK5NS4zCP42UWuRx+U/lNUNlUz1HRAfoMYIIafK+vomWzFw==}
+  '@spine-event-engine/testing@2.0.0-snapshot.37':
+    resolution: {integrity: sha512-CzLs/t/smwFQhq1Lo9LB5NXkr5bUK2IBmFoIGUw1wrzelocHogiUXz7eT3m0BylA35qhxJLxiQ2MC0AnLOsJOw==}
 
-  '@spine-event-engine/transport@2.0.0-snapshot.36':
-    resolution: {integrity: sha512-OGPtLB8YpFZSug5b4kKsA6nuOWQjU2QfMf1TXqqnkAuTS/vCNK1XYwReuG5pJ1khpM3o/nrXORXbnLMLvsRSHA==}
+  '@spine-event-engine/transport@2.0.0-snapshot.37':
+    resolution: {integrity: sha512-Oo9xA2GVC9rqKc16SvdjuNUOsbgp+xNpOv0A40rLGIZ533O9TZJn8Yct7iONj7qrD10SmDLqRXfWt6m5G40z3Q==}
 
   '@spine-event-engine/validation@2.0.0-snapshot.7':
     resolution: {integrity: sha512-axp84tc+rE3c0Z3lbC6sHBt5irGiBAdix9rbrSMZrogNVJCuePtMqxlbRR5NDK1jRGzXMwm2MWcwwOLRQSJ3tg==}
@@ -1936,6 +1939,11 @@ packages:
     engines: {node: '>=10'}
     hasBin: true
 
+  semver@7.8.6:
+    resolution: {integrity: sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==}
+    engines: {node: '>=10'}
+    hasBin: true
+
   shebang-command@2.0.0:
     resolution: {integrity: sha512-kHxr2zZpYtdmrN1qDjrrX/Z1rR1kG8Dx+gkpK1G4eXmvXswmcE1hTWBWYUzlraYw1/yZp6YuDY77YtvbN0dmDA==}
     engines: {node: '>=8'}
@@ -2598,20 +2606,20 @@ snapshots:
 
   '@rolldown/pluginutils@1.0.1': {}
 
-  '@spine-event-engine/ai@2.0.0-snapshot.36':
+  '@spine-event-engine/ai@2.0.0-snapshot.37':
     dependencies:
       '@bufbuild/protobuf': 2.12.1
-      '@spine-event-engine/core': 2.0.0-snapshot.36
-      '@spine-event-engine/proto': 2.0.0-snapshot.36
+      '@spine-event-engine/core': 2.0.0-snapshot.37
+      '@spine-event-engine/proto': 2.0.0-snapshot.37
 
-  '@spine-event-engine/auth@2.0.0-snapshot.36':
+  '@spine-event-engine/auth@2.0.0-snapshot.37':
     dependencies:
       '@bufbuild/protobuf': 2.12.1
       '@connectrpc/connect': 2.1.2(@bufbuild/protobuf@2.12.1)
-      '@spine-event-engine/core': 2.0.0-snapshot.36
-      '@spine-event-engine/deployment': 2.0.0-snapshot.36
-      '@spine-event-engine/proto': 2.0.0-snapshot.36
-      '@spine-event-engine/storage': 2.0.0-snapshot.36
+      '@spine-event-engine/core': 2.0.0-snapshot.37
+      '@spine-event-engine/deployment': 2.0.0-snapshot.37
+      '@spine-event-engine/proto': 2.0.0-snapshot.37
+      '@spine-event-engine/storage': 2.0.0-snapshot.37
       cookie: 2.0.1
       iron-session: 9.0.1
       jose: 6.2.15
@@ -2619,134 +2627,134 @@ snapshots:
       oauth4webapi: 3.8.8
       openid-client: 6.8.9
 
-  '@spine-event-engine/client-node@2.0.0-snapshot.36':
+  '@spine-event-engine/client-node@2.0.0-snapshot.37':
     dependencies:
       '@bufbuild/protobuf': 2.12.1
       '@bufbuild/protoplugin': 2.12.1
       '@connectrpc/connect': 2.1.2(@bufbuild/protobuf@2.12.1)
       '@connectrpc/connect-node': 2.1.2(@bufbuild/protobuf@2.12.1)(@connectrpc/connect@2.1.2(@bufbuild/protobuf@2.12.1))
-      '@spine-event-engine/client-web': 2.0.0-snapshot.36
-      '@spine-event-engine/core': 2.0.0-snapshot.36
-      '@spine-event-engine/proto': 2.0.0-snapshot.36
+      '@spine-event-engine/client-web': 2.0.0-snapshot.37
+      '@spine-event-engine/core': 2.0.0-snapshot.37
+      '@spine-event-engine/proto': 2.0.0-snapshot.37
     transitivePeerDependencies:
       - supports-color
 
-  '@spine-event-engine/client-react@2.0.0-snapshot.36(@types/react@19.2.18)(react@19.2.8)':
+  '@spine-event-engine/client-react@2.0.0-snapshot.37(@types/react@19.2.18)(react@19.2.8)':
     dependencies:
-      '@spine-event-engine/client-web': 2.0.0-snapshot.36
-      '@spine-event-engine/proto': 2.0.0-snapshot.36
+      '@spine-event-engine/client-web': 2.0.0-snapshot.37
+      '@spine-event-engine/proto': 2.0.0-snapshot.37
       '@types/react': 19.2.18
       react: 19.2.8
 
-  '@spine-event-engine/client-web@2.0.0-snapshot.36':
+  '@spine-event-engine/client-web@2.0.0-snapshot.37':
     dependencies:
       '@bufbuild/protobuf': 2.12.1
       '@connectrpc/connect': 2.1.2(@bufbuild/protobuf@2.12.1)
       '@connectrpc/connect-web': 2.1.2(@bufbuild/protobuf@2.12.1)(@connectrpc/connect@2.1.2(@bufbuild/protobuf@2.12.1))
-      '@spine-event-engine/core': 2.0.0-snapshot.36
-      '@spine-event-engine/proto': 2.0.0-snapshot.36
+      '@spine-event-engine/core': 2.0.0-snapshot.37
+      '@spine-event-engine/proto': 2.0.0-snapshot.37
 
-  '@spine-event-engine/core@2.0.0-snapshot.36':
+  '@spine-event-engine/core@2.0.0-snapshot.37':
     dependencies:
       '@bufbuild/protobuf': 2.12.1
-      '@spine-event-engine/proto': 2.0.0-snapshot.36
+      '@spine-event-engine/proto': 2.0.0-snapshot.37
       '@spine-event-engine/validation': 2.0.0-snapshot.7(@bufbuild/protobuf@2.12.1)
 
-  '@spine-event-engine/delivery-client@2.0.0-snapshot.36(@spine-event-engine/auth@2.0.0-snapshot.36)':
+  '@spine-event-engine/delivery-client@2.0.0-snapshot.37(@spine-event-engine/auth@2.0.0-snapshot.37)':
     dependencies:
       '@bufbuild/protobuf': 2.12.1
       '@connectrpc/connect': 2.1.2(@bufbuild/protobuf@2.12.1)
       '@connectrpc/connect-node': 2.1.2(@bufbuild/protobuf@2.12.1)(@connectrpc/connect@2.1.2(@bufbuild/protobuf@2.12.1))
-      '@spine-event-engine/core': 2.0.0-snapshot.36
-      '@spine-event-engine/proto': 2.0.0-snapshot.36
-      '@spine-event-engine/server': 2.0.0-snapshot.36(@spine-event-engine/auth@2.0.0-snapshot.36)
+      '@spine-event-engine/core': 2.0.0-snapshot.37
+      '@spine-event-engine/proto': 2.0.0-snapshot.37
+      '@spine-event-engine/server': 2.0.0-snapshot.37(@spine-event-engine/auth@2.0.0-snapshot.37)
     transitivePeerDependencies:
       - '@spine-event-engine/auth'
 
-  '@spine-event-engine/delivery-server@2.0.0-snapshot.36':
+  '@spine-event-engine/delivery-server@2.0.0-snapshot.37':
     dependencies:
       '@bufbuild/protobuf': 2.12.1
       '@connectrpc/connect': 2.1.2(@bufbuild/protobuf@2.12.1)
       '@connectrpc/connect-node': 2.1.2(@bufbuild/protobuf@2.12.1)(@connectrpc/connect@2.1.2(@bufbuild/protobuf@2.12.1))
       '@js-sdsl/ordered-map': 4.4.2
-      '@spine-event-engine/core': 2.0.0-snapshot.36
-      '@spine-event-engine/proto': 2.0.0-snapshot.36
+      '@spine-event-engine/core': 2.0.0-snapshot.37
+      '@spine-event-engine/proto': 2.0.0-snapshot.37
       loglayer: 9.4.0
 
-  '@spine-event-engine/deployment@2.0.0-snapshot.36':
+  '@spine-event-engine/deployment@2.0.0-snapshot.37':
     dependencies:
       '@bufbuild/protobuf': 2.12.1
-      '@spine-event-engine/proto': 2.0.0-snapshot.36
-      '@spine-event-engine/storage': 2.0.0-snapshot.36
+      '@spine-event-engine/proto': 2.0.0-snapshot.37
+      '@spine-event-engine/storage': 2.0.0-snapshot.37
       loglayer: 9.4.0
 
-  '@spine-event-engine/proto-tools@2.0.0-snapshot.36':
+  '@spine-event-engine/proto-tools@2.0.0-snapshot.37':
     dependencies:
       '@bufbuild/buf': 1.71.0
       '@bufbuild/protobuf': 2.12.1
       '@bufbuild/protoc-gen-es': 2.12.1(@bufbuild/protobuf@2.12.1)
       '@bufbuild/protoplugin': 2.12.1
-      '@spine-event-engine/proto': 2.0.0-snapshot.36
+      '@spine-event-engine/proto': 2.0.0-snapshot.37
       esbuild: 0.28.2
       file-entry-cache: 11.1.5
-      semver: 7.8.5
+      semver: 7.8.6
       typescript: 6.0.3
     transitivePeerDependencies:
       - supports-color
 
-  '@spine-event-engine/proto@2.0.0-snapshot.36':
+  '@spine-event-engine/proto@2.0.0-snapshot.37':
     dependencies:
       '@bufbuild/protobuf': 2.12.1
 
-  '@spine-event-engine/server@2.0.0-snapshot.36(@spine-event-engine/auth@2.0.0-snapshot.36)':
+  '@spine-event-engine/server@2.0.0-snapshot.37(@spine-event-engine/auth@2.0.0-snapshot.37)':
     dependencies:
       '@bufbuild/protobuf': 2.12.1
       '@connectrpc/connect': 2.1.2(@bufbuild/protobuf@2.12.1)
       '@connectrpc/connect-node': 2.1.2(@bufbuild/protobuf@2.12.1)(@connectrpc/connect@2.1.2(@bufbuild/protobuf@2.12.1))
-      '@spine-event-engine/ai': 2.0.0-snapshot.36
-      '@spine-event-engine/core': 2.0.0-snapshot.36
-      '@spine-event-engine/deployment': 2.0.0-snapshot.36
-      '@spine-event-engine/proto': 2.0.0-snapshot.36
-      '@spine-event-engine/storage': 2.0.0-snapshot.36
-      '@spine-event-engine/transport': 2.0.0-snapshot.36
+      '@spine-event-engine/ai': 2.0.0-snapshot.37
+      '@spine-event-engine/core': 2.0.0-snapshot.37
+      '@spine-event-engine/deployment': 2.0.0-snapshot.37
+      '@spine-event-engine/proto': 2.0.0-snapshot.37
+      '@spine-event-engine/storage': 2.0.0-snapshot.37
+      '@spine-event-engine/transport': 2.0.0-snapshot.37
       loglayer: 9.4.0
     optionalDependencies:
-      '@spine-event-engine/auth': 2.0.0-snapshot.36
+      '@spine-event-engine/auth': 2.0.0-snapshot.37
 
-  '@spine-event-engine/storage-postgres@2.0.0-snapshot.36':
+  '@spine-event-engine/storage-postgres@2.0.0-snapshot.37':
     dependencies:
       '@bufbuild/protobuf': 2.12.1
-      '@spine-event-engine/core': 2.0.0-snapshot.36
-      '@spine-event-engine/proto': 2.0.0-snapshot.36
-      '@spine-event-engine/storage': 2.0.0-snapshot.36
+      '@spine-event-engine/core': 2.0.0-snapshot.37
+      '@spine-event-engine/proto': 2.0.0-snapshot.37
+      '@spine-event-engine/storage': 2.0.0-snapshot.37
       '@types/pg': 8.23.1
       pg: 8.23.0
     transitivePeerDependencies:
       - pg-native
 
-  '@spine-event-engine/storage@2.0.0-snapshot.36':
+  '@spine-event-engine/storage@2.0.0-snapshot.37':
     dependencies:
       '@bufbuild/protobuf': 2.12.1
-      '@spine-event-engine/core': 2.0.0-snapshot.36
-      '@spine-event-engine/proto': 2.0.0-snapshot.36
+      '@spine-event-engine/core': 2.0.0-snapshot.37
+      '@spine-event-engine/proto': 2.0.0-snapshot.37
 
-  '@spine-event-engine/testing@2.0.0-snapshot.36(@spine-event-engine/auth@2.0.0-snapshot.36)':
+  '@spine-event-engine/testing@2.0.0-snapshot.37(@spine-event-engine/auth@2.0.0-snapshot.37)':
     dependencies:
       '@bufbuild/protobuf': 2.12.1
-      '@spine-event-engine/ai': 2.0.0-snapshot.36
-      '@spine-event-engine/client-node': 2.0.0-snapshot.36
-      '@spine-event-engine/core': 2.0.0-snapshot.36
-      '@spine-event-engine/proto': 2.0.0-snapshot.36
-      '@spine-event-engine/server': 2.0.0-snapshot.36(@spine-event-engine/auth@2.0.0-snapshot.36)
-      '@spine-event-engine/storage': 2.0.0-snapshot.36
+      '@spine-event-engine/ai': 2.0.0-snapshot.37
+      '@spine-event-engine/client-node': 2.0.0-snapshot.37
+      '@spine-event-engine/core': 2.0.0-snapshot.37
+      '@spine-event-engine/proto': 2.0.0-snapshot.37
+      '@spine-event-engine/server': 2.0.0-snapshot.37(@spine-event-engine/auth@2.0.0-snapshot.37)
+      '@spine-event-engine/storage': 2.0.0-snapshot.37
     transitivePeerDependencies:
       - '@spine-event-engine/auth'
       - supports-color
 
-  '@spine-event-engine/transport@2.0.0-snapshot.36':
+  '@spine-event-engine/transport@2.0.0-snapshot.37':
     dependencies:
       '@bufbuild/protobuf': 2.12.1
-      '@spine-event-engine/proto': 2.0.0-snapshot.36
+      '@spine-event-engine/proto': 2.0.0-snapshot.37
 
   '@spine-event-engine/validation@2.0.0-snapshot.7(@bufbuild/protobuf@2.12.1)':
     dependencies:
@@ -3646,6 +3654,8 @@ snapshots:
   semver@6.3.1: {}
 
   semver@7.8.5: {}
+
+  semver@7.8.6: {}
 
   shebang-command@2.0.0:
     dependencies:
