@@ -55,6 +55,31 @@ const AUDIENCE = "access-desk";
 /** The storage group the sessions people ended are kept in. */
 const ENDED = new StorageGroup("ended-sessions");
 
+/** The largest request or answer the gateway passes, in bytes. */
+const MESSAGE_BYTES_LIMIT = 4 * 1024 * 1024; // 4 MiB.
+
+/** The largest subscription request and subscription definition the gateway takes, in bytes. */
+const SUBSCRIPTION_BYTES_LIMIT = 1024 * 1024; // 1 MiB.
+
+/** The updates of one subscription that may wait for the browser, by count and by size. */
+const WAITING_UPDATES_LIMIT = { maxMessages: 64, maxBytes: 1024 * 1024 };
+
+/** The number of clients and subscriptions the gateway starts on the application server at once. */
+const STARTS_AT_ONCE = 8;
+
+/** The time the gateway waits for the application server to cancel a subscription. */
+const CANCELLATION_TIMEOUT_MS = 1_000;
+
+/**
+ * The operations on one subscription that may wait, and the time an operation
+ * and the stop of the gateway may take.
+ */
+const SUBSCRIPTION_OPERATION_LIMITS = {
+  pendingOperationLimit: 1,
+  operationTimeoutMs: 30_000,
+  shutdownTimeoutMs: 1_000,
+};
+
 /** The setup of the gateway. */
 export interface GatewayOptions {
   /** The address of the application server. */
@@ -122,6 +147,7 @@ export const Gateway = {
       namespace: "access-desk-gateway",
       nextId: () => crypto.randomUUID(),
       cleanup: () => Promise.resolve(),
+      limits: SUBSCRIPTION_OPERATION_LIMITS,
     });
     const ended = await PersistentTokenRevocations.create({
       storageFactory: options.storage,
@@ -148,6 +174,15 @@ export const Gateway = {
       bindings: subscriptions,
       host: options.host ?? "127.0.0.1",
       port: options.port,
+      readMaxBytes: MESSAGE_BYTES_LIMIT,
+      writeMaxBytes: MESSAGE_BYTES_LIMIT,
+      subscriptionLimits: {
+        maxRequestBytes: SUBSCRIPTION_BYTES_LIMIT,
+        maxBackendEnvelopeBytes: SUBSCRIPTION_BYTES_LIMIT,
+      },
+      subscriptionRelay: WAITING_UPDATES_LIMIT,
+      maxConcurrentStarts: STARTS_AT_ONCE,
+      childCleanupTimeoutMs: CANCELLATION_TIMEOUT_MS,
       origins,
       authRoutes: [
         ...signIn.routes,
