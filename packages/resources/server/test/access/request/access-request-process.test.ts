@@ -22,6 +22,7 @@ import {
   AccessRequestApprovalFailedSchema,
   AccessRequestApprovalStartedSchema,
   AccessRequestApprovedSchema,
+  AccessRequestCanceledSchema,
   AccessRequestDeniedSchema,
   AccessRequestSubmissionFailedSchema,
   AccessRequestSubmittedSchema,
@@ -157,8 +158,8 @@ async function expectNotSubmitted(
 
 describe("AccessRequestProcessManager should", () => {
   describe("handle 'SubmitAccessRequest', and", () => {
-    it("submit a request with the authoritative level and deduplicated resource managers", async () => {
-      const box = await resourcesBlackBox();
+    it("submit a request with the authoritative level, the time of submission, and deduplicated resource managers", async () => {
+      const box = await resourcesBlackBox(testClock());
       await seed(box, [actor, "primary", "second"], {
         policy: {
           accessLevel: [
@@ -200,6 +201,7 @@ describe("AccessRequestProcessManager should", () => {
           "not-a-member",
           actor,
         ]);
+        expect(event.whenSubmitted).toEqual(minutesIn(0));
         const kind = event.snapshot?.kind;
         expect(kind?.case).toBe("newRequest");
         if (kind?.case === "newRequest") {
@@ -477,7 +479,7 @@ describe("AccessRequestProcessManager should", () => {
   });
 
   describe("handle 'SubmitAccessExtensionRequest', and", () => {
-    it("submit an extension of active access, fixing the proposed end", async () => {
+    it("submit an extension of active access at the time of submission, fixing the proposed end", async () => {
       const box = await resourcesBlackBox(testClock());
       const requester = await givenActiveGrant(box, "req-renewed", 10);
       const submitted = await recordEvents(requester, AccessExtensionRequestSubmittedSchema);
@@ -496,6 +498,7 @@ describe("AccessRequestProcessManager should", () => {
           (submittedEvent) => submittedEvent.id?.uuid === "ext-ok",
         );
         expect(event.manager.map((manager) => manager.uuid)).toEqual(["primary"]);
+        expect(event.whenSubmitted).toEqual(minutesIn(0));
         const kind = event.snapshot?.kind;
         expect(kind?.case).toBe("extension");
         if (kind?.case === "extension") {
@@ -932,6 +935,22 @@ describe("AccessRequestProcessManager should", () => {
         () => managerHasTask(requester, "primary", "req-cancel"),
         (present) => !present,
       );
+    });
+
+    it("emit 'AccessRequestCanceled' recording the time the requester canceled the request", async () => {
+      const clock = testClock();
+      const box = await resourcesBlackBox(clock);
+      const requester = await givenPending(box, "req-cancel-time");
+      clock.advanceMinutes(3);
+      const canceled = await recordEvents(requester, AccessRequestCanceledSchema);
+      try {
+        await cancelAccessRequest(requester, "req-cancel-time");
+
+        const event = await canceled.waitFor(box, (e) => e.id?.uuid === "req-cancel-time");
+        expect(event.whenCanceled).toEqual(minutesIn(3));
+      } finally {
+        await canceled.cancel();
+      }
     });
 
     it("reject cancelling an already-decided request ('RequestAlreadyDecided')", async () => {

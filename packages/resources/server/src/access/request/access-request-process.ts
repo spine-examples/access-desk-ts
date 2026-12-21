@@ -270,6 +270,7 @@ export class AccessRequestProcessManager extends ProcessManager<
     return create(AccessRequestSubmittedSchema, {
       id: this.id,
       snapshot,
+      whenSubmitted: this.state.whenSubmitted,
       manager: this.state.manager,
     });
   }
@@ -295,6 +296,7 @@ export class AccessRequestProcessManager extends ProcessManager<
     return create(AccessExtensionRequestSubmittedSchema, {
       id: this.id,
       snapshot,
+      whenSubmitted: this.state.whenSubmitted,
       manager: this.state.manager,
     });
   }
@@ -418,6 +420,7 @@ export class AccessRequestProcessManager extends ProcessManager<
     return create(AccessRequestCanceledSchema, {
       id: this.id,
       snapshot,
+      whenCanceled: Time.currentTime(),
       manager: this.state.manager,
     });
   }
@@ -529,10 +532,14 @@ export class AccessRequestProcessManager extends ProcessManager<
     return this.requireSnapshot();
   }
 
-  /** Stores the request details and its managers, while the submission is checked. */
+  /**
+   * Stores the request details, the time of its submission, and its managers,
+   * while the submission is checked.
+   */
   private store(snapshot: AccessRequestSnapshot, manager: readonly PersonId[]): void {
     this.update((draft) => {
       draft.snapshot = snapshot;
+      draft.whenSubmitted = Time.currentTime();
       draft.manager = [...manager];
       draft.status = AccessRequestStatus.SUBMISSION_STARTED;
     });

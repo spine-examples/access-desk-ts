@@ -54,8 +54,8 @@ function awaitStatus(
 }
 
 describe("AccessRequestViewProjection should", () => {
-  it("on 'AccessRequestSubmitted' expose the request as pending with its details", async () => {
-    const box = await resourcesBlackBox();
+  it("on 'AccessRequestSubmitted' expose the request as pending with its details, at the time of submission", async () => {
+    const box = await resourcesBlackBox(testClock());
     const requester = box.onBehalfOf(actor);
     await seed(box, [actor, "primary", "second"], {
       policy: { manager: [{ uuid: "primary" }, { uuid: "second" }] },
@@ -73,9 +73,11 @@ describe("AccessRequestViewProjection should", () => {
     if (kind?.case === "newRequest") {
       expect(kind.value.resource?.uuid).toBe(resourceUuid);
     }
+    expect(row?.whenSubmitted).toEqual(minutesIn(0));
+    expect(row?.whenUpdated).toEqual(minutesIn(0));
   });
 
-  it("on 'AccessRequestApproved' move the request to approved, recording who approved it and when", async () => {
+  it("on 'AccessRequestApproved' move the request to approved, recording who approved it and when, as its latest change", async () => {
     const clock = testClock();
     const box = await resourcesBlackBox(clock);
     const requester = box.onBehalfOf(actor);
@@ -89,6 +91,8 @@ describe("AccessRequestViewProjection should", () => {
     const row = (await readRequests(requester)).find((r) => r.id?.uuid === "view-approved");
     expect(row?.decidedBy?.uuid).toBe("primary");
     expect(row?.whenDecided).toEqual(minutesIn(5));
+    expect(row?.whenSubmitted).toEqual(minutesIn(0));
+    expect(row?.whenUpdated).toEqual(minutesIn(5));
   });
 
   it("on 'AccessRequestApprovalFailed' move the request to approval failed", async () => {
@@ -110,6 +114,7 @@ describe("AccessRequestViewProjection should", () => {
     expect(row?.resource?.uuid).toBe(resourceUuid);
     expect(row?.decidedBy?.uuid).toBe("primary");
     expect(row?.whenDecided).toEqual(minutesIn(10));
+    expect(row?.whenUpdated).toEqual(minutesIn(10));
   });
 
   it("on 'AccessRequestDenied' move the request to denied, recording who denied it and when", async () => {
@@ -126,16 +131,23 @@ describe("AccessRequestViewProjection should", () => {
     const row = (await readRequests(requester)).find((r) => r.id?.uuid === "view-denied");
     expect(row?.decidedBy?.uuid).toBe("primary");
     expect(row?.whenDecided).toEqual(minutesIn(5));
+    expect(row?.whenUpdated).toEqual(minutesIn(5));
   });
 
-  it("on 'AccessRequestCanceled' move the request to canceled", async () => {
-    const box = await resourcesBlackBox();
+  it("on 'AccessRequestCanceled' move the request to canceled, recording when it was canceled", async () => {
+    const clock = testClock();
+    const box = await resourcesBlackBox(clock);
     const requester = box.onBehalfOf(actor);
     await seed(box, [actor, "primary"]);
     await submitAndAssign(box, requester, "view-canceled", "primary");
+    clock.advanceMinutes(3);
 
     await cancelAccessRequest(requester, "view-canceled");
 
     await awaitStatus(box, requester, "view-canceled", AccessRequestStatus.CANCELED);
+    const row = (await readRequests(requester)).find((r) => r.id?.uuid === "view-canceled");
+    expect(row?.whenSubmitted).toEqual(minutesIn(0));
+    expect(row?.whenCanceled).toEqual(minutesIn(3));
+    expect(row?.whenUpdated).toEqual(minutesIn(3));
   });
 });
