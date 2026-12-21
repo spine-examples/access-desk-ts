@@ -16,7 +16,7 @@ import { create, equals, isMessage, type Message, type MessageShape } from "@buf
 import type { GenMessage } from "@bufbuild/protobuf/codegenv2";
 import type { Any } from "@bufbuild/protobuf/wkt";
 import type { AuthenticatedPrincipal, IncomingRequest } from "@spine-event-engine/auth";
-import { AnyPacker, TypeUrl } from "@spine-event-engine/core";
+import { AnyPacker } from "@spine-event-engine/core";
 import {
   CommandIdSchema,
   OriginSchema,
@@ -317,27 +317,27 @@ type ReadRule = (target: Target, asking: Asking, desk: AccessDesk) => boolean | 
  * cannot be read.
  */
 const MEMBER_READS: ReadonlyMap<string, ReadRule> = new Map<string, ReadRule>([
-  [TypeUrl.from(OrganizationViewSchema), () => true],
-  [TypeUrl.from(ResourceCatalogItemSchema), () => true],
+  [OrganizationViewSchema.typeName, () => true],
+  [ResourceCatalogItemSchema.typeName, () => true],
   [
-    TypeUrl.from(AccessRequestViewSchema),
+    AccessRequestViewSchema.typeName,
     (target, asking, desk) =>
       asksForOwn(target, "requester", asking.person) || asksForManaged(target, asking, desk),
   ],
   [
-    TypeUrl.from(AccessGrantViewSchema),
+    AccessGrantViewSchema.typeName,
     (target, asking, desk) =>
       asksForOwn(target, "grantee", asking.person) || asksForManaged(target, asking, desk),
   ],
   [
-    TypeUrl.from(AccessDecisionAssignmentSchema),
+    AccessDecisionAssignmentSchema.typeName,
     (target, asking) => asksForOwnById(target, asking.person),
   ],
   [
-    TypeUrl.from(AuditEntrySchema),
+    AuditEntrySchema.typeName,
     (target, asking, desk) => asking.administrator || asksForManaged(target, asking, desk),
   ],
-  [TypeUrl.from(OrganizationImportSchema), (_target, asking) => asking.administrator],
+  [OrganizationImportSchema.typeName, (_target, asking) => asking.administrator],
 ]);
 
 /**
@@ -346,8 +346,8 @@ const MEMBER_READS: ReadonlyMap<string, ReadRule> = new Map<string, ReadRule>([
  * They tell that the preparation of its import was rejected or failed.
  */
 const ADMINISTRATOR_EVENTS: ReadonlySet<string> = new Set(
-  [OrganizationImportPreparationFailedSchema, OrganizationAlreadyImportedSchema].map((schema) =>
-    TypeUrl.from(schema),
+  [OrganizationImportPreparationFailedSchema, OrganizationAlreadyImportedSchema].map(
+    (schema) => schema.typeName,
   ),
 );
 
@@ -364,7 +364,7 @@ const ADMINISTRATOR_EVENTS: ReadonlySet<string> = new Set(
  * administrators.
  */
 const REASONED_EVENTS: ReadonlySet<string> = new Set(
-  [AccessRequestDeniedSchema, AccessGrantRevokedSchema].map((schema) => TypeUrl.from(schema)),
+  [AccessRequestDeniedSchema, AccessGrantRevokedSchema].map((schema) => schema.typeName),
 );
 
 /**
@@ -407,7 +407,7 @@ function outcomesOf(
   command: GenMessage<Message>,
   ...outcomes: readonly GenMessage<Message>[]
 ): [string, ReadonlySet<string>] {
-  return [TypeUrl.from(command), new Set(outcomes.map((outcome) => TypeUrl.from(outcome)))];
+  return [command.typeName, new Set(outcomes.map((outcome) => outcome.typeName))];
 }
 
 /**
@@ -443,7 +443,7 @@ function watchesOwnOutcome(target: Target, context: ActorContext, asking: Asking
     command !== undefined &&
     id !== undefined &&
     id.uuid.trim() !== "" &&
-    (MEMBER_OUTCOMES.get(command.typeUrl)?.has(target.type) ?? false) &&
+    (MEMBER_OUTCOMES.get(AnyPacker.typeNameFrom(command.typeName))?.has(target.type) ?? false) &&
     origin.actorContext?.actor?.value === asking.person.uuid &&
     context.actor?.value === asking.person.uuid &&
     origin.actorContext.tenantId !== undefined &&
@@ -544,13 +544,13 @@ const APPLICATION_ADMINISTRATOR_EVENTS: ReadonlySet<string> = new Set(
     MemberRegisteredSchema,
     MemberRegistrationFailedSchema,
     MemberAlreadyRegisteredSchema,
-  ].map((schema) => TypeUrl.from(schema)),
+  ].map((schema) => schema.typeName),
 );
 
 /** The events that tell the application administrator how registering a tenant ended. */
 const TENANT_EVENTS: ReadonlySet<string> = new Set(
   [TenantRegisteredSchema, TenantAlreadyRegisteredSchema, TenantDatabaseMissingSchema].map(
-    (schema) => TypeUrl.from(schema),
+    (schema) => schema.typeName,
   ),
 );
 

@@ -14,7 +14,7 @@
 
 import { create, type Message } from "@bufbuild/protobuf";
 import type { AuthenticatedPrincipal, IncomingRequest } from "@spine-event-engine/auth";
-import { AnyPacker, TypeUrl, type MessageSchema } from "@spine-event-engine/core";
+import { AnyPacker, type MessageSchema } from "@spine-event-engine/core";
 import {
   ActorContextSchema,
   CommandIdSchema,
@@ -127,22 +127,22 @@ export function inOrganization(request: object, organization?: string): Incoming
 }
 
 /** Builds a target that asks for everything of one kind. */
-export function everythingOf(schema: Parameters<typeof TypeUrl.from>[0]) {
+export function everythingOf(schema: MessageSchema) {
   return create(TargetSchema, {
-    type: TypeUrl.from(schema),
+    type: schema.typeName,
     criterion: { case: "includeAll", value: true },
   });
 }
 
 /** Builds a target for the read models of one kind whose column compares with a value. */
 export function where(
-  schema: Parameters<typeof TypeUrl.from>[0],
+  schema: MessageSchema,
   column: string,
   value: ReturnType<typeof AnyPacker.pack>,
   operator = Filter_Operator.EQUAL,
 ) {
   return create(TargetSchema, {
-    type: TypeUrl.from(schema),
+    type: schema.typeName,
     criterion: {
       case: "filters",
       value: { filter: [{ filter: [{ fieldPath: { fieldName: [column] }, value, operator }] }] },
@@ -152,7 +152,7 @@ export function where(
 
 /** Builds the origin of a command sent by a person in an organization, or in none if it is `null`. */
 export function originOf(
-  command: Parameters<typeof TypeUrl.from>[0],
+  command: MessageSchema,
   {
     actor = "person-1",
     organization = "acme",
@@ -162,7 +162,7 @@ export function originOf(
   return create(OriginSchema, {
     message: {
       id: AnyPacker.pack(CommandIdSchema, create(CommandIdSchema, { uuid: id })),
-      typeUrl: TypeUrl.from(command),
+      typeName: command.typeName,
     },
     actorContext: {
       actor: { value: actor },
@@ -174,13 +174,9 @@ export function originOf(
 }
 
 /** Builds a target for the events of one kind a command caused, with more conditions if given. */
-export function outcomeOf(
-  event: Parameters<typeof TypeUrl.from>[0],
-  origin: Origin,
-  ...more: readonly Filter[]
-) {
+export function outcomeOf(event: MessageSchema, origin: Origin, ...more: readonly Filter[]) {
   return create(TargetSchema, {
-    type: TypeUrl.from(event),
+    type: event.typeName,
     criterion: {
       case: "filters",
       value: {
@@ -209,7 +205,7 @@ export function outcomeOf(
  * nested conditions or identifiers, compare otherwise, or name another field.
  */
 export function bentOutcomeOf(
-  event: Parameters<typeof TypeUrl.from>[0],
+  event: MessageSchema,
   origin: Origin,
   {
     joined = CompositeFilter_CompositeOperator.ALL,
@@ -226,7 +222,7 @@ export function bentOutcomeOf(
   } = {},
 ) {
   return create(TargetSchema, {
-    type: TypeUrl.from(event),
+    type: event.typeName,
     criterion: {
       case: "filters",
       value: {
@@ -289,12 +285,9 @@ export function watching(
 }
 
 /** Builds a target for the read models of one kind kept under the given identifiers. */
-export function byId(
-  schema: Parameters<typeof TypeUrl.from>[0],
-  ...ids: ReturnType<typeof AnyPacker.pack>[]
-) {
+export function byId(schema: MessageSchema, ...ids: ReturnType<typeof AnyPacker.pack>[]) {
   return create(TargetSchema, {
-    type: TypeUrl.from(schema),
+    type: schema.typeName,
     criterion: { case: "filters", value: { idFilter: { id: ids } } },
   });
 }

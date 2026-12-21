@@ -14,7 +14,7 @@
 
 import { create } from "@bufbuild/protobuf";
 import type { Any } from "@bufbuild/protobuf/wkt";
-import { AnyPacker, Ordering, TypeUrl } from "@spine-event-engine/core";
+import { AnyPacker, Ordering } from "@spine-event-engine/core";
 import { TopicSchema } from "@spine-event-engine/proto/client";
 import { expect } from "vitest";
 import { PersonIdSchema } from "@access-desk/identity-model/generated/accessdesk/identity/identifiers_pb.js";
@@ -354,7 +354,7 @@ export async function watchCatalog(
       id: { value: `catalog-${crypto.randomUUID()}` },
       target: [
         {
-          type: TypeUrl.from(ResourceCatalogItemSchema),
+          type: ResourceCatalogItemSchema.typeName,
           criterion: { case: "includeAll", value: true },
         },
       ],

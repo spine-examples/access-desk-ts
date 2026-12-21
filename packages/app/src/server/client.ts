@@ -22,7 +22,7 @@ import {
   type SubscriptionDelivery,
 } from "@spine-event-engine/client-node";
 import type { OrganizationId } from "@access-desk/identity-model/generated/accessdesk/identity/identifiers_pb.js";
-import { AnyPacker, TypeUrl } from "@spine-event-engine/core";
+import { AnyPacker } from "@spine-event-engine/core";
 import {
   QueryIdSchema,
   QuerySchema,
@@ -189,7 +189,7 @@ const Targets = {
     id: MessageShape<IdSchema>,
   ) {
     return create(TargetSchema, {
-      type: TypeUrl.from(schema),
+      type: schema.typeName,
       criterion: {
         case: "filters",
         value: { idFilter: { id: [AnyPacker.pack(idSchema, id)] } },
@@ -217,7 +217,7 @@ export const ServerRequests = {
     id: MessageShape<IdSchema>,
     signal?: AbortSignal,
   ): Promise<MessageShape<Schema> | undefined> {
-    const type = TypeUrl.from(schema);
+    const type = schema.typeName;
     const response = await request.send(
       create(QuerySchema, {
         id: create(QueryIdSchema, { value: `read-${type}-${crypto.randomUUID()}` }),
@@ -319,7 +319,7 @@ export const ServerRequests = {
     ended?: () => void,
   ): Promise<Subscription> {
     const target = Targets.byId(schema, idSchema, id);
-    const type = TypeUrl.from(schema);
+    const type = schema.typeName;
     const subscription = await request.createSubscription(
       create(TopicSchema, {
         id: create(TopicIdSchema, { value: `subscribed-${type}-${crypto.randomUUID()}` }),

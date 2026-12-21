@@ -14,7 +14,6 @@
 
 import { create } from "@bufbuild/protobuf";
 import type { AuthenticatedPrincipal, IncomingRequest } from "@spine-event-engine/auth";
-import { TypeUrl } from "@spine-event-engine/core";
 import {
   CompositeFilter_CompositeOperator,
   Filter_Operator,
@@ -265,7 +264,7 @@ describe("Gateway policy should", () => {
     );
     const member = Policy.authorization(desk() as unknown as AccessDesk, NOBODY);
     const imports = create(TargetSchema, {
-      type: TypeUrl.from(OrganizationImportSchema),
+      type: OrganizationImportSchema.typeName,
       criterion: { case: "includeAll", value: true },
     });
 
@@ -387,7 +386,7 @@ describe("Gateway policy should", () => {
     const member = desk();
     member.manages.mockResolvedValue(false);
     const everything = create(TargetSchema, {
-      type: TypeUrl.from(AuditEntrySchema),
+      type: AuditEntrySchema.typeName,
       criterion: { case: "includeAll", value: true },
     });
 
@@ -418,7 +417,7 @@ describe("Gateway policy should", () => {
     administrator.manages.mockResolvedValue(false);
     const authorize = Policy.authorization(administrator as unknown as AccessDesk, NOBODY);
     const everything = create(TargetSchema, {
-      type: TypeUrl.from(AuditEntrySchema),
+      type: AuditEntrySchema.typeName,
       criterion: { case: "includeAll", value: true },
     });
 
@@ -436,7 +435,7 @@ describe("Gateway policy should", () => {
 
     for (const schema of [OrganizationViewSchema, ResourceCatalogItemSchema]) {
       const everything = create(TargetSchema, {
-        type: TypeUrl.from(schema),
+        type: schema.typeName,
         criterion: { case: "includeAll", value: true },
       });
       for (const kind of ["query", "subscribe"] as const) {
@@ -466,11 +465,11 @@ describe("Gateway policy should", () => {
     const notTheirs = [
       // Everything of the organization, or somebody else's.
       create(TargetSchema, {
-        type: TypeUrl.from(AccessRequestViewSchema),
+        type: AccessRequestViewSchema.typeName,
         criterion: { case: "includeAll", value: true },
       }),
       create(TargetSchema, {
-        type: TypeUrl.from(AccessGrantViewSchema),
+        type: AccessGrantViewSchema.typeName,
         criterion: { case: "includeAll", value: true },
       }),
       where(AccessRequestViewSchema, "requester", somebodyElse),
@@ -512,7 +511,7 @@ describe("Gateway policy should", () => {
       ({
         kind: "query",
         target: create(TargetSchema, {
-          type: TypeUrl.from(AccessRequestViewSchema),
+          type: AccessRequestViewSchema.typeName,
           criterion: { case: "filters", value: filters },
         }),
       }) as IncomingRequest;
@@ -858,7 +857,7 @@ describe("Gateway policy should", () => {
         await asking(
           kind,
           create(TargetSchema, {
-            type: TypeUrl.from(AccessDecisionAssignmentSchema),
+            type: AccessDecisionAssignmentSchema.typeName,
             criterion: { case: "includeAll", value: true },
           }),
         ),

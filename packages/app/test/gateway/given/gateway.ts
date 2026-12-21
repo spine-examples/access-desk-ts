@@ -16,7 +16,7 @@ import { generateKeyPairSync } from "node:crypto";
 import { create, type Message, type MessageShape } from "@bufbuild/protobuf";
 import type { GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { Client } from "@spine-event-engine/client-web";
-import { AnyPacker, TypeUrl } from "@spine-event-engine/core";
+import { AnyPacker } from "@spine-event-engine/core";
 import { EmailAddressSchema, UserIdSchema } from "@spine-event-engine/proto";
 import {
   QueryIdSchema,
@@ -391,7 +391,7 @@ export function everything(
   return create(QuerySchema, {
     id: create(QueryIdSchema, { value: `all-${crypto.randomUUID()}` }),
     target: create(TargetSchema, {
-      type: TypeUrl.from(schema),
+      type: schema.typeName,
       criterion: { case: "includeAll", value: true },
     }),
     context: new SignalMetadata().actorContext({
