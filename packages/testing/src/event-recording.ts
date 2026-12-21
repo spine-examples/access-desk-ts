@@ -14,7 +14,7 @@
 
 import { create, type Message, type MessageShape } from "@bufbuild/protobuf";
 import type { GenMessage } from "@bufbuild/protobuf/codegenv2";
-import { AnyPacker, TypeUrls } from "@spine-event-engine/core";
+import { AnyPacker, TypeUrl } from "@spine-event-engine/core";
 import type { ActorContext } from "@spine-event-engine/proto";
 import { TopicIdSchema, TopicSchema, TargetSchema } from "@spine-event-engine/proto/client";
 import { type BlackBox, type BlackBoxScope } from "@spine-event-engine/testing";
@@ -94,10 +94,10 @@ export const EventRecording = {
       schema: Schema,
     ): Promise<EventRecorder<MessageShape<Schema>>> {
       const topic = create(TopicSchema, {
-        id: create(TopicIdSchema, { value: `topic-${TypeUrls.derive(schema)}` }),
+        id: create(TopicIdSchema, { value: `topic-${TypeUrl.from(schema)}` }),
         target: [
           create(TargetSchema, {
-            type: TypeUrls.derive(schema),
+            type: TypeUrl.from(schema),
             criterion: { case: "includeAll", value: true },
           }),
         ],

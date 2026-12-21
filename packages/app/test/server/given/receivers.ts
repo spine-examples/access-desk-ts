@@ -15,7 +15,7 @@
 import { create, type Message } from "@bufbuild/protobuf";
 import type { GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { StringValueSchema, type Any } from "@bufbuild/protobuf/wkt";
-import { AnyPacker, TypeUrls } from "@spine-event-engine/core";
+import { AnyPacker, TypeUrl } from "@spine-event-engine/core";
 import type { ShardIndex } from "@spine-event-engine/server";
 import {
   MembershipSchema,
@@ -112,7 +112,7 @@ export function receiverId(value: string): Any {
 export function placed(kinds: readonly GenMessage<Message>[]): ShardIndex[] {
   return kinds.flatMap((kind) =>
     Array.from({ length: RECEIVERS }, (_, receiver) =>
-      STRATEGY.shardFor(receiverId(`receiver-${receiver.toString()}`), TypeUrls.derive(kind)),
+      STRATEGY.shardFor(receiverId(`receiver-${receiver.toString()}`), TypeUrl.from(kind)),
     ),
   );
 }

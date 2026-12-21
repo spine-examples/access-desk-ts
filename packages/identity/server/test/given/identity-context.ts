@@ -14,7 +14,7 @@
 
 import { create, type Message, type MessageShape } from "@bufbuild/protobuf";
 import type { GenMessage } from "@bufbuild/protobuf/codegenv2";
-import { AnyPacker, TypeUrls } from "@spine-event-engine/core";
+import { AnyPacker, TypeUrl } from "@spine-event-engine/core";
 import { SignalMetadata } from "@spine-event-engine/server";
 import { type ActorContext, UserIdSchema } from "@spine-event-engine/proto";
 import { QueryIdSchema, QuerySchema, TargetSchema } from "@spine-event-engine/proto/client";
@@ -28,7 +28,7 @@ export const actor = "gateway";
 const signalMetadata = new SignalMetadata();
 
 /** Builds the actor context for reads and subscriptions. Signing in has no tenant. */
-export function testActorContext(): ActorContext {
+function testActorContext(): ActorContext {
   return signalMetadata.actorContext({ actor: create(UserIdSchema, { value: actor }) });
 }
 
@@ -46,7 +46,7 @@ export async function loadIdentityContext(): Promise<void> {
 }
 
 /** Returns the compiled Identity package. */
-export function identityModule(): IdentityModule {
+function identityModule(): IdentityModule {
   if (identity === undefined) {
     throw new Error("Call loadIdentityContext() in beforeAll before opening a BlackBox.");
   }
@@ -121,7 +121,7 @@ export async function readAll<Schema extends GenMessage<Message>>(
     create(QuerySchema, {
       id: create(QueryIdSchema, { value: queryId }),
       target: create(TargetSchema, {
-        type: TypeUrls.derive(schema),
+        type: TypeUrl.from(schema),
         criterion: { case: "includeAll", value: true },
       }),
       context: testActorContext(),

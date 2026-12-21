@@ -13,7 +13,7 @@
  */
 
 import type { Any } from "@bufbuild/protobuf/wkt";
-import { TypeUrls } from "@spine-event-engine/core";
+import { TypeUrl } from "@spine-event-engine/core";
 import {
   ShardIndex,
   UniformAcrossAllShards,
@@ -46,7 +46,7 @@ const IDENTITY_TYPE_URL_PART = "/accessdesk.identity.";
 const TENANTS_TYPE_URL_PART = "/accessdesk.tenants.";
 
 /** The type URL of the registration of a person as a member of an organization. */
-const MEMBER_REGISTRATION_TYPE_URL = TypeUrls.derive(MemberRegistrationSchema);
+const MEMBER_REGISTRATION_TYPE_URL = TypeUrl.from(MemberRegistrationSchema);
 
 /** The type URLs of the views of the Resources bounded context. */
 const RESOURCES_VIEW_TYPE_URLS: ReadonlySet<string> = new Set(
@@ -57,7 +57,7 @@ const RESOURCES_VIEW_TYPE_URLS: ReadonlySet<string> = new Set(
     AccessDecisionAssignmentSchema,
     AccessGrantViewSchema,
     AuditEntrySchema,
-  ].map((schema) => TypeUrls.derive(schema)),
+  ].map((schema) => TypeUrl.from(schema)),
 );
 
 /** A range of shards shared by a group of receivers. */

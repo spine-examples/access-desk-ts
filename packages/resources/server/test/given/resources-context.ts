@@ -14,7 +14,7 @@
 
 import { create, type Message, type MessageShape } from "@bufbuild/protobuf";
 import type { GenMessage } from "@bufbuild/protobuf/codegenv2";
-import { AnyPacker, TypeUrls } from "@spine-event-engine/core";
+import { AnyPacker, TypeUrl } from "@spine-event-engine/core";
 import { Time, type TimeProvider } from "@spine-event-engine/core/time";
 import {
   Application,
@@ -320,7 +320,7 @@ function query(target: Target, queryId: string): Query {
 function includeAll(schema: GenMessage<Message>, queryId: string): Query {
   return query(
     create(TargetSchema, {
-      type: TypeUrls.derive(schema),
+      type: TypeUrl.from(schema),
       criterion: { case: "includeAll", value: true },
     }),
     queryId,
@@ -364,7 +364,7 @@ export async function readWhere<
   value: MessageShape<ValueSchema>,
 ): Promise<MessageShape<Schema>[]> {
   const target = create(TargetSchema, {
-    type: TypeUrls.derive(schema),
+    type: TypeUrl.from(schema),
     criterion: {
       case: "filters",
       value: {

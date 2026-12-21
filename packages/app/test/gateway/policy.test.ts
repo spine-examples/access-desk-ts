@@ -14,7 +14,7 @@
 
 import { create } from "@bufbuild/protobuf";
 import type { AuthenticatedPrincipal, IncomingRequest } from "@spine-event-engine/auth";
-import { TypeUrls } from "@spine-event-engine/core";
+import { TypeUrl } from "@spine-event-engine/core";
 import {
   CompositeFilter_CompositeOperator,
   Filter_Operator,
@@ -45,6 +45,12 @@ import {
 import { OrganizationImportSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/import/organization_import_pb.js";
 import { ClaimMemberSchema } from "@access-desk/identity-model/generated/accessdesk/identity/membership/commands_pb.js";
 import { AccessGrantViewSchema } from "@access-desk/resources-model/generated/accessdesk/resources/access/grant/resource_access_pb.js";
+import { RevokeAccessGrantSchema } from "@access-desk/resources-model/generated/accessdesk/resources/access/grant/commands_pb.js";
+import { AccessGrantRevokedSchema } from "@access-desk/resources-model/generated/accessdesk/resources/access/grant/events_pb.js";
+import {
+  AccessGrantNotActiveSchema,
+  NotResourceManagerSchema,
+} from "@access-desk/resources-model/generated/accessdesk/resources/access/grant/rejections_pb.js";
 import {
   AccessDecisionAssignmentSchema,
   AccessRequestViewSchema,
@@ -60,6 +66,7 @@ import { OrganizationViewSchema } from "@access-desk/resources-model/generated/a
 import {
   ApproveAccessRequestSchema,
   CancelAccessRequestSchema,
+  DenyAccessRequestSchema,
   SubmitAccessExtensionRequestSchema,
   SubmitAccessRequestSchema,
 } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/commands_pb.js";
@@ -67,11 +74,13 @@ import {
   AccessExtensionRequestSubmissionStartedSchema,
   AccessRequestApprovalStartedSchema,
   AccessRequestCanceledSchema,
+  AccessRequestDeniedSchema,
   AccessRequestSubmissionStartedSchema,
   AccessRequestSubmittedSchema,
 } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/events_pb.js";
 import {
   AccessLevelNotOfferedSchema,
+  NotAnEligibleManagerSchema,
   RequestAlreadyDecidedSchema,
   RequestAlreadyPendingSchema,
   ResourceNotOpenForRequestsSchema,
@@ -256,7 +265,7 @@ describe("Gateway policy should", () => {
     );
     const member = Policy.authorization(desk() as unknown as AccessDesk, NOBODY);
     const imports = create(TargetSchema, {
-      type: TypeUrls.derive(OrganizationImportSchema),
+      type: TypeUrl.from(OrganizationImportSchema),
       criterion: { case: "includeAll", value: true },
     });
 
@@ -378,7 +387,7 @@ describe("Gateway policy should", () => {
     const member = desk();
     member.manages.mockResolvedValue(false);
     const everything = create(TargetSchema, {
-      type: TypeUrls.derive(AuditEntrySchema),
+      type: TypeUrl.from(AuditEntrySchema),
       criterion: { case: "includeAll", value: true },
     });
 
@@ -409,7 +418,7 @@ describe("Gateway policy should", () => {
     administrator.manages.mockResolvedValue(false);
     const authorize = Policy.authorization(administrator as unknown as AccessDesk, NOBODY);
     const everything = create(TargetSchema, {
-      type: TypeUrls.derive(AuditEntrySchema),
+      type: TypeUrl.from(AuditEntrySchema),
       criterion: { case: "includeAll", value: true },
     });
 
@@ -427,7 +436,7 @@ describe("Gateway policy should", () => {
 
     for (const schema of [OrganizationViewSchema, ResourceCatalogItemSchema]) {
       const everything = create(TargetSchema, {
-        type: TypeUrls.derive(schema),
+        type: TypeUrl.from(schema),
         criterion: { case: "includeAll", value: true },
       });
       for (const kind of ["query", "subscribe"] as const) {
@@ -457,11 +466,11 @@ describe("Gateway policy should", () => {
     const notTheirs = [
       // Everything of the organization, or somebody else's.
       create(TargetSchema, {
-        type: TypeUrls.derive(AccessRequestViewSchema),
+        type: TypeUrl.from(AccessRequestViewSchema),
         criterion: { case: "includeAll", value: true },
       }),
       create(TargetSchema, {
-        type: TypeUrls.derive(AccessGrantViewSchema),
+        type: TypeUrl.from(AccessGrantViewSchema),
         criterion: { case: "includeAll", value: true },
       }),
       where(AccessRequestViewSchema, "requester", somebodyElse),
@@ -503,7 +512,7 @@ describe("Gateway policy should", () => {
       ({
         kind: "query",
         target: create(TargetSchema, {
-          type: TypeUrls.derive(AccessRequestViewSchema),
+          type: TypeUrl.from(AccessRequestViewSchema),
           criterion: { case: "filters", value: filters },
         }),
       }) as IncomingRequest;
@@ -634,6 +643,104 @@ describe("Gateway policy should", () => {
     ).toBe(false);
   });
 
+  it("let a manager watch the denial or the revocation they sent, with its reason, and no other way", async () => {
+    // A manager of the resource the decision is about, who passes every other check.
+    const manager = Policy.authorization(desk() as unknown as AccessDesk, NOBODY);
+    const administrator = Policy.authorization(
+      desk(OrganizationRole.ADMINISTRATOR) as unknown as AccessDesk,
+      NOBODY,
+    );
+    const reasoned = [
+      [AccessRequestDeniedSchema, DenyAccessRequestSchema, SubmitAccessRequestSchema],
+      [AccessGrantRevokedSchema, RevokeAccessGrantSchema, SubmitAccessExtensionRequestSchema],
+    ] as const;
+
+    for (const [event, decision, ownRequest] of reasoned) {
+      // The outcome of the decision the manager sent.
+      expect(await manager(principal, watching([outcomeOf(event, originOf(decision))]))).toBe(true);
+      for (const asking of [manager, administrator]) {
+        // The outcome of a decision somebody else sent, or of the person's own request.
+        expect(
+          await asking(
+            principal,
+            watching([outcomeOf(event, originOf(decision, { actor: "person-2" }))]),
+          ),
+        ).toBe(false);
+        expect(await asking(principal, watching([outcomeOf(event, originOf(ownRequest))]))).toBe(
+          false,
+        );
+        // By a condition on the person, on a resource they manage, or with none at all.
+        for (const kind of ["query", "subscribe"] as const) {
+          expect(await asking(principal, readOrWatch(kind, everythingOf(event)))).toBe(false);
+          expect(
+            await asking(principal, readOrWatch(kind, where(event, "resource", payroll))),
+          ).toBe(false);
+          expect(await asking(principal, readOrWatch(kind, where(event, "decided_by", me)))).toBe(
+            false,
+          );
+        }
+        // Beside a target the person may watch.
+        expect(
+          await asking(
+            principal,
+            watching([
+              outcomeOf(AccessRequestCanceledSchema, originOf(CancelAccessRequestSchema)),
+              everythingOf(event),
+            ]),
+          ),
+        ).toBe(false);
+      }
+    }
+  });
+
+  it("let a person watch how the decision they sent was rejected", async () => {
+    const member = Policy.authorization(desk() as unknown as AccessDesk, NOBODY);
+
+    for (const [rejection, decision] of [
+      [RequestAlreadyDecidedSchema, DenyAccessRequestSchema],
+      [NotAnEligibleManagerSchema, DenyAccessRequestSchema],
+      [NotResourceManagerSchema, RevokeAccessGrantSchema],
+      [AccessGrantNotActiveSchema, RevokeAccessGrantSchema],
+    ] as const) {
+      expect(await member(principal, watching([outcomeOf(rejection, originOf(decision))]))).toBe(
+        true,
+      );
+    }
+  });
+
+  it("refuse an ordinary member the denial of their request and the revocation of their grant, which carry a manager's reason", async () => {
+    // A member who manages nothing, asking about their own request and grant.
+    const desking = desk();
+    desking.manages.mockResolvedValue(false);
+    const member = Policy.authorization(desking as unknown as AccessDesk, NOBODY);
+
+    for (const event of [AccessRequestDeniedSchema, AccessGrantRevokedSchema]) {
+      for (const origin of [
+        originOf(SubmitAccessRequestSchema),
+        originOf(SubmitAccessExtensionRequestSchema),
+        originOf(CancelAccessRequestSchema),
+        originOf(DenyAccessRequestSchema, { actor: "person-2" }),
+        originOf(RevokeAccessGrantSchema, { actor: "person-2" }),
+      ]) {
+        expect(await member(principal, watching([outcomeOf(event, origin)]))).toBe(false);
+      }
+      for (const kind of ["query", "subscribe"] as const) {
+        expect(await member(principal, readOrWatch(kind, everythingOf(event)))).toBe(false);
+        expect(await member(principal, readOrWatch(kind, where(event, "requester", me)))).toBe(
+          false,
+        );
+      }
+    }
+  });
+
+  it("keep the reason of a denial out of the requests a member reads, which name who decided and when", () => {
+    const fields = AccessRequestViewSchema.fields.map((field) => field.name);
+
+    expect(fields).toEqual(expect.arrayContaining(["decided_by", "when_decided"]));
+    expect(fields).not.toContain("reason");
+    expect(AccessGrantViewSchema.fields.map((field) => field.name)).not.toContain("reason");
+  });
+
   it("refuse watching an outcome with another condition beside its origin, every outcome of a kind, or the outcome of a command with no ID", async () => {
     const member = Policy.authorization(desk() as unknown as AccessDesk, NOBODY);
 
@@ -751,7 +858,7 @@ describe("Gateway policy should", () => {
         await asking(
           kind,
           create(TargetSchema, {
-            type: TypeUrls.derive(AccessDecisionAssignmentSchema),
+            type: TypeUrl.from(AccessDecisionAssignmentSchema),
             criterion: { case: "includeAll", value: true },
           }),
         ),
