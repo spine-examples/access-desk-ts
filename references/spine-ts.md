@@ -43,7 +43,7 @@ Use only packages required by the implemented slice. The anticipated family is:
 | Bounded contexts, entities, handlers, server | `@spine-event-engine/server`                                                 |
 | Spine Proto contracts/options                | `@spine-event-engine/proto`                                                  |
 | Model and handler generation                 | `@spine-event-engine/proto-tools`                                            |
-| Type catalog, type URLs, `Any` helpers       | `@spine-event-engine/core`                                                   |
+| Type catalog, type names, `Any` helpers      | `@spine-event-engine/core`                                                   |
 | Common storage contract                      | `@spine-event-engine/storage`                                                |
 | PostgreSQL adapter                           | `@spine-event-engine/storage-postgres`                                       |
 | Delivery server and its client               | `@spine-event-engine/delivery-server`, `@spine-event-engine/delivery-client` |
@@ -224,14 +224,21 @@ public fact.
 **Async handlers and read-side reads from a Process Manager.** A handler may be
 `async` and return `Promise<Event>`; the runtime awaits it and the generator
 accepts the async form. From inside a Process Manager handler, read a projection
-with the protected `this.select(StateSchema, columns)` query
-(`byId`/`where`/`mask`/`orderBy`/`limit`, then async `read()`/`findById()`/
-`all()`). It is bound only during the handler, uses that signal's actor and
-tenant, is read-only, and is eventually consistent — a best-effort cross-entity
-check, not a lock. Pass `columns` as `{}` for an id-only read. Caveat:
-`findById`/`byId` are typed `EntityQueryIdentifier<Schema>`, which resolves to
-`never` for a message id whose generated field is optional (all of them), so
-either cast the id (`findById(orgId as never)`) or `read()` and match in TS.
+with the protected `this.select(query)`, given a generated query such as
+`ResourceCatalogItemQuery.create().byId(id).build()`, then the async `read()`,
+which returns an array. It is bound only during the handler, uses that signal's
+actor and tenant, is read-only, and is eventually consistent — a best-effort
+cross-entity check, not a lock.
+
+**Entity queries.** The same rules hold for a client, a handler, and a direct
+`Stand` query. A query without `limit()` returns every match; `limit()` needs
+`orderBy`, which takes a generated column, such as
+`AuditEntryQueryColumns.when`, and `Ordering.ascending` or `Ordering.descending`.
+A query returns only states neither archived nor deleted, unless it selects by
+id or names `archived` or `deleted`: then it returns the archived and deleted
+ones too, and `.deleted().is(false)` keeps them out. The database applies the
+filters, the order, and the limit; a query with no order returns its states in
+no particular order.
 
 **Default event routing** targets by the event's `producerId` first (when it is
 type-compatible with the consuming entity's id field), then falls back to the
@@ -314,8 +321,9 @@ an event. An event of another context has `EventContext.external` set. A
 receiver whose `takesEventsOfOtherContexts()` returns `false` takes only the
 events of its own context. A `@Subscribe` on the state of another context's
 entity takes the updates of that state; for an internal state the
-Application fails to build. Commands and queries never pass between
-contexts.
+Application fails to build. Commands never pass between contexts, while a
+process manager's `this.select` reads a projection of any context of the same
+server.
 
 Each context has an integration broker:
 
@@ -344,6 +352,15 @@ Pack and unpack `Any` with `AnyPacker`: `pack` takes a generated message
 schema; `unpack` and `tryUnpack` find the type in the type catalog, or check
 the schema they are given. `tryUnpack` returns nothing for another type,
 `unpack` throws.
+
+**Type names.** The full Protobuf name alone identifies a message type, such
+as `accessdesk.resources.OrganizationView`; the prefix of a type URL counts for
+nothing. A generated schema gives its name as `typeName`.
+`AnyPacker.typeName(any)` reads the name of a packed message, and
+`AnyPacker.typeNameFrom(value)` reads it from a field that holds a name or a
+type URL, such as `MessageId.type_name`. The type catalog, query and
+subscription targets, the gateway's `authorize`, and `DeliveryStrategy` all
+take full names.
 
 **Reading Protobuf enum custom options** (the "enum with `EnumValueOptions`
 extension" pattern): `getOption` from `@bufbuild/protobuf`,
@@ -383,16 +400,18 @@ block (Spine leaves `EnumValueOptions` free).
 - **Tenant index.** One per Application, for all its multitenant contexts.
   `PersistentTenantIndex.create({ storageFactory, group })`, given with
   `setTenantIndex`, keeps the tenants in a group of their own, so on
-  PostgreSQL they outlast a restart. A multitenant context takes what is
-  given in a tenant only once the index keeps the tenant, and refuses
-  anything else as `TENANT_UNKNOWN`. Spine never calls `keep()` itself. It
-  asks `contains()` on every request in a tenant and before delivering each
-  message from the Inbox. `contains()` reads the storage each time, so a
-  tenant another process keeps is admitted at once. A query in a tenant the
-  index does not keep fails with gRPC code 5, not found. The index cannot
-  forget a tenant. While the Application is built, each multitenant context
-  reads the index page by page and creates the tables of every tenant, so the
-  index must be readable before the build.
+  PostgreSQL they outlast a restart. Spine never calls `keep()` itself. A
+  multitenant context checks the tenant once for each command, event, query,
+  read, or subscription that comes in, and refuses one in a tenant the index
+  does not keep as `TENANT_UNKNOWN`. What follows from it in the same context
+  reuses that check: the events of a command, the updates of projections,
+  and the reads of a query. An event that comes from another context through
+  the broker is checked again. `contains()` reads the storage each
+  time, so a tenant another process keeps is admitted at once. A query in a
+  tenant the index does not keep fails with gRPC code 5, not found. While the
+  Application is built, each multitenant context reads the index page by page
+  and creates the tables of every tenant, so the index must be readable
+  before the build.
 - **Record tables.** On PostgreSQL, the records of a `StorageGroup` go to a
   table named `<group>_<record type>`, and the states of an entity to a table
   named after the full name of its state type. A group named after a package
@@ -401,10 +420,10 @@ block (Spine leaves `EnumValueOptions` free).
   when the first message of the tenant arrives, or at once with
   `application.createStorageStructures(tenantId)`.
 - **Restart.** With local delivery, the Inbox is kept in the shared
-  database, with the tenant inside each message, and a message is delivered
-  after a restart only once the index admits its tenant. Subscriptions are
-  different: a restart breaks the stream of updates whichever registry keeps
-  them, and the client has to subscribe again.
+  database, with the tenant inside each message, and a message accepted
+  before a restart is delivered after it. Subscriptions are different: a
+  restart breaks the stream of updates whichever registry keeps them, and the
+  client has to subscribe again.
 
 ## Worker processes and the delivery server
 
@@ -434,9 +453,10 @@ block (Spine leaves `EnumValueOptions` free).
   with messages: when the process connects, when a message arrives in a free
   shard, when a shard is released with messages left, and again every
   `workReminderSeconds`, ten by default. A message that arrives in a held
-  shard brings no notice. A process misses the notice sent at the release of
-  its own shard when the notice comes before its run ends, so such a message
-  waits for the repeated notice.
+  shard brings no notice. A process that releases a shard looks in its Inbox
+  for messages it can deliver, and takes the shard again if it finds any. So
+  a message that arrives while the process finishes the shard does not wait
+  for the repeated notice.
 - **A held shard stays held.** A process keeps a shard from pickup to
   release. A shard of a process that stopped stays held until
   `ReleaseSessions`, `DeliveryClient.releaseExpired`, or a restart of the
@@ -446,6 +466,9 @@ block (Spine leaves `EnumValueOptions` free).
   off.
 - **Shard strategy.** Every process that shares the delivery server must use
   the same `deliveryStrategy`, and it must not change while messages wait.
+  `shardFor(targetId, targetType)` takes the packed ID of the receiver and
+  the full name of its state type. `UniformAcrossAllShards` picks the shard
+  from both.
 - **Delivery server.** `DeliveryServer` from
   `@spine-event-engine/delivery-server` keeps everything in memory only:
   messages that wait are lost when it stops. It sets no limit on the messages
@@ -503,10 +526,10 @@ controls defined in the architecture.
   does it stop expired subscriptions on the application server and restore
   stored ones at start. A wrapper around the store loses both.
 - `DurableSubscriptionBindings` runs operations on one subscription one at a
-  time, and keeps one more waiting. A second activation of an active
-  subscription waits instead of being refused; a cancel behind it is refused
-  as `binding-busy`. A subscription opens only for the principal, the actor,
-  and the tenant it was made for.
+  time. A second activation of an active subscription waits instead of being
+  refused. Without `limits.pendingOperationLimit`, any number of operations
+  wait; with it, one more is refused as `binding-busy`. A subscription opens
+  only for the principal, the actor, and the tenant it was made for.
 - `bindings.activate` receives the trusted context, not the session; only
   `authorize` sees the session's principal. Spine may refuse a
   request after `authorize` without calling the bindings.
@@ -518,13 +541,15 @@ controls defined in the architecture.
   expires.
 - Once the client's `activate` returns, the server has acknowledged the
   subscription, and every later change arrives.
-- A query takes an id filter or `EQUAL` filters on top-level `(column)`
-  fields. A subscription to read models takes id filters and `EQUAL` field
-  filters, also on nested paths. A subscription to events takes only
-  `include_all`.
+- A query takes id filters and filters on `(column)` fields: `EQUAL` and the
+  four comparisons, in nested `ALL` and `EITHER` groups, with an order and a
+  limit. A subscription to read models takes id filters and `EQUAL` field
+  filters, also on nested paths. A subscription to events takes
+  `include_all`, event ids, or `EQUAL` filters on payload fields or on the
+  whole `context.past_message`.
 - A standalone gateway cannot call the contexts. It asks the application
-  server through `@spine-event-engine/client-node`, and can read only read
-  models, not process state.
+  server through `@spine-event-engine/client-node`, and reads every state
+  that is not internal, process states included.
 - A request whose actor or tenant differs from what `contexts` resolves is
   refused, so the client sends the person and organization it learned from the
   gateway.
@@ -562,8 +587,9 @@ controls defined in the architecture.
 - In the application server, post a command in-process with
   `context.commandBus().post(SignalEnvelopes.command({ context, schema, message }))`,
   and read any tenant's state with
-  `context.stand().read(Schema, id, { tenantId })`. Make a message-valued id
-  with `create(IdSchema, …)`.
+  `context.stand().queryVersioned(Schema, { ids: [id] }, { tenantId })`. It
+  returns an array of `{ state, version }`, deleted states included. Make a
+  message-valued id with `create(IdSchema, …)`.
 
 ## Testing boundaries
 
