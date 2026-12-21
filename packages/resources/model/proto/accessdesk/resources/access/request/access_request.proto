@@ -75,9 +75,6 @@ message AccessRequestView {
 
     // The time the requester canceled the request.
     google.protobuf.Timestamp when_canceled = 9;
-
-    // The time of the latest change to the request.
-    google.protobuf.Timestamp when_updated = 10;
 }
 
 // The pending access requests assigned to a manager.

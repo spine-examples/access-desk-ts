@@ -94,13 +94,13 @@ enum Sensitivity {
     // The unset sensitivity.
     S_UNSPECIFIED = 0;
 
-    // Internal information, the least sensitive class.
+    // Information for everyone in the organization, the least sensitive class.
     INTERNAL = 1;
 
-    // Restricted information.
+    // Information for the people whose work needs it.
     RESTRICTED = 2;
 
-    // Confidential information, the most sensitive class.
+    // Information for a few named people, the most sensitive class.
     CONFIDENTIAL = 3;
 }
 

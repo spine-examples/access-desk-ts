@@ -382,8 +382,9 @@ describe("ResourceAccessAggregate should", () => {
   });
 
   describe("handle 'CreateAccessGrant', and", () => {
-    it("emit 'AccessGrantCreated' with the access and its period", async () => {
-      const { box, scope } = await givenNoGrants();
+    it("emit 'AccessGrantCreated' with the access, its period", async () => {
+      const { box, scope, clock } = await givenNoGrants();
+      clock.advanceMinutes(5);
       const created = await recordEvents(scope, AccessGrantCreatedSchema);
       try {
         expect((await postCreateAccessGrant(scope, "grant-created", 0, 60)).kind).toBe("ok");
@@ -396,6 +397,7 @@ describe("ResourceAccessAggregate should", () => {
         expect(event.access?.accessLevel?.name).toBe("Read");
         expect(event.start).toEqual(minutesIn(0));
         expect(event.end).toEqual(minutesIn(60));
+        expect(event.whenGranted).toEqual(minutesIn(5));
       } finally {
         await created.cancel();
       }

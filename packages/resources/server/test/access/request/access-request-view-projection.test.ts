@@ -74,10 +74,9 @@ describe("AccessRequestViewProjection should", () => {
       expect(kind.value.resource?.uuid).toBe(resourceUuid);
     }
     expect(row?.whenSubmitted).toEqual(minutesIn(0));
-    expect(row?.whenUpdated).toEqual(minutesIn(0));
   });
 
-  it("on 'AccessRequestApproved' move the request to approved, recording who approved it and when, as its latest change", async () => {
+  it("on 'AccessRequestApproved' move the request to approved, recording who approved it and when", async () => {
     const clock = testClock();
     const box = await resourcesBlackBox(clock);
     const requester = box.onBehalfOf(actor);
@@ -92,7 +91,6 @@ describe("AccessRequestViewProjection should", () => {
     expect(row?.decidedBy?.uuid).toBe("primary");
     expect(row?.whenDecided).toEqual(minutesIn(5));
     expect(row?.whenSubmitted).toEqual(minutesIn(0));
-    expect(row?.whenUpdated).toEqual(minutesIn(5));
   });
 
   it("on 'AccessRequestApprovalFailed' move the request to approval failed", async () => {
@@ -114,7 +112,6 @@ describe("AccessRequestViewProjection should", () => {
     expect(row?.resource?.uuid).toBe(resourceUuid);
     expect(row?.decidedBy?.uuid).toBe("primary");
     expect(row?.whenDecided).toEqual(minutesIn(10));
-    expect(row?.whenUpdated).toEqual(minutesIn(10));
   });
 
   it("on 'AccessRequestDenied' move the request to denied, recording who denied it and when", async () => {
@@ -131,7 +128,6 @@ describe("AccessRequestViewProjection should", () => {
     const row = (await readRequests(requester)).find((r) => r.id?.uuid === "view-denied");
     expect(row?.decidedBy?.uuid).toBe("primary");
     expect(row?.whenDecided).toEqual(minutesIn(5));
-    expect(row?.whenUpdated).toEqual(minutesIn(5));
   });
 
   it("on 'AccessRequestCanceled' move the request to canceled, recording when it was canceled", async () => {
@@ -148,6 +144,5 @@ describe("AccessRequestViewProjection should", () => {
     const row = (await readRequests(requester)).find((r) => r.id?.uuid === "view-canceled");
     expect(row?.whenSubmitted).toEqual(minutesIn(0));
     expect(row?.whenCanceled).toEqual(minutesIn(3));
-    expect(row?.whenUpdated).toEqual(minutesIn(3));
   });
 });

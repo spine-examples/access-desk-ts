@@ -67,6 +67,9 @@ message AccessGrantCreated {
 
     // The exclusive end of the access.
     google.protobuf.Timestamp end = 5 [(required) = true];
+
+    // The time the access was granted.
+    google.protobuf.Timestamp when_granted = 6 [(required) = true];
 }
 
 // A manager ended the granted access before its planned end.
@@ -108,4 +111,7 @@ message AccessGrantExtended {
 
     // The new exclusive end of the access.
     google.protobuf.Timestamp end = 5 [(required) = true];
+
+    // The time the access was extended.
+    google.protobuf.Timestamp when_extended = 6 [(required) = true];
 }

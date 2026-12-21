@@ -13,7 +13,6 @@
  */
 
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
-import type { EventContext } from "@spine-event-engine/proto";
 import { Projection, Subscribe } from "@spine-event-engine/server";
 import { AccessRequestViewSchema } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/access_request_pb.js";
 import {
@@ -41,51 +40,47 @@ export class AccessRequestViewProjection extends Projection<
 > {
   /** Creates the view of a newly submitted first-time request, as pending. */
   @Subscribe
-  onAccessRequestSubmitted(event: AccessRequestSubmitted, context: EventContext): void {
-    this.seedPending(event.snapshot, event.whenSubmitted, context);
+  onAccessRequestSubmitted(event: AccessRequestSubmitted): void {
+    this.seedPending(event.snapshot, event.whenSubmitted);
   }
 
   /** Creates the view of a newly submitted extension request, as pending. */
   @Subscribe
-  onAccessExtensionRequestSubmitted(
-    event: AccessExtensionRequestSubmitted,
-    context: EventContext,
-  ): void {
-    this.seedPending(event.snapshot, event.whenSubmitted, context);
+  onAccessExtensionRequestSubmitted(event: AccessExtensionRequestSubmitted): void {
+    this.seedPending(event.snapshot, event.whenSubmitted);
   }
 
   /** Sets who approved the request and when, while its access is being granted. */
   @Subscribe
-  onAccessRequestApprovalStarted(event: AccessRequestApprovalStarted, context: EventContext): void {
+  onAccessRequestApprovalStarted(event: AccessRequestApprovalStarted): void {
     this.update((draft) => {
       draft.decidedBy = event.decidedBy;
       draft.whenDecided = event.whenDecided;
-      draft.whenUpdated = context.timestamp;
     });
   }
 
   /** Marks the request as approved. */
   @Subscribe
-  onAccessRequestApproved(event: AccessRequestApproved, context: EventContext): void {
-    this.settle(AccessRequestStatus.APPROVED, event.snapshot, context);
+  onAccessRequestApproved(event: AccessRequestApproved): void {
+    this.settle(AccessRequestStatus.APPROVED, event.snapshot);
   }
 
   /** Marks the request as failed at approval. */
   @Subscribe
-  onAccessRequestApprovalFailed(event: AccessRequestApprovalFailed, context: EventContext): void {
-    this.settle(AccessRequestStatus.APPROVAL_FAILED, event.snapshot, context);
+  onAccessRequestApprovalFailed(event: AccessRequestApprovalFailed): void {
+    this.settle(AccessRequestStatus.APPROVAL_FAILED, event.snapshot);
   }
 
   /** Marks the request as denied, and sets who denied it and when. */
   @Subscribe
-  onAccessRequestDenied(event: AccessRequestDenied, context: EventContext): void {
-    this.settle(AccessRequestStatus.DENIED, event.snapshot, context, event);
+  onAccessRequestDenied(event: AccessRequestDenied): void {
+    this.settle(AccessRequestStatus.DENIED, event.snapshot, event);
   }
 
   /** Marks the request as canceled. */
   @Subscribe
-  onAccessRequestCanceled(event: AccessRequestCanceled, context: EventContext): void {
-    this.settle(AccessRequestStatus.CANCELED, event.snapshot, context);
+  onAccessRequestCanceled(event: AccessRequestCanceled): void {
+    this.settle(AccessRequestStatus.CANCELED, event.snapshot);
     this.update((draft) => {
       draft.whenCanceled = event.whenCanceled;
     });
@@ -94,7 +89,6 @@ export class AccessRequestViewProjection extends Projection<
   private seedPending(
     snapshot: AccessRequestSnapshot | undefined,
     whenSubmitted: Timestamp | undefined,
-    context: EventContext,
   ): void {
     if (snapshot === undefined) {
       return;
@@ -105,14 +99,12 @@ export class AccessRequestViewProjection extends Projection<
       draft.snapshot = snapshot;
       draft.status = AccessRequestStatus.PENDING;
       draft.whenSubmitted = whenSubmitted;
-      draft.whenUpdated = context.timestamp;
     });
   }
 
   private settle(
     status: AccessRequestStatus,
     snapshot: AccessRequestSnapshot | undefined,
-    context: EventContext,
     decision?: Decision,
   ): void {
     this.update((draft) => {
@@ -124,7 +116,6 @@ export class AccessRequestViewProjection extends Projection<
         draft.decidedBy = decision.decidedBy;
         draft.whenDecided = decision.whenDecided;
       }
-      draft.whenUpdated = context.timestamp;
     });
   }
 }

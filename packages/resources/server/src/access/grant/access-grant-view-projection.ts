@@ -37,6 +37,7 @@ export class AccessGrantViewProjection extends Projection<
       draft.accessLevel = event.access?.accessLevel;
       draft.start = event.start;
       draft.end = event.end;
+      draft.whenGranted = event.whenGranted;
       draft.revoked = false;
       draft.request = event.request;
     });
@@ -51,12 +52,16 @@ export class AccessGrantViewProjection extends Projection<
       if (request !== undefined) {
         draft.extension = [...draft.extension, request];
       }
+      draft.whenExtended = event.whenExtended;
     });
   }
 
   /** Marks the grant as revoked. */
   @Subscribe
-  onAccessGrantRevoked(_event: AccessGrantRevoked): void {
-    this.update((draft) => (draft.revoked = true));
+  onAccessGrantRevoked(event: AccessGrantRevoked): void {
+    this.update((draft) => {
+      draft.revoked = true;
+      draft.whenRevoked = event.whenRevoked;
+    });
   }
 }
