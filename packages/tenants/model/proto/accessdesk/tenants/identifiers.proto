@@ -19,8 +19,6 @@ package accessdesk.tenants;
 import "accessdesk/identity/identifiers.proto";
 import "spine/options.proto";
 
-option (type_url_prefix) = "type.accessdesk";
-
 // Identifies the tenant of an organization.
 message TenantId {
 

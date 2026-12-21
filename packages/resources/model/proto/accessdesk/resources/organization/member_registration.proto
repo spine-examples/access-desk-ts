@@ -20,8 +20,6 @@ import "accessdesk/identity/identifiers.proto";
 import "accessdesk/identity/values.proto";
 import "spine/options.proto";
 
-option (type_url_prefix) = "type.accessdesk";
-
 // The registration of a person as a member of an organization, by their email
 // address.
 //

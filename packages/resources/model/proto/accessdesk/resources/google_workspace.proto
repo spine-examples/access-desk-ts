@@ -20,8 +20,6 @@ package accessdesk.resources;
 import "spine/net/email_address.proto";
 import "spine/options.proto";
 
-option (type_url_prefix) = "type.accessdesk";
-
 // The access an organization administrator granted at Google to read the
 // organization's Google Workspace.
 message GoogleWorkspaceAccess {

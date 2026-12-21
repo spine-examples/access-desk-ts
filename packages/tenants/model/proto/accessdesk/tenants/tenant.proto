@@ -19,8 +19,6 @@ package accessdesk.tenants;
 import "accessdesk/tenants/identifiers.proto";
 import "spine/options.proto";
 
-option (type_url_prefix) = "type.accessdesk";
-
 // The tenant of an organization.
 //
 // Access Desk keeps the organization's data in it and takes its work there.

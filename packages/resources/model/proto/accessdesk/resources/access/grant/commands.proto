@@ -22,8 +22,6 @@ import "accessdesk/resources/values.proto";
 import "accessdesk/identity/identifiers.proto";
 import "spine/options.proto";
 
-option (type_url_prefix) = "type.accessdesk";
-
 // Checks whether the requested access may be granted.
 message CheckRequestedAccess {
 

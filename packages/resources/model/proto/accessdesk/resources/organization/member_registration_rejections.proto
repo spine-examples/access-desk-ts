@@ -19,8 +19,6 @@ package accessdesk.resources.organization;
 import "accessdesk/identity/identifiers.proto";
 import "spine/options.proto";
 
-option (type_url_prefix) = "type.accessdesk";
-
 // The person under the email address is a member of the organization already.
 message MemberAlreadyRegistered {
 

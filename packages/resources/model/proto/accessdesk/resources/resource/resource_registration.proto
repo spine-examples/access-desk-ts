@@ -21,8 +21,6 @@ import "accessdesk/resources/values.proto";
 import "accessdesk/identity/identifiers.proto";
 import "spine/options.proto";
 
-option (type_url_prefix) = "type.accessdesk";
-
 // The registration of a resource in an organization.
 message ResourceRegistration {
     option (entity).kind = PROCESS_MANAGER;

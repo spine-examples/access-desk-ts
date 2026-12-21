@@ -20,8 +20,6 @@ import "accessdesk/identity/identifiers.proto";
 import "spine/net/email_address.proto";
 import "spine/options.proto";
 
-option (type_url_prefix) = "type.accessdesk";
-
 // The linking of an account, held with an identity provider such as Google, to
 // the person who signs in with it.
 message ExternalIdentity {

@@ -19,8 +19,6 @@ package accessdesk.resources.access.request;
 import "accessdesk/resources/identifiers.proto";
 import "spine/options.proto";
 
-option (type_url_prefix) = "type.accessdesk";
-
 // The requested resource is not open for requests.
 message ResourceNotOpenForRequests {
 

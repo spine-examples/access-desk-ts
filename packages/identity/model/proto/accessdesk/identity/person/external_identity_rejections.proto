@@ -19,8 +19,6 @@ package accessdesk.identity.person;
 import "accessdesk/identity/identifiers.proto";
 import "spine/options.proto";
 
-option (type_url_prefix) = "type.accessdesk";
-
 // The account is already linked to a person, or is being linked.
 message ExternalIdentityAlreadyKnown {
 

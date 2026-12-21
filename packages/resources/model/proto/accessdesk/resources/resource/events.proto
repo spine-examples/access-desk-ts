@@ -20,8 +20,6 @@ import "accessdesk/resources/identifiers.proto";
 import "accessdesk/resources/values.proto";
 import "spine/options.proto";
 
-option (type_url_prefix) = "type.accessdesk";
-
 // A resource was created with its complete initial policy.
 message ResourceCreated {
 

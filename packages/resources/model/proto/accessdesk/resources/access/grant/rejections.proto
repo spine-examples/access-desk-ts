@@ -19,8 +19,6 @@ package accessdesk.resources.access.grant;
 import "accessdesk/resources/identifiers.proto";
 import "spine/options.proto";
 
-option (type_url_prefix) = "type.accessdesk";
-
 // The grant does not give access now, because it was revoked, or its period
 // has ended or has not yet begun.
 message AccessGrantNotActive {

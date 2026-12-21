@@ -19,8 +19,6 @@ package accessdesk.identity.membership;
 import "accessdesk/identity/identifiers.proto";
 import "spine/options.proto";
 
-option (type_url_prefix) = "type.accessdesk";
-
 // A person's membership in an organization, under their email address.
 //
 // An email address belongs to one organization at most, the first to claim

@@ -22,8 +22,6 @@ import "accessdesk/resources/values.proto";
 import "accessdesk/identity/identifiers.proto";
 import "spine/options.proto";
 
-option (type_url_prefix) = "type.accessdesk";
-
 // The access one person holds, or is about to hold, to one resource.
 //
 // It is made of grants. An approved first-time request creates a grant, and

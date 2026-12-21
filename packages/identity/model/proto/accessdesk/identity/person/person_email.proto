@@ -20,8 +20,6 @@ import "accessdesk/identity/identifiers.proto";
 import "spine/net/email_address.proto";
 import "spine/options.proto";
 
-option (type_url_prefix) = "type.accessdesk";
-
 // The email address a person is registered under.
 //
 // Ensures that an email address belongs to one person only.
