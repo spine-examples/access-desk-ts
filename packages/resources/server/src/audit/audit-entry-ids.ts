@@ -15,7 +15,7 @@
 import { create, type Message } from "@bufbuild/protobuf";
 import type { GenMessage } from "@bufbuild/protobuf/codegenv2";
 import type { Any } from "@bufbuild/protobuf/wkt";
-import { TypeUrl } from "@spine-event-engine/core";
+import { AnyPacker } from "@spine-event-engine/core";
 import type { Version } from "@spine-event-engine/proto";
 import {
   AuditEntryIdSchema,
@@ -50,10 +50,10 @@ export const AuditEntryIds = {
    */
   of(producer: Any, version: Version, eventType: GenMessage<Message>): AuditEntryId {
     const name = [
-      producer.typeUrl,
+      AnyPacker.typeName(producer),
       Buffer.from(producer.value).toString("hex"),
       version.number.toString(),
-      TypeUrl.from(eventType),
+      eventType.typeName,
     ].join("\n");
     return create(AuditEntryIdSchema, { uuid: NameBasedUuids.of(NAMESPACE, name) });
   },
