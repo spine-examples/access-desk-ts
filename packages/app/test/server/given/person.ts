@@ -22,7 +22,7 @@ import {
 } from "@access-desk/identity-model/generated/accessdesk/identity/identifiers_pb.js";
 import { RegisterMemberSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/member_registration_commands_pb.js";
 import { MemberRegistrationFailedSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/member_registration_events_pb.js";
-import { TypeUrls } from "@spine-event-engine/core";
+import { TypeUrl } from "@spine-event-engine/core";
 import { MembershipViewSchema } from "@access-desk/identity-model/generated/accessdesk/identity/membership/membership_pb.js";
 import { LinkExternalIdentitySchema } from "@access-desk/identity-model/generated/accessdesk/identity/person/external_identity_commands_pb.js";
 import { ExternalIdentityViewSchema } from "@access-desk/identity-model/generated/accessdesk/identity/person/external_identity_pb.js";
@@ -31,13 +31,13 @@ import {
   OrganizationRole,
 } from "@access-desk/identity-model/generated/accessdesk/identity/values_pb.js";
 
-import { auditTrailOf, eventually, give, type Hosted } from "./hosted.js";
+import { auditTrailOf, eventually, give, stateOf, type Hosted } from "./hosted.js";
 
 /** The email address of the person the tests add. */
 export const NOAH = create(EmailAddressSchema, { value: "noah@acme.example" });
 
 /** The membership of that address. */
-export const NOAHS_MEMBERSHIP = create(MembershipIdSchema, { emailAddress: NOAH });
+const NOAHS_MEMBERSHIP = create(MembershipIdSchema, { emailAddress: NOAH });
 
 /** The Google account Noah signs in with. */
 export const NOAHS_ACCOUNT = create(ExternalIdentityIdSchema, {
@@ -57,7 +57,7 @@ export async function givenNoahSignedIn(hosted: Hosted): Promise<string> {
     }),
   );
   const linked = await eventually(
-    () => hosted.identity.stand().read(ExternalIdentityViewSchema, NOAHS_ACCOUNT),
+    () => stateOf(hosted.identity.stand(), ExternalIdentityViewSchema, NOAHS_ACCOUNT),
     (view) => view?.person !== undefined,
   );
   return linked?.person?.uuid ?? "";
@@ -80,7 +80,7 @@ export async function givenNoahAdded(hosted: Hosted, role: OrganizationRole): Pr
 /** Waits until Noah's membership names the person he is. */
 export function noahsMembership(hosted: Hosted) {
   return eventually(
-    () => hosted.identity.stand().read(MembershipViewSchema, NOAHS_MEMBERSHIP),
+    () => stateOf(hosted.identity.stand(), MembershipViewSchema, NOAHS_MEMBERSHIP),
     (view) => view?.person !== undefined,
   );
 }
@@ -107,7 +107,7 @@ export async function noahsFailedRegistrationIn(
   hosted: Hosted,
   organization: OrganizationId,
 ): Promise<boolean> {
-  const failed = TypeUrls.derive(MemberRegistrationFailedSchema);
+  const failed = TypeUrl.from(MemberRegistrationFailedSchema);
   const trail = await eventually(
     () => auditTrailOf(hosted, organization),
     (entries) => entries.some((entry) => entry.event?.typeUrl === failed),
