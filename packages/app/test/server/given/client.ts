@@ -32,7 +32,7 @@ export function creation(organization: string, name: string = organization) {
 }
 
 /** Picks out the name an organization's view shows, once it shows one. */
-export function named(view: { readonly name: string }): string | undefined {
+function named(view: { readonly name: string }): string | undefined {
   return view.name === "" ? undefined : view.name;
 }
 

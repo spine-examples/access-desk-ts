@@ -31,7 +31,7 @@ export const READING_SCOPES = [
 ];
 
 /** Builds an ID token, unsigned, as Google's token endpoint would sign it. */
-export function idToken(claims: Record<string, unknown>): string {
+function idToken(claims: Record<string, unknown>): string {
   const part = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
   return `${part({ alg: "RS256" })}.${part(claims)}.signature`;
 }

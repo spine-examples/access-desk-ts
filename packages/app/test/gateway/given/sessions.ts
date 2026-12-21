@@ -16,12 +16,8 @@ import { generateKeyPairSync } from "node:crypto";
 import { SignedSessions } from "@spine-event-engine/auth";
 import { SessionKey } from "../../../src/gateway/session-key.js";
 
-/**
- * Creates a new key a gateway may sign sessions with.
- *
- * @throws Error when the new key cannot be read back, which never happens.
- */
-export function newSessionKey(): SessionKey {
+/** Creates a new key a gateway may sign sessions with. */
+function newSessionKey(): SessionKey {
   const text = generateKeyPairSync("ec", { namedCurve: "P-256" })
     .privateKey.export({ type: "pkcs8", format: "der" })
     .toString("base64");

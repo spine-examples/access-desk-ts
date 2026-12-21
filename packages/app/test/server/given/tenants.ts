@@ -73,7 +73,7 @@ export async function tenantProvisioningOf(hosted: Hosted): Promise<TenantProvis
 }
 
 /** Builds the ID of an organization's tenant. */
-export function tenantIdOf(organization: OrganizationId): TenantId {
+function tenantIdOf(organization: OrganizationId): TenantId {
   return create(TenantIdSchema, { organization });
 }
 
