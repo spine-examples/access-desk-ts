@@ -16,7 +16,7 @@ import { create, equals, isMessage, type Message, type MessageShape } from "@buf
 import type { GenMessage } from "@bufbuild/protobuf/codegenv2";
 import type { Any } from "@bufbuild/protobuf/wkt";
 import type { AuthenticatedPrincipal, IncomingRequest } from "@spine-event-engine/auth";
-import { AnyPacker, TypeUrls } from "@spine-event-engine/core";
+import { AnyPacker, TypeUrl } from "@spine-event-engine/core";
 import {
   CommandIdSchema,
   OriginSchema,
@@ -31,6 +31,11 @@ import {
 } from "@spine-event-engine/proto/client";
 import { AccessGrantViewSchema } from "@access-desk/resources-model/generated/accessdesk/resources/access/grant/resource_access_pb.js";
 import { RevokeAccessGrantSchema } from "@access-desk/resources-model/generated/accessdesk/resources/access/grant/commands_pb.js";
+import { AccessGrantRevokedSchema } from "@access-desk/resources-model/generated/accessdesk/resources/access/grant/events_pb.js";
+import {
+  AccessGrantNotActiveSchema,
+  NotResourceManagerSchema,
+} from "@access-desk/resources-model/generated/accessdesk/resources/access/grant/rejections_pb.js";
 import {
   AccessDecisionAssignmentSchema,
   AccessRequestViewSchema,
@@ -45,10 +50,12 @@ import {
 import {
   AccessExtensionRequestSubmissionStartedSchema,
   AccessRequestCanceledSchema,
+  AccessRequestDeniedSchema,
   AccessRequestSubmissionStartedSchema,
 } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/events_pb.js";
 import {
   AccessLevelNotOfferedSchema,
+  NotAnEligibleManagerSchema,
   RequestAlreadyDecidedSchema,
   RequestAlreadyPendingSchema,
   ResourceNotOpenForRequestsSchema,
@@ -310,27 +317,27 @@ type ReadRule = (target: Target, asking: Asking, desk: AccessDesk) => boolean | 
  * cannot be read.
  */
 const MEMBER_READS: ReadonlyMap<string, ReadRule> = new Map<string, ReadRule>([
-  [TypeUrls.derive(OrganizationViewSchema), () => true],
-  [TypeUrls.derive(ResourceCatalogItemSchema), () => true],
+  [TypeUrl.from(OrganizationViewSchema), () => true],
+  [TypeUrl.from(ResourceCatalogItemSchema), () => true],
   [
-    TypeUrls.derive(AccessRequestViewSchema),
+    TypeUrl.from(AccessRequestViewSchema),
     (target, asking, desk) =>
       asksForOwn(target, "requester", asking.person) || asksForManaged(target, asking, desk),
   ],
   [
-    TypeUrls.derive(AccessGrantViewSchema),
+    TypeUrl.from(AccessGrantViewSchema),
     (target, asking, desk) =>
       asksForOwn(target, "grantee", asking.person) || asksForManaged(target, asking, desk),
   ],
   [
-    TypeUrls.derive(AccessDecisionAssignmentSchema),
+    TypeUrl.from(AccessDecisionAssignmentSchema),
     (target, asking) => asksForOwnById(target, asking.person),
   ],
   [
-    TypeUrls.derive(AuditEntrySchema),
+    TypeUrl.from(AuditEntrySchema),
     (target, asking, desk) => asking.administrator || asksForManaged(target, asking, desk),
   ],
-  [TypeUrls.derive(OrganizationImportSchema), (_target, asking) => asking.administrator],
+  [TypeUrl.from(OrganizationImportSchema), (_target, asking) => asking.administrator],
 ]);
 
 /**
@@ -340,8 +347,24 @@ const MEMBER_READS: ReadonlyMap<string, ReadRule> = new Map<string, ReadRule>([
  */
 const ADMINISTRATOR_EVENTS: ReadonlySet<string> = new Set(
   [OrganizationImportPreparationFailedSchema, OrganizationAlreadyImportedSchema].map((schema) =>
-    TypeUrls.derive(schema),
+    TypeUrl.from(schema),
   ),
+);
+
+/**
+ * The events that carry the reason a manager gave for denying a request or revoking a grant.
+ *
+ * A manager learns the reason, an ordinary member does not. So these events
+ * are watched only as the outcome of the denial or the revocation the person
+ * sent, which happens only when they manage the resource: a command of
+ * anybody else ends in a rejection. They are read or watched no other way:
+ * not as the outcome of another command, not by any condition, and not all of
+ * a kind. The read models a member sees keep no reason, and the audit trail
+ * that does stays with the managers of the resource and the organization
+ * administrators.
+ */
+const REASONED_EVENTS: ReadonlySet<string> = new Set(
+  [AccessRequestDeniedSchema, AccessGrantRevokedSchema].map((schema) => TypeUrl.from(schema)),
 );
 
 /**
@@ -365,6 +388,18 @@ const MEMBER_OUTCOMES: ReadonlyMap<string, ReadonlySet<string>> = new Map([
     RequestAlreadyPendingSchema,
   ),
   outcomesOf(CancelAccessRequestSchema, AccessRequestCanceledSchema, RequestAlreadyDecidedSchema),
+  outcomesOf(
+    DenyAccessRequestSchema,
+    AccessRequestDeniedSchema,
+    RequestAlreadyDecidedSchema,
+    NotAnEligibleManagerSchema,
+  ),
+  outcomesOf(
+    RevokeAccessGrantSchema,
+    AccessGrantRevokedSchema,
+    NotResourceManagerSchema,
+    AccessGrantNotActiveSchema,
+  ),
 ]);
 
 /** Pairs the type of a command with the types of its outcomes. */
@@ -372,11 +407,19 @@ function outcomesOf(
   command: GenMessage<Message>,
   ...outcomes: readonly GenMessage<Message>[]
 ): [string, ReadonlySet<string>] {
-  return [TypeUrls.derive(command), new Set(outcomes.map((outcome) => TypeUrls.derive(outcome)))];
+  return [TypeUrl.from(command), new Set(outcomes.map((outcome) => TypeUrl.from(outcome)))];
 }
 
-/** Whether a member may read or watch what a request asks for. */
+/**
+ * Whether a member may read or watch what a request asks for.
+ *
+ * The events that carry a manager's reason are never read, whatever else allows them:
+ * a manager watches one only as the outcome of their own decision.
+ */
 function mayRead(target: Target, asking: Asking, desk: AccessDesk): boolean | Promise<boolean> {
+  if (REASONED_EVENTS.has(target.type)) {
+    return false;
+  }
   return MEMBER_READS.get(target.type)?.(target, asking, desk) ?? false;
 }
 
@@ -437,7 +480,12 @@ function onlyOrigin(target: Target): Origin | undefined {
   return AnyPacker.tryUnpack(only.value, OriginSchema);
 }
 
-/** Whether a subscription names at least one target and a member may watch each of them. */
+/**
+ * Whether a subscription names at least one target and a member may watch each of them.
+ *
+ * The events that carry a manager's reason are watched only as the outcome of
+ * the person's own decision, whatever else allows them.
+ */
 async function mayWatch(
   targets: readonly Target[],
   context: ActorContext,
@@ -448,6 +496,12 @@ async function mayWatch(
     return false;
   }
   for (const target of targets) {
+    if (REASONED_EVENTS.has(target.type)) {
+      if (!watchesOwnOutcome(target, context, asking)) {
+        return false;
+      }
+      continue;
+    }
     const allowed =
       watchesOwnOutcome(target, context, asking) ||
       (asking.administrator && ADMINISTRATOR_EVENTS.has(target.type)) ||
@@ -490,13 +544,13 @@ const APPLICATION_ADMINISTRATOR_EVENTS: ReadonlySet<string> = new Set(
     MemberRegisteredSchema,
     MemberRegistrationFailedSchema,
     MemberAlreadyRegisteredSchema,
-  ].map((schema) => TypeUrls.derive(schema)),
+  ].map((schema) => TypeUrl.from(schema)),
 );
 
 /** The events that tell the application administrator how registering a tenant ended. */
 const TENANT_EVENTS: ReadonlySet<string> = new Set(
   [TenantRegisteredSchema, TenantAlreadyRegisteredSchema, TenantDatabaseMissingSchema].map(
-    (schema) => TypeUrls.derive(schema),
+    (schema) => TypeUrl.from(schema),
   ),
 );
 
@@ -585,7 +639,9 @@ export const Policy = {
    * 2. A command must be one a member may give.
    * 3. A query, and each target of a subscription, must be for something the
    *    member may see. A subscription may also ask for the outcome of a
-   *    command the member sent.
+   *    command the member sent. The events that carry a manager's reason for
+   *    a denial or a revocation are watched only as the outcome of the
+   *    person's own decision, so an ordinary member never sees the reason.
    * 4. An application query is refused: the application answers none to a
    *    member yet.
    *
