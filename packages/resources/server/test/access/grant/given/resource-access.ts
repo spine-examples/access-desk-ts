@@ -51,7 +51,7 @@ import {
 const requesterAccess = { grantee: { uuid: actor }, resource: { uuid: resourceUuid } };
 
 /** The moment every grant test starts at, on a whole minute. */
-export const startOfTest = new Date("2030-01-01T10:00:00Z");
+const startOfTest = new Date("2030-01-01T10:00:00Z");
 
 /** Creates a clock stopped at {@link startOfTest}. */
 export function testClock(): ManualClock {
