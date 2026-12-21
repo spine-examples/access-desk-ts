@@ -22,7 +22,7 @@ import {
 } from "@access-desk/identity-model/generated/accessdesk/identity/identifiers_pb.js";
 import { RegisterMemberSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/member_registration_commands_pb.js";
 import { MemberRegistrationFailedSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/member_registration_events_pb.js";
-import { TypeUrl } from "@spine-event-engine/core";
+import { AnyPacker } from "@spine-event-engine/core";
 import { MembershipViewSchema } from "@access-desk/identity-model/generated/accessdesk/identity/membership/membership_pb.js";
 import { LinkExternalIdentitySchema } from "@access-desk/identity-model/generated/accessdesk/identity/person/external_identity_commands_pb.js";
 import { ExternalIdentityViewSchema } from "@access-desk/identity-model/generated/accessdesk/identity/person/external_identity_pb.js";
@@ -107,10 +107,10 @@ export async function noahsFailedRegistrationIn(
   hosted: Hosted,
   organization: OrganizationId,
 ): Promise<boolean> {
-  const failed = TypeUrl.from(MemberRegistrationFailedSchema);
+  const failed = MemberRegistrationFailedSchema.typeName;
   const trail = await eventually(
     () => auditTrailOf(hosted, organization),
-    (entries) => entries.some((entry) => entry.event?.typeUrl === failed),
+    (entries) => entries.some((entry) => AnyPacker.typeName(entry.event) === failed),
   );
-  return trail.some((entry) => entry.event?.typeUrl === failed);
+  return trail.some((entry) => AnyPacker.typeName(entry.event) === failed);
 }

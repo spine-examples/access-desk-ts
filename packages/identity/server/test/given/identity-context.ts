@@ -14,7 +14,7 @@
 
 import { create, type Message, type MessageShape } from "@bufbuild/protobuf";
 import type { GenMessage } from "@bufbuild/protobuf/codegenv2";
-import { AnyPacker, TypeUrl } from "@spine-event-engine/core";
+import { AnyPacker } from "@spine-event-engine/core";
 import { SignalMetadata } from "@spine-event-engine/server";
 import { type ActorContext, UserIdSchema } from "@spine-event-engine/proto";
 import { QueryIdSchema, QuerySchema, TargetSchema } from "@spine-event-engine/proto/client";
@@ -121,7 +121,7 @@ export async function readAll<Schema extends GenMessage<Message>>(
     create(QuerySchema, {
       id: create(QueryIdSchema, { value: queryId }),
       target: create(TargetSchema, {
-        type: TypeUrl.from(schema),
+        type: schema.typeName,
         criterion: { case: "includeAll", value: true },
       }),
       context: testActorContext(),
