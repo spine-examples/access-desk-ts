@@ -19,22 +19,32 @@ import styles from "./filters.module.css";
 
 /** The props of the filters above a list. */
 interface FilterBarProps {
-  /** The number of the things that pass the filters, in words. */
-  readonly count: string;
+  /** The number of the things that pass the filters. */
+  readonly shown: number;
+  /** The number of the things in the list, or nothing while the list is not read. */
+  readonly total: number | undefined;
+  /** The name of one thing of the list, such as `request`. */
+  readonly thing: string;
   /** The filters. */
   readonly children: ReactNode;
 }
 
 /** Draws the filters above a list in a row, with the number of things that pass them at the end. */
-export function FilterBar({ count, children }: FilterBarProps): ReactElement {
+export function FilterBar({ shown, total, thing, children }: FilterBarProps): ReactElement {
   return (
     <div className={styles.bar}>
       {children}
       <span role="status" className={styles.count}>
-        {count}
+        {total === undefined ? null : countOf(shown, total, thing)}
       </span>
     </div>
   );
+}
+
+/** Counts the things that pass the filters in words, such as `8 requests`, or `3 of 8 requests` when some do not. */
+function countOf(shown: number, total: number, thing: string): string {
+  const all = `${String(total)} ${total === 1 ? thing : `${thing}s`}`;
+  return shown === total ? all : `${String(shown)} of ${all}`;
 }
 
 /** The props of a field that searches a list. */
