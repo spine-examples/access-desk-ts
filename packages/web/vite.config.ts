@@ -28,6 +28,10 @@ const cert = new URL(".certs/localhost.pem", import.meta.url);
  * The page reads where it calls the application from `/config.json`, which
  * its server gives it: nginx in the containers, and the development server
  * here.
+ *
+ * In the `standalone` mode, the page runs a mock of the Access Desk API in
+ * itself. The development server then serves only the page, over HTTP, and
+ * reads no settings of the gateway.
  */
 export default defineConfig(({ command, mode }): UserConfig => {
   const application = {
@@ -48,6 +52,11 @@ export default defineConfig(({ command, mode }): UserConfig => {
     }
     return names.map((name) => settings[name]?.trim() ?? "");
   };
+  if (mode === "standalone") {
+    const [host = "", port = ""] = read(["ACCESS_DESK_WEB_HOST", "ACCESS_DESK_WEB_PORT"]);
+    const listening = { host, port: Number(port), strictPort: true };
+    return { ...application, server: listening, preview: listening };
+  }
   const [host = "", port = "", gatewayHost = "", gatewayPort = ""] = read([
     "ACCESS_DESK_WEB_HOST",
     "ACCESS_DESK_WEB_PORT",
