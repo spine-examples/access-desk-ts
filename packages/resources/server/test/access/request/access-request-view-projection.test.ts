@@ -15,7 +15,10 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { type BlackBox, type BlackBoxScope } from "@spine-event-engine/testing";
 import { AccessRequestStatus } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
-import { SubmitAccessExtensionRequestSchema } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/commands_pb.js";
+import {
+  SubmitAccessExtensionRequestSchema,
+  SubmitAccessRequestSchema,
+} from "@access-desk/resources-model/generated/accessdesk/resources/access/request/commands_pb.js";
 import {
   actor,
   closeResourcesBlackBoxes,
@@ -27,11 +30,13 @@ import {
   cancelAccessRequest,
   denyAccessRequest,
   readRequests,
+  recordStates,
   resourceUuid,
   seed,
   statusOf,
   submitAndAssign,
   submitExtensionRequest,
+  submitRequest,
 } from "./given/access-request.js";
 import { givenActiveGrant, minutesIn, testClock } from "../grant/given/resource-access.js";
 
@@ -74,6 +79,62 @@ describe("AccessRequestViewProjection should", () => {
       expect(kind.value.resource?.uuid).toBe(resourceUuid);
     }
     expect(row?.whenSubmitted).toEqual(minutesIn(0));
+  });
+
+  it("on 'AccessRequestSubmissionFailed' expose the request as not submitted with its details", async () => {
+    const box = await resourcesBlackBox(testClock());
+    const requester = await givenActiveGrant(box, "view-held", 10);
+
+    await requester.post(SubmitAccessRequestSchema, submitRequest("view-held-again"));
+
+    await awaitStatus(box, requester, "view-held-again", AccessRequestStatus.SUBMISSION_FAILED);
+    const row = (await readRequests(requester)).find((r) => r.id?.uuid === "view-held-again");
+    expect(row?.requester?.uuid).toBe(actor);
+    expect(row?.resource?.uuid).toBe(resourceUuid);
+    expect(row?.snapshot?.justification).toBe("Need payroll review");
+    expect(row?.whenSubmitted).toEqual(minutesIn(0));
+  });
+
+  it("on 'AccessExtensionRequestSubmissionFailed' expose the extension request as not submitted", async () => {
+    const clock = testClock();
+    const box = await resourcesBlackBox(clock);
+    const requester = await givenActiveGrant(box, "view-over", 10);
+    clock.advanceMinutes(10);
+
+    await requester.post(
+      SubmitAccessExtensionRequestSchema,
+      submitExtensionRequest("view-extended-late", { grant: { uuid: "view-over" } }),
+    );
+
+    await awaitStatus(box, requester, "view-extended-late", AccessRequestStatus.SUBMISSION_FAILED);
+    const row = (await readRequests(requester)).find((r) => r.id?.uuid === "view-extended-late");
+    expect(row?.resource?.uuid).toBe(resourceUuid);
+    expect(row?.snapshot?.kind).toMatchObject({
+      case: "extension",
+      value: { grant: { uuid: "view-over" } },
+    });
+    expect(row?.whenSubmitted).toEqual(minutesIn(10));
+  });
+
+  it("on 'AccessRequestApprovalStarted' show that the access is being granted, and who approved it", async () => {
+    const box = await resourcesBlackBox(testClock());
+    const requester = box.onBehalfOf(actor);
+    await seed(box, [actor, "primary"]);
+    await submitAndAssign(box, requester, "view-granting", "primary");
+    await awaitStatus(box, requester, "view-granting", AccessRequestStatus.PENDING);
+    const states = await recordStates(requester, "view-granting");
+
+    await approveAccessRequest(box, "view-granting", "primary");
+
+    await box.eventually(
+      () => states,
+      (seen) => seen.some(({ status }) => status === AccessRequestStatus.APPROVED),
+    );
+    expect(states[0]).toMatchObject({
+      status: AccessRequestStatus.APPROVAL_STARTED,
+      decidedBy: { uuid: "primary" },
+      whenDecided: minutesIn(0),
+    });
   });
 
   it("on 'AccessRequestApproved' move the request to approved, recording who approved it and when", async () => {
