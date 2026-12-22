@@ -15,7 +15,7 @@
 import { useState, type ReactElement, type ReactNode } from "react";
 import { ScrollRestoration, useLocation } from "react-router";
 import { PhoneMenu } from "./phone-menu.js";
-import type { Destination, Someone } from "./shell-types.js";
+import type { Destination, Account } from "./shell-types.js";
 import { SideNav } from "./side-nav.js";
 import { TopBar } from "./top-bar.js";
 import styles from "./shell.module.css";
@@ -27,8 +27,8 @@ const COLLAPSED = "access-desk.menu-collapsed";
 interface AppShellProps {
   /** The pages the menu leads to. */
   readonly destinations: readonly Destination[];
-  /** The signed-in person. */
-  readonly someone: Someone;
+  /** The account of the signed-in person. */
+  readonly account: Account;
   /** The alert above the workspace, when there is one. */
   readonly alert?: ReactNode;
   /** Signs the person out. */
@@ -53,7 +53,7 @@ interface AppShellProps {
  */
 export function AppShell({
   destinations,
-  someone,
+  account,
   alert,
   onSignOut,
   children,
@@ -69,7 +69,7 @@ export function AppShell({
   return (
     <div className={styles.frame}>
       <TopBar
-        someone={someone}
+        account={account}
         onSignOut={onSignOut}
         onOpenMenu={() => {
           setMenuOpen(true);
@@ -86,7 +86,7 @@ export function AppShell({
       <PhoneMenu
         open={menuOpen}
         destinations={destinations}
-        someone={someone}
+        account={account}
         onClose={() => {
           setMenuOpen(false);
         }}

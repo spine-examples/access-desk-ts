@@ -26,14 +26,14 @@ export interface Destination {
   readonly count?: number | undefined;
 }
 
-/** The signed-in person, as the top bar shows them. */
-export interface Someone {
+/** The account of the signed-in person, as the frame around the pages shows it. */
+export interface Account {
   /** The person's name. */
   readonly name: string;
   /** The email address the person signs in with. */
   readonly email: string;
   /** The name of the organization the person works in. */
   readonly organization: string;
-  /** The address of the picture of the person's account, when it has one. */
+  /** The address of the picture of the account, when it has one. */
   readonly picture?: string | undefined;
 }

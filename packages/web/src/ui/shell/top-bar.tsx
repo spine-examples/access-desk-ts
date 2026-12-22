@@ -18,13 +18,13 @@ import { BrandMark } from "../icon/brand-mark.js";
 import { Button } from "../button/button.js";
 import { Icon } from "../icon/icon.js";
 import { AccountMenu } from "./account-menu.js";
-import type { Someone } from "./shell-types.js";
+import type { Account } from "./shell-types.js";
 import styles from "./shell.module.css";
 
 /** The props of the bar above the page. */
 interface TopBarProps {
-  /** The signed-in person. */
-  readonly someone: Someone;
+  /** The account of the signed-in person. */
+  readonly account: Account;
   /** Signs the person out. */
   readonly onSignOut: () => void;
   /** Opens the menu over the page on a phone. */
@@ -32,7 +32,7 @@ interface TopBarProps {
 }
 
 /** Draws the bar above the page: the name of the application and the account. */
-export function TopBar({ someone, onSignOut, onOpenMenu }: TopBarProps): ReactElement {
+export function TopBar({ account, onSignOut, onOpenMenu }: TopBarProps): ReactElement {
   return (
     <header className={styles.topBar}>
       <div className={styles.start}>
@@ -50,8 +50,8 @@ export function TopBar({ someone, onSignOut, onOpenMenu }: TopBarProps): ReactEl
         </Link>
       </div>
       <div className={styles.account}>
-        <span className={styles.organization}>{someone.organization}</span>
-        <AccountMenu someone={someone} onSignOut={onSignOut} />
+        <span className={styles.organization}>{account.organization}</span>
+        <AccountMenu account={account} onSignOut={onSignOut} />
       </div>
     </header>
   );

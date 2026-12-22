@@ -13,13 +13,13 @@
  */
 
 import { useState, type ReactElement } from "react";
-import type { Someone } from "./shell-types.js";
+import type { Account } from "./shell-types.js";
 import styles from "./shell.module.css";
 
 /** The props of the picture of the person's account. */
 interface AccountAvatarProps {
-  /** The signed-in person. */
-  readonly someone: Someone;
+  /** The account of the signed-in person. */
+  readonly account: Account;
 }
 
 /**
@@ -29,13 +29,13 @@ interface AccountAvatarProps {
  * person's name instead. The picture is asked for without the address of
  * the page.
  */
-export function AccountAvatar({ someone }: AccountAvatarProps): ReactElement {
+export function AccountAvatar({ account }: AccountAvatarProps): ReactElement {
   const [broken, setBroken] = useState<string>();
-  const { picture } = someone;
+  const { picture } = account;
   return (
     <span className={styles.avatar}>
       {picture === undefined || picture === broken ? (
-        initialsOf(someone.name)
+        initialsOf(account.name)
       ) : (
         <img
           src={picture}

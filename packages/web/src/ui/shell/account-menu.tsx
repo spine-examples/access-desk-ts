@@ -15,13 +15,13 @@
 import { useId, type ReactElement } from "react";
 import { Button } from "../button/button.js";
 import { AccountAvatar } from "./account-avatar.js";
-import type { Someone } from "./shell-types.js";
+import type { Account } from "./shell-types.js";
 import styles from "./shell.module.css";
 
 /** The props of the menu of the person's account. */
 interface AccountMenuProps {
-  /** The signed-in person. */
-  readonly someone: Someone;
+  /** The account of the signed-in person. */
+  readonly account: Account;
   /** Signs the person out. */
   readonly onSignOut: () => void;
 }
@@ -31,20 +31,20 @@ interface AccountMenuProps {
  *
  * The menu floats under the top bar and closes on Escape or on a click beside it.
  */
-export function AccountMenu({ someone, onSignOut }: AccountMenuProps): ReactElement {
+export function AccountMenu({ account, onSignOut }: AccountMenuProps): ReactElement {
   const menu = useId();
   return (
     <>
       <Button
         look="round"
         popoverTarget={menu}
-        aria-label={`Account of ${someone.name}, ${someone.email}`}
+        aria-label={`Account of ${account.name}, ${account.email}`}
       >
-        <AccountAvatar someone={someone} />
+        <AccountAvatar account={account} />
       </Button>
       <div id={menu} popover="auto" className={styles.menu}>
-        <p className={styles.menuName}>{someone.name}</p>
-        <p className={styles.menuEmail}>{someone.email}</p>
+        <p className={styles.menuName}>{account.name}</p>
+        <p className={styles.menuEmail}>{account.email}</p>
         <Button look="outlined" onClick={onSignOut}>
           Sign out
         </Button>
