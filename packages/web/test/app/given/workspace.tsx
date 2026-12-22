@@ -155,3 +155,12 @@ export function rowsShown() {
 export function detailIn(part: HTMLElement, name: string) {
   return within(part).getByText(name, { selector: "dt" }).nextElementSibling?.textContent;
 }
+
+/** Lists the lines of a part of a panel, each by its text. */
+export function linesIn(part: HTMLElement, title: string) {
+  const heading = within(part).getByRole("heading", { name: title });
+  const section = heading.closest("section") ?? part;
+  return within(section)
+    .getAllByRole("listitem")
+    .map((line) => line.textContent);
+}

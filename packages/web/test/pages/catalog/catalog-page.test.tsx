@@ -14,7 +14,7 @@
 
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { openHolding } from "../../app/given/records.js";
+import { RESOURCE, openHolding } from "../../app/given/records.js";
 import {
   fillIn,
   openAtMock,
@@ -25,7 +25,6 @@ import {
   stopMocks,
 } from "../../app/given/workspace.js";
 import { ScriptedServer } from "../../given/scripted-server.js";
-import { RESOURCE } from "./given/catalog.js";
 
 describe("CatalogPage should", () => {
   afterEach(stopMocks);

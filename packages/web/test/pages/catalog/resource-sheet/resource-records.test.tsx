@@ -16,9 +16,8 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { describe, expect, it } from "vitest";
 import { AccessRequestStatus } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 import { Moments } from "../../../../src/domain/time.js";
-import { openHolding } from "../../../app/given/records.js";
-import { panel } from "../../../app/given/workspace.js";
-import { RESOURCE, grantOf, inDays, linesIn, requestOf } from "../given/catalog.js";
+import { RESOURCE, grantOf, inDays, openHolding, requestOf } from "../../../app/given/records.js";
+import { linesIn, panel } from "../../../app/given/workspace.js";
 
 describe("ResourceRecords should", () => {
   it("list the history from what ended last, a revoked access by its revocation", async () => {

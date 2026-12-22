@@ -14,8 +14,8 @@
 
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { openHolding } from "../../app/given/records.js";
-import { RESOURCE, badgesIn, extensionOf, grantOf, requestOf } from "./given/catalog.js";
+import { RESOURCE, extensionOf, grantOf, openHolding, requestOf } from "../../app/given/records.js";
+import { badgesIn } from "./given/catalog.js";
 
 describe("ResourceAccessBadges should", () => {
   it("show each access level once, and name the rest of the level in its hint", async () => {
