@@ -22,7 +22,7 @@ export interface Destination {
   readonly label: string;
   /** The picture beside the name. */
   readonly icon: IconName;
-  /** The number of things on the page that wait for the person, when there are any. */
+  /** The number beside the name, left out while it is zero. */
   readonly count?: number | undefined;
 }
 

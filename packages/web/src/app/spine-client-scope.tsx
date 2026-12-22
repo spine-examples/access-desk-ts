@@ -17,7 +17,6 @@ import { BrowserSession, type ClientRequest } from "@spine-event-engine/client-w
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { AccessDeskApi } from "../api/access-desk-api.js";
 import { useSession } from "../features/session/session-context.js";
-import { Placeholder } from "../ui/status/placeholder.js";
 
 /** The props of {@link SpineClientScope}. */
 interface SpineClientScopeProps {
@@ -39,13 +38,15 @@ interface SpineClientScopeProps {
  * organization, or the token changes, and closes it when the scope goes. On
  * sign-out it closes before the session ends, so its subscriptions are
  * canceled while the token still works.
+ *
+ * Shows nothing until the client is open, a moment too short for words.
  */
 export function SpineClientScope({
   token,
   person,
   organization,
   children,
-}: SpineClientScopeProps): ReactElement {
+}: SpineClientScopeProps): ReactElement | null {
   const [request, setRequest] = useState<ClientRequest>();
   const { closeOnSignOut } = useSession();
   useEffect(() => {
@@ -66,9 +67,7 @@ export function SpineClientScope({
       void close();
     };
   }, [token, person, organization, closeOnSignOut]);
-  return request === undefined ? (
-    <Placeholder>Connecting…</Placeholder>
-  ) : (
+  return request === undefined ? null : (
     <SpineClientProvider request={request}>{children}</SpineClientProvider>
   );
 }
