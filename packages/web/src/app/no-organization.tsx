@@ -24,7 +24,7 @@ export function NoOrganization(): ReactElement {
   return (
     <CenteredLayout
       title="No organization yet"
-      lead={`${info.person.email} is in no organization yet. An organization administrator registers people by their work address. Sign in with that account, or again once you are registered.`}
+      lead={`${info.person.email} is not registered in any organization. Ask your organization administrator to add you and then sign in again, or use your work account.`}
     >
       <DocumentTitle page="No organization yet" />
       <div>

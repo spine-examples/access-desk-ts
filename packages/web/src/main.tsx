@@ -17,7 +17,7 @@ import { createRoot } from "react-dom/client";
 import { createBrowserRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { AccessDeskApi } from "./api/access-desk-api.js";
-import { LoadingPage } from "./app/loading-page.js";
+import { Loading } from "./app/loading.js";
 import { routes } from "./app/routes.js";
 import { SessionProvider } from "./features/session/session-provider.js";
 import { TabSession } from "./features/session/tab-session.js";
@@ -36,7 +36,7 @@ try {
 const root = createRoot(element);
 root.render(
   <StrictMode>
-    <LoadingPage />
+    <Loading />
   </StrictMode>,
 );
 const session = await TabSession.open();
