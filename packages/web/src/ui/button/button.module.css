@@ -1,0 +1,121 @@
+/*
+ * Copyright 2026 CodeMatters, Lda.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file
+ * except in compliance with the License. You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+ * either express or implied. See the License for the specific language governing permissions
+ * and limitations under the License.
+ */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 22px;
+  border: 1px solid transparent;
+  border-radius: var(--ad-radius-control);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.filled {
+  background: var(--ad-primary);
+  color: var(--ad-on-primary);
+}
+
+.filled:hover:not(:disabled) {
+  background: var(--ad-primary-hover);
+  color: var(--ad-on-primary);
+}
+
+.outlined {
+  border-color: var(--ad-outline);
+  background: var(--ad-surface);
+  color: var(--ad-primary);
+}
+
+.outlined:hover:not(:disabled) {
+  background: var(--ad-surface-selected);
+  color: var(--ad-primary);
+}
+
+.text {
+  padding: 0 14px;
+  background: transparent;
+  color: var(--ad-primary);
+}
+
+.text:hover:not(:disabled) {
+  background: var(--ad-surface-hover);
+  color: var(--ad-primary);
+}
+
+.danger {
+  border-color: var(--ad-danger-outline);
+  background: var(--ad-surface);
+  color: var(--ad-danger);
+}
+
+.danger:hover:not(:disabled) {
+  background: var(--ad-danger-surface);
+  color: var(--ad-danger);
+}
+
+.round {
+  width: 48px;
+  height: 48px;
+  min-height: 48px;
+  padding: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ad-text-muted);
+}
+
+.round:hover:not(:disabled) {
+  background: var(--ad-surface-hover);
+  color: var(--ad-text);
+}
+
+/* A busy button stays clear enough to read, since its spinner tells the person to wait. */
+.busy:disabled {
+  opacity: 0.8;
+  cursor: progress;
+}
+
+.spinner {
+  flex: none;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border: 2px solid currentcolor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 2.4s;
+  }
+}

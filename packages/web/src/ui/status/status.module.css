@@ -1,0 +1,167 @@
+/*
+ * Copyright 2026 CodeMatters, Lda.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file
+ * except in compliance with the License. You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+ * either express or implied. See the License for the specific language governing permissions
+ * and limitations under the License.
+ */
+
+/* A tone names its color and the surface behind it. What has a tone takes the ones it needs. */
+.waiting {
+  --tone: var(--ad-waiting);
+  --tone-surface: var(--ad-waiting-surface);
+}
+
+.warning {
+  --tone: var(--ad-warning);
+  --tone-surface: var(--ad-warning-surface);
+}
+
+.done {
+  --tone: var(--ad-done);
+  --tone-surface: var(--ad-done-surface);
+}
+
+.progress {
+  --tone: var(--ad-progress);
+  --tone-surface: var(--ad-progress-surface);
+}
+
+.danger {
+  --tone: var(--ad-danger);
+  --tone-surface: var(--ad-danger-surface);
+}
+
+.neutral {
+  --tone: var(--ad-neutral);
+  --tone-surface: var(--ad-neutral-surface);
+}
+
+.badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: var(--tone-surface);
+  color: var(--tone);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+/* The dot in the corner of a badge has a tone of its own, and a ring sets it off the badge. */
+.dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tone);
+  box-shadow: 0 0 0 1.5px var(--ad-surface);
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* The picture of a state sits in the line of text, as quiet as the words around it. */
+.sign {
+  display: inline-flex;
+  margin-left: 6px;
+  vertical-align: -2px;
+  border-radius: 4px;
+  color: var(--ad-text-muted);
+}
+
+.words {
+  color: var(--tone);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* A notice keeps its mark in the middle of its lines, with as much room above them as below. */
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--ad-radius-card);
+  background: var(--tone-surface);
+  color: var(--tone);
+}
+
+.statusLine {
+  margin: 0;
+  padding: 24px 0;
+  color: var(--ad-text-muted);
+  text-align: center;
+}
+
+.timeBar {
+  position: relative;
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--ad-divider);
+}
+
+.timeUsed {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--ad-accent);
+}
+
+/* The requested time is lightly hatched in the color of its tone, over a faint wash of it. */
+.timeAdded {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background: repeating-linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--tone) 45%, transparent) 0 3px,
+      transparent 3px 6px
+    )
+    color-mix(in srgb, var(--tone) 14%, var(--ad-surface));
+}
+
+/* A thing with a hint keeps its own layout, a bar under its words included. */
+.hinted {
+  display: block;
+  border-radius: 4px;
+}
+
+/* The hint floats over the page, so no part of the page that scrolls cuts it off. */
+.hint {
+  position: fixed;
+  z-index: var(--ad-layer-hint);
+  width: max-content;
+  max-width: 240px;
+  padding: 6px 10px;
+  border: 1px solid var(--ad-divider);
+  border-radius: var(--ad-radius-control);
+  background: var(--ad-surface);
+  box-shadow: 0 4px 12px rgb(26 60 109 / 12%);
+  color: var(--ad-text);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+  white-space: normal;
+  pointer-events: none;
+}
