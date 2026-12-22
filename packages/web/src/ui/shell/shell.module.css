@@ -1,0 +1,395 @@
+/*
+ * Copyright 2026 CodeMatters, Lda.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file
+ * except in compliance with the License. You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+ * either express or implied. See the License for the specific language governing permissions
+ * and limitations under the License.
+ */
+
+.frame {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* A wide screen keeps the top bar and the menu in place, and scrolls the workspace alone. */
+@media (min-width: 768px) {
+  .frame {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .topBar,
+  .alert {
+    flex: none;
+  }
+
+  .body {
+    min-height: 0;
+  }
+
+  /*
+   * Each part that scrolls holds what is placed inside it, the text kept for
+   * screen readers too, so nothing stretches the page past the screen.
+   */
+  .drawer {
+    position: relative;
+    overflow-y: auto;
+  }
+
+  .workspace {
+    position: relative;
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
+
+.topBar {
+  min-height: 64px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 8px 16px 8px 20px;
+}
+
+.start {
+  min-width: 236px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ad-text);
+  text-decoration: none;
+}
+
+.brand:hover {
+  color: var(--ad-text);
+}
+
+.brandName {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.account {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.organization {
+  padding: 0 12px;
+  color: var(--ad-text-muted);
+  font-weight: 500;
+}
+
+.avatar {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--ad-indicator);
+  color: var(--ad-text);
+  font-weight: 600;
+}
+
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.menu {
+  position: fixed;
+  inset: 64px 16px auto auto;
+  min-width: 260px;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--ad-divider);
+  border-radius: var(--ad-radius-card);
+  background: var(--ad-surface);
+  color: var(--ad-text);
+  box-shadow: 0 8px 24px rgb(26 60 109 / 16%);
+}
+
+.menuName {
+  margin: 0;
+  font-weight: 600;
+}
+
+.menuEmail {
+  margin: 0 0 12px;
+  color: var(--ad-text-muted);
+}
+
+.phoneOnly {
+  display: none;
+}
+
+.alert {
+  padding: 0 12px 12px 20px;
+}
+
+.body {
+  flex: 1;
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  padding: 0 12px 12px 0;
+}
+
+/*
+ * The menu narrows and widens smoothly, and the pictures of its pages stay in
+ * place as it does. Its edge meets the edge of the workspace, so the names of
+ * the pages slide under the workspace as the menu narrows.
+ */
+.drawer {
+  flex: 0 0 268px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-right: -12px;
+  padding: 4px 12px 12px;
+  overflow-x: hidden;
+  transition: flex-basis 220ms ease;
+}
+
+.drawer .item {
+  white-space: nowrap;
+}
+
+/* A collapsed item is as wide as it is tall, so its highlight is a circle around the picture. */
+.drawerCollapsed {
+  flex-basis: 72px;
+}
+
+/* The names hide once the menu has narrowed, and show at once as it widens. */
+.drawerCollapsed .itemLabel,
+.drawerCollapsed .itemCount {
+  visibility: hidden;
+  transition: visibility 0s 220ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer,
+  .drawerCollapsed .itemLabel,
+  .drawerCollapsed .itemCount {
+    transition: none;
+  }
+}
+
+.navigation {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.item {
+  height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 24px;
+  background: transparent;
+  color: var(--ad-text);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.item:hover {
+  background: var(--ad-surface-hover);
+  color: var(--ad-text);
+}
+
+.item svg {
+  color: var(--ad-text-muted);
+}
+
+.itemLabel {
+  flex: 1;
+}
+
+.itemCount {
+  color: var(--ad-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.current,
+.current:hover {
+  background: var(--ad-indicator);
+  font-weight: 700;
+}
+
+.current svg {
+  color: var(--ad-primary);
+}
+
+/* The name of a page floats beside its picture, so no edge of the menu cuts it off. */
+.nameBeside {
+  composes: hint from "../status/status.module.css";
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.collapse {
+  margin-top: auto;
+  color: var(--ad-text-muted);
+}
+
+/* The side sheet of a page asks how wide the workspace is, to stand beside the page or cover it. */
+.workspace {
+  container-type: inline-size;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.phoneMenu {
+  width: 304px;
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0 16px 16px 0;
+  background: var(--ad-background);
+  color: var(--ad-text);
+}
+
+.phoneMenuInner {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 12px 16px;
+}
+
+.phoneMenu::backdrop {
+  background: rgb(15 23 42 / 32%);
+}
+
+/* The menu slides in from the side of the screen as the page behind it dims, and leaves the same way. */
+.phoneMenu[open] {
+  animation: menuIn 260ms ease-out;
+}
+
+.phoneMenu[open]::backdrop {
+  animation: dimIn 260ms ease-out;
+}
+
+.phoneMenuLeaving[open] {
+  animation: menuOut 220ms ease-in forwards;
+}
+
+.phoneMenuLeaving[open]::backdrop {
+  animation: dimOut 220ms ease-in forwards;
+}
+
+@keyframes menuIn {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes menuOut {
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes dimIn {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes dimOut {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phoneMenu[open],
+  .phoneMenu[open]::backdrop {
+    animation: none;
+  }
+}
+
+/* The organization stands on one line under the name of the application, cut short when it is long. */
+.phoneMenuOrganization {
+  margin: 0 0 12px;
+  padding-left: 8px;
+  overflow: hidden;
+  color: var(--ad-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.phoneMenuHeader {
+  height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 8px;
+}
+
+.phoneMenuName {
+  flex: 1;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+@media (max-width: 767px) {
+  .topBar {
+    padding-left: 8px;
+  }
+
+  .start {
+    min-width: 0;
+  }
+
+  .organization,
+  .drawer {
+    display: none;
+  }
+
+  .phoneOnly {
+    display: grid;
+  }
+
+  .frame {
+    background: var(--ad-surface);
+  }
+
+  .body {
+    padding: 0;
+  }
+}
