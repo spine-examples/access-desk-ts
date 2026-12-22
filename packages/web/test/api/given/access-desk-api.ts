@@ -12,33 +12,21 @@
  * and limitations under the License.
  */
 
-/* The look of every page. */
+import { afterEach, vi } from "vitest";
 
-body {
-  font-family: system-ui, sans-serif;
-  max-width: 40rem;
-  margin: 2rem auto;
-  padding: 0 1rem;
-  line-height: 1.5;
-}
-section {
-  border-top: 1px solid #ccc;
-  padding: 0.5rem 0;
-}
-[role="alert"] {
-  color: #a00;
+/** Answers the requests of the page to the addresses given, and lists the addresses it asks. */
+export function serve(answers: Readonly<Record<string, Response>>) {
+  const asked: string[] = [];
+  vi.stubGlobal("fetch", (address: string | URL) => {
+    asked.push(String(address));
+    const answer = answers[String(address)];
+    return answer === undefined
+      ? Promise.reject(new TypeError("The network is down."))
+      : Promise.resolve(answer);
+  });
+  return asked;
 }
 
-.header {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  border-bottom: 1px solid #ccc;
-  padding-bottom: 0.5rem;
-}
-
-.title {
-  font-weight: bold;
-  color: inherit;
-  text-decoration: none;
-}
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
