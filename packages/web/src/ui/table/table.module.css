@@ -13,6 +13,7 @@
  */
 
 .scroll {
+  container-type: inline-size;
   overflow-x: auto;
 }
 
@@ -29,6 +30,14 @@
   border-bottom: 1px solid var(--ad-divider);
   text-align: left;
   vertical-align: middle;
+}
+
+/* Beside an open panel the cells stand closer, so the last column stays in sight. */
+@container (max-width: 680px) {
+  .table th,
+  .table td {
+    padding-inline: 10px;
+  }
 }
 
 .table thead th {
