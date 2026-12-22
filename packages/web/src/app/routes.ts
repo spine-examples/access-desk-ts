@@ -16,7 +16,7 @@ import type { RouteObject } from "react-router";
 import { RequireSession } from "../features/session/require-session.js";
 import { NotFoundPage } from "../pages/not-found/not-found-page.js";
 import { SignInPage } from "../pages/sign-in/sign-in-page.js";
-import { LoadingPage } from "./loading-page.js";
+import { Loading } from "./loading.js";
 import { PageError } from "./page-error.js";
 import { RouteError } from "./route-error.js";
 
@@ -45,7 +45,7 @@ export const routes: RouteObject[] = [
   {
     path: "/",
     ErrorBoundary: RouteError,
-    HydrateFallback: LoadingPage,
+    HydrateFallback: Loading,
     children: [
       { path: "sign-in", Component: SignInPage },
       {

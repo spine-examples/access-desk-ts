@@ -34,7 +34,7 @@ describe("SessionProvider should", () => {
     expect(askedAtClosing).toEqual([0]);
     expect(asked[0]).toEqual({ path: "/auth/sign-out", token: "Bearer kept" });
     expect(keptToken()).toBeNull();
-    expect(screen.getByRole("heading", { name: "Sign in" })).toBeDefined();
+    expect(screen.getByRole("heading", { name: "Access Desk" })).toBeDefined();
   });
 
   it("sign out even when closing fails and the API does not answer", async () => {
@@ -46,12 +46,12 @@ describe("SessionProvider should", () => {
     await settle(() => void read.session?.signOut());
 
     expect(keptToken()).toBeNull();
-    expect(screen.getByRole("heading", { name: "Sign in" })).toBeDefined();
+    expect(screen.getByRole("heading", { name: "Access Desk" })).toBeDefined();
   });
 
   it("lead a person whose session ended to the sign-in page, with the reason and their page", async () => {
     keepToken("kept");
-    answerRoutes({ "/auth/session": [401, {}] });
+    answerRoutes({ "/auth/session": [401, {}], "/auth/options": [200, { external: [] }] });
     const { read, router } = openTab(SIGNED_IN, "/requests?find=data");
 
     await settle(() => void read.session?.recheck());

@@ -95,12 +95,14 @@ export async function openBroken(broken: LoadedPart, page: string) {
 /**
  * Opens a page of the application whose Spine services answer as a test tells them to.
  *
- * The routes that sign people in answer with a status, the one of success unless told otherwise.
+ * The routes of a session answer with a status, the one of success unless told otherwise.
  */
 export async function openOver(request: ClientRequest, page: string, status = 200) {
   talkTo({
-    mocked: false,
-    fetch: () => Promise.resolve(Response.json({}, { status })),
+    fetch: (path) =>
+      Promise.resolve(
+        path === "/auth/options" ? Response.json({ external: [] }) : Response.json({}, { status }),
+      ),
     client: () =>
       ({ onBehalfOf: () => request, close: () => Promise.resolve() }) as unknown as Client,
   });

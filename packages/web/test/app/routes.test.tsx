@@ -71,7 +71,7 @@ describe("The routes should", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Sign out", hidden: true }));
 
-    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeDefined();
+    expect(await screen.findByRole("heading", { name: "Access Desk" })).toBeDefined();
     expect(router.state.location.pathname).toBe("/sign-in");
   });
 });

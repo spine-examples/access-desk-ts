@@ -12,10 +12,13 @@
  * and limitations under the License.
  */
 
-import type { ReactElement } from "react";
-import { StatusLine } from "../ui/status/status-line.js";
+/* The button of Google keeps the colors Google sets for it, over those of an outlined button. */
+button.google,
+button.google:hover:not(:disabled) {
+  border-color: #747775;
+  color: #1f1f1f;
+}
 
-/** Shows that the application loads, from its start until the first page opens. */
-export function LoadingPage(): ReactElement {
-  return <StatusLine>Loading…</StatusLine>;
+button.google:hover:not(:disabled) {
+  background: #f7f8f8;
 }
