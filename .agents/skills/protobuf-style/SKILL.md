@@ -65,6 +65,18 @@ message CreateOrganization {
 }
 ```
 
+A comment of several paragraphs has an empty `//` line between them and one more
+after the last, right before what it documents:
+
+```proto
+// The end the grant would have once the extension is approved.
+//
+// It is set once the submission of the request succeeds. A request whose
+// submission failed has no proposed end.
+//
+google.protobuf.Timestamp proposed_end = 2;
+```
+
 ## File naming
 
 - Split contracts by role **and by aggregate/purpose**, not one file per role.

@@ -114,8 +114,7 @@ the servers need to run. The development server serves the page over HTTP at
 and no certificate.
 
 Instead of Google, the sign-in page offers John Doe, a member of the made-up
-organization Acme Corp. Loading the page again starts the records anew and keeps
-John Doe signed in.
+organization Acme Corp.
 
 ## HTTPS
 
