@@ -34,9 +34,6 @@ function cancelingThrough(request: ClientRequest) {
     cancel: () => {
       page.result.current.send(cancellation(PENDING_REQUEST));
     },
-    reset: () => {
-      page.result.current.reset();
-    },
   };
 }
 

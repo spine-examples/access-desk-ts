@@ -148,18 +148,6 @@ describe("useCommand should", () => {
     expect(page.result.current.sending).toBe(sending);
   });
 
-  it("forget how a command ended, but not a command on its way", async () => {
-    const { page, server } = canceling();
-    await settle(page.cancel);
-    await settle(page.reset);
-    expect(page.result.current.sending).toEqual({ status: "sending", late: false });
-
-    await settle(() => server.postings[0]?.answer.reject(new Error("The network is down.")));
-    await settle(page.reset);
-
-    expect(page.result.current.sending).toEqual({ status: "idle" });
-  });
-
   it("stop a sending once the page leaves", async () => {
     const { page, server } = canceling();
     await settle(page.cancel);

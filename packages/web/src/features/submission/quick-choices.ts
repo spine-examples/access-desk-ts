@@ -12,19 +12,15 @@
  * and limitations under the License.
  */
 
-import { Durations, type DurationUnit } from "../../domain/time.js";
+import { Durations, type DurationUnit, type TypedDuration } from "../../domain/time.js";
 import type { QuickMoment } from "../../ui/date-time/quick-moment.js";
 
-/** A length of access a member picks in one step, in the amount and unit the form holds. */
-export interface QuickLength {
+/** A length of access a member picks in one step, as they would type it into the form. */
+export interface QuickLength extends TypedDuration {
   /** The name of the length, such as `1 week`. */
   readonly label: string;
   /** The length in seconds. */
   readonly seconds: number;
-  /** The amount of the length, as the form holds it. */
-  readonly amount: string;
-  /** The unit of the amount. */
-  readonly unit: DurationUnit;
 }
 
 /** The lengths of access members ask for most. */
@@ -34,8 +30,8 @@ const COMMON: readonly QuickLength[] = [
   { label: "1 week", seconds: 7 * 86_400, amount: "7", unit: "days" },
 ];
 
-/** The hour of the morning the quick starts begin at. */
-const MORNING = 9;
+/** The hour of the morning the quick starts begin at, and the words for it. */
+const MORNING = { hour: 9, label: "09:00" } as const;
 
 /** The time and lengths a member picks in one step instead of typing them. */
 export const QuickChoices = {
@@ -81,10 +77,10 @@ export const QuickChoices = {
     const tomorrow = morningOf(now, 1);
     const monday = morningOf(now, 7 - ((now.getDay() + 6) % 7));
     return [
-      { label: `Tomorrow ${clockOf(tomorrow)}`, moment: tomorrow },
+      { label: `Tomorrow ${MORNING.label}`, moment: tomorrow },
       ...(monday.getTime() === tomorrow.getTime()
         ? []
-        : [{ label: `Monday ${clockOf(monday)}`, moment: monday }]),
+        : [{ label: `Monday ${MORNING.label}`, moment: monday }]),
     ];
   },
 
@@ -118,11 +114,5 @@ function lengthOf(seconds: number): QuickLength {
 
 /** Finds the morning a number of days after the day of a moment, in the person's time zone. */
 function morningOf(moment: Date, days: number): Date {
-  return new Date(moment.getFullYear(), moment.getMonth(), moment.getDate() + days, MORNING, 0);
-}
-
-/** Names the time of a moment, such as `09:00`. */
-function clockOf(moment: Date): string {
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${pad(moment.getHours())}:${pad(moment.getMinutes())}`;
+  return new Date(moment.getFullYear(), moment.getMonth(), moment.getDate() + days, MORNING.hour);
 }

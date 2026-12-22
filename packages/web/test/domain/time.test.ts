@@ -12,8 +12,9 @@
  * and limitations under the License.
  */
 
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { describe, expect, it } from "vitest";
-import { Durations, Moments } from "../../src/domain/time.js";
+import { Durations, Moments, Timestamps } from "../../src/domain/time.js";
 import { JUST_BEFORE, NOW, SOON_AFTER, minutesLater } from "./given/time.js";
 
 describe("Durations should", () => {
@@ -38,6 +39,14 @@ describe("Durations should", () => {
     expect(Durations.toSeconds(2, "hours")).toBe(7_200);
     expect(Durations.toSeconds(3, "days")).toBe(259_200);
     expect(Durations.toSeconds(15, "minutes")).toBe(900);
+  });
+
+  it("count the seconds of a typed duration, and none of less than a minute or of no number", () => {
+    expect(Durations.secondsOf({ amount: "2", unit: "hours" })).toBe(7_200);
+    expect(Durations.secondsOf({ amount: "1", unit: "minutes" })).toBe(60);
+    for (const amount of ["", " ", "0", "-1", "abc"]) {
+      expect(Durations.secondsOf({ amount, unit: "days" })).toBeUndefined();
+    }
   });
 });
 
@@ -66,5 +75,14 @@ describe("Moments should", () => {
     expect(Moments.latest(NOW, undefined, SOON_AFTER, JUST_BEFORE)).toBe(SOON_AFTER);
     expect(Moments.latest(NOW, undefined, JUST_BEFORE)).toBe(NOW);
     expect(Moments.latest(NOW)).toBe(NOW);
+  });
+});
+
+describe("Timestamps should", () => {
+  it("find the moment a record holds and its seconds, and neither while it is not set", () => {
+    expect(Timestamps.toDate(timestampFromDate(NOW))).toEqual(NOW);
+    expect(Timestamps.toDate(undefined)).toBeUndefined();
+    expect(Timestamps.secondsOf(timestampFromDate(NOW))).toBe(NOW.getTime() / 1000);
+    expect(Timestamps.secondsOf(undefined)).toBe(0);
   });
 });

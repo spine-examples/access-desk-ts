@@ -17,6 +17,14 @@ import { timestampDate, type Timestamp } from "@bufbuild/protobuf/wkt";
 /** A unit a person counts a duration of access in. */
 export type DurationUnit = "minutes" | "hours" | "days";
 
+/** A duration as a person types it into a form. */
+export interface TypedDuration {
+  /** The number of units, as typed. */
+  readonly amount: string;
+  /** The unit. */
+  readonly unit: DurationUnit;
+}
+
 /** The seconds in a minute, an hour, and a day. */
 const SECONDS: Readonly<Record<DurationUnit, number>> = { minutes: 60, hours: 3_600, days: 86_400 };
 
@@ -27,11 +35,23 @@ const WORDS: Readonly<Record<DurationUnit, readonly [string, string]>> = {
   days: ["day", "days"],
 };
 
+/** The shortest duration a person may ask for, in seconds. */
+const SHORTEST = 60;
+
 /** The lengths of access people ask for, and the time left of it. */
 export const Durations = {
+  /** The units a person picks from, from the shortest. */
+  units: ["minutes", "hours", "days"] as readonly DurationUnit[],
+
   /** Counts the seconds of a duration a person gave in a unit. */
   toSeconds(amount: number, unit: DurationUnit): number {
     return Math.round(amount * SECONDS[unit]);
+  },
+
+  /** Counts the seconds of a typed duration, or nothing while it comes to less than a minute. */
+  secondsOf({ amount, unit }: TypedDuration): number | undefined {
+    const seconds = Durations.toSeconds(Number(amount), unit);
+    return Number.isFinite(seconds) && seconds >= SHORTEST ? seconds : undefined;
   },
 
   /**
@@ -119,6 +139,16 @@ export const Moments = {
 
 /** The moments of the records, as the server sends them. */
 export const Timestamps = {
+  /** Finds the moment a record holds, or nothing when it is not set. */
+  toDate(moment: Timestamp | undefined): Date | undefined {
+    return moment === undefined ? undefined : timestampDate(moment);
+  },
+
+  /** Counts the seconds from the epoch to a moment, or none when it is not set. */
+  secondsOf(moment: Timestamp | undefined): number {
+    return Number(moment?.seconds ?? 0n);
+  },
+
   /** Finds the latest of the moments that are known. */
   latest(...moments: readonly (Timestamp | undefined)[]): Timestamp | undefined {
     return moments.reduce<Timestamp | undefined>(

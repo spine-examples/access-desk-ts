@@ -30,8 +30,6 @@ export interface CommandValue<Schema extends GenMessage<Message>, Ends extends O
   readonly sending: Sending<Ends>;
   /** Sends the command, unless one is on its way. */
   readonly send: (command: MessageShape<Schema>) => void;
-  /** Forgets how the last command ended, unless one is on its way. */
-  readonly reset: () => void;
 }
 
 /** The time the subscription to the outcomes may take to start. */
@@ -61,7 +59,7 @@ const SERVER_ERROR = "Something went wrong on the server. Try again.";
  * before sending it again. Leaving the page stops the sending.
  *
  * @param kind The command to send, and the outcomes it waits for.
- * @returns The stage of the sending, and the actions that send and forget the command.
+ * @returns The stage of the sending, and the action that sends the command.
  */
 export function useCommand<Schema extends GenMessage<Message>, Ends extends Outcomes>(
   kind: CommandKind<Schema, Ends>,
@@ -136,11 +134,7 @@ export function useCommand<Schema extends GenMessage<Message>, Ends extends Outc
       );
   };
 
-  const reset = (): void => {
-    setSending((current) => (current.status === "sending" ? current : { status: "idle" }));
-  };
-
-  return { sending, send, reset };
+  return { sending, send };
 }
 
 /** Watches the subscription for a gap, after which the outcome may never come. */

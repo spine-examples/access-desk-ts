@@ -54,6 +54,20 @@ its key alone, such as `Page`.
 - Modules without React, such as `domain/` and most of `api/`, export named
   objects, as the `typescript-style` skill says.
 
+## Forms
+
+- The page of a form describes it whole, in a `*-model.ts` file next to the
+  form: the type of its values, and a `FormModel` with the first value and the
+  validators of every field. Forms do not share models or fields of a form.
+- `features/validation/` has the mechanism and nothing about a certain form:
+  `useForm` keeps the values and checks them by the model, and `Validators`
+  holds the rules that several forms use. A rule of one form is a plain
+  function in its model.
+- A form binds the components of `ui/form/` to `form.fields`: the `value`, the
+  `error`, and `change` of each field.
+- Sending is separate from the form. The page builds the command from the
+  values, and `useSubmission` sends it.
+
 ## Words on a page
 
 These rules are for the texts a person reads on a page. The `write-docs` skill
