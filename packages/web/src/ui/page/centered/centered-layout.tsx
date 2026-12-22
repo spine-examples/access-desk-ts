@@ -18,8 +18,8 @@ import styles from "./centered-layout.module.css";
 
 /** The props of the layout of a page outside the frame of a member's pages. */
 interface CenteredLayoutProps {
-  /** The title of the page. */
-  readonly title: string;
+  /** The title of the page, unless the name of the application is enough. */
+  readonly title?: string | undefined;
   /** The line under the title. */
   readonly lead?: string | undefined;
   /** The content of the page. */
@@ -30,32 +30,23 @@ interface CenteredLayoutProps {
  * Lays a page out as a card in the middle of the screen, under the name of the application.
  *
  * The page stands outside the frame of a member's pages, as signing in does.
+ * On a page with no title, the name of the application is its heading.
  */
 export function CenteredLayout({ title, lead, children }: CenteredLayoutProps): ReactElement {
+  const Brand = title === undefined ? "h1" : "div";
   return (
     <div className={styles.page}>
       <main className={styles.card}>
-        <div className={styles.brand}>
+        <Brand className={styles.brand}>
           <BrandMark size={36} />
           Access Desk
-        </div>
+        </Brand>
         <div>
-          <h1 className={styles.title}>{title}</h1>
+          {title === undefined ? null : <h1 className={styles.title}>{title}</h1>}
           {lead === undefined ? null : <p className={styles.lead}>{lead}</p>}
         </div>
         {children}
       </main>
     </div>
   );
-}
-
-/** The props of a small line of text under the content of the page. */
-interface CenteredNoteProps {
-  /** The words of the line. */
-  readonly children: ReactNode;
-}
-
-/** Draws a small line of text under the content of the page. */
-export function CenteredNote({ children }: CenteredNoteProps): ReactElement {
-  return <p className={styles.small}>{children}</p>;
 }
