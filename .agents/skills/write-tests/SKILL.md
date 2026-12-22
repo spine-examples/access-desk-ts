@@ -1,12 +1,11 @@
 ---
 name: write-tests
 description: >
-  Add or change tests under `packages/*/server/test` and `packages/app/test`.
-  Use whenever
-  writing a `BlackBox` test for an aggregate, projection, or process manager,
-  laying out a context's test files and `given/`, asserting an emitted
-  event or a business rejection, or deciding between an isolated and an
-  integration test.
+  Add or change tests under `packages/*/server/test`, `packages/app/test`, and
+  `packages/web/test`. Use whenever writing a `BlackBox` test for an aggregate,
+  projection, or process manager, laying out a context's test files and `given/`,
+  asserting an emitted event or a business rejection, or deciding between
+  an isolated and an integration test.
 ---
 
 # Write Tests
@@ -118,10 +117,28 @@ Keep it to the smallest set that reaches every distinct outcome. Do not
 re-test aggregate rules or single-handler rejections here; those live in the
 isolated tests.
 
+## Tests of the web client
+
+The tests of `packages/web` use React Testing Library, and need no PostgreSQL.
+
+- A test finds what it acts on as a person does, by role, label, or text, and
+  never by a class name.
+- A page or a side panel is opened through the real routes, with `openAtMock`
+  of `test/app/given/workspace.tsx`, over the mock of the Access Desk API. What
+  the mock has no records for is opened with `openOver`, over a server the test
+  scripts.
+- A hook that reads or sends data gets a `ScriptedServer` of
+  `test/given/scripted-server.tsx`, whose every answer the test makes. The
+  sign-in routes are answered by `answerRoutes` of `test/given/scripted-api.ts`.
+- `settle` makes a change and waits until the page has taken it in. What a
+  server's work brings later is awaited with `findBy…` or `waitFor`.
+- Words, dates, and rules without React are tested alone, as plain functions.
+
 ## Runner
 
-`vitest.config.ts` sets `fileParallelism: false` and 30s timeouts because each
-`BlackBox` test starts a separate in-process server — keep them. Every test
-keeps its data in PostgreSQL, so the server that `ACCESS_DESK_DATABASE_*` names
-must be running. Give every query a
-fixed id and reach for `box.eventually` only for genuinely asynchronous reads.
+`vitest.config.ts` runs the tests in two projects. The `server` project sets
+`fileParallelism: false`, and the timeouts are 30s, because each `BlackBox` test
+starts a separate in-process server — keep them. Every such test keeps its data
+in PostgreSQL, so the server that `ACCESS_DESK_DATABASE_*` names must be running.
+Give every query a fixed id and reach for `box.eventually` only for genuinely
+asynchronous reads. The files of the `web` project run side by side.
