@@ -1,0 +1,256 @@
+/*
+ * Copyright 2026 CodeMatters, Lda.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file
+ * except in compliance with the License. You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+ * either express or implied. See the License for the specific language governing permissions
+ * and limitations under the License.
+ */
+
+/*
+ * The panel takes the whole height of the workspace, so its foot stays at the
+ * bottom, and scrolls its content inside. It is a dialog element, so it sets
+ * every part of its box the browser styles for a dialog.
+ */
+.sheet {
+  position: sticky;
+  inset: 0 auto auto;
+  flex: 1 1 380px;
+  align-self: flex-start;
+  width: auto;
+  min-width: 0;
+  height: 100%;
+  max-width: none;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: var(--ad-radius-surface);
+  background: var(--ad-surface);
+  color: inherit;
+}
+
+/* A closed panel is drawn nowhere, as a closed dialog is. */
+.sheet:not([open]) {
+  display: none;
+}
+
+/* The page stays in sight around a panel that covers the screen, as it does around a panel beside it. */
+.sheet::backdrop {
+  background: transparent;
+}
+
+/* A panel that appears slides in from the side of the page it belongs to. */
+.enter {
+  animation: enter 280ms ease-out;
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+/* A panel that closes slides out the way it came, and takes no clicks on its way. */
+.leave {
+  animation: leave 240ms ease-in forwards;
+  pointer-events: none;
+}
+
+@keyframes leave {
+  to {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .enter,
+  .leave,
+  .footNotice,
+  .doneMark {
+    animation: none;
+  }
+}
+
+/*
+ * The page and the panel fit side by side in a workspace of 952 pixels: 560
+ * of the page, the gap of 12, and 380 of the panel. In a narrower workspace
+ * the panel covers the whole screen and slides in over the page.
+ */
+@container (max-width: 951px) {
+  /* The panel marks that it covers the screen, so the code makes it a modal dialog. */
+  .sheet {
+    --ad-sheet-covers: 1;
+
+    position: fixed;
+    inset: 0;
+    width: auto;
+    max-height: none;
+    border-radius: 0;
+  }
+
+  .body {
+    overscroll-behavior: contain;
+  }
+
+  .enter {
+    animation-name: cover;
+  }
+
+  .leave {
+    animation-name: uncover;
+  }
+}
+
+@keyframes cover {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes uncover {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* The title stands on one line with the close button, centred to it. */
+.head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 12px 16px 24px;
+}
+
+.title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+/* The title takes the focus as the panel covers the screen or changes its step, and is nothing to press. */
+.title:focus-visible {
+  outline: none;
+}
+
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  padding: 8px 24px 20px;
+  position: relative;
+  overflow-y: auto;
+}
+
+.foot {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 16px 24px 20px;
+  border-top: 1px solid var(--ad-divider);
+}
+
+/* The notice of the last action takes a line of its own above the actions, and rises into it. */
+.footNotice {
+  flex-basis: 100%;
+  margin-bottom: 8px;
+  animation: rise 160ms ease-out;
+}
+
+.footNotice:empty {
+  display: none;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* An action that ended well stands centred in the content, under a check mark that pops in. */
+.done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 0;
+  text-align: center;
+}
+
+.doneMark {
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  background: var(--ad-done-surface);
+  color: var(--ad-done);
+  animation: pop 240ms ease-out;
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+.doneTitle {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.doneText {
+  margin: 0;
+  color: var(--ad-text-muted);
+}
+
+/* What the panel is about opens its content: a name a step below the title, and a muted line. */
+.intro {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.introTitle {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.introText {
+  margin: 0;
+  color: var(--ad-text-muted);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
