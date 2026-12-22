@@ -12,18 +12,16 @@
  * and limitations under the License.
  */
 
-import type { ReactElement } from "react";
-import { Link } from "react-router";
+/** The moment the tests take for now: 11 December 2026, 15:40, in the time zone the tests run in. */
+export const NOW = new Date(2026, 11, 11, 15, 40);
 
-/** The fallback page for URLs that match no application route. */
-export const NotFound = {
-  /** Renders a page-not-found message and a link to the home page. */
-  Page: (): ReactElement => {
-    return (
-      <section>
-        <h1>No such page</h1>
-        <Link to="/">Go to the start</Link>
-      </section>
-    );
-  },
-};
+/** A moment twenty seconds after `NOW`. */
+export const SOON_AFTER = new Date(2026, 11, 11, 15, 40, 20);
+
+/** A moment ten seconds before `NOW`. */
+export const JUST_BEFORE = new Date(2026, 11, 11, 15, 39, 50);
+
+/** Finds the moment a number of minutes after `NOW`. */
+export function minutesLater(minutes: number) {
+  return new Date(NOW.getTime() + minutes * 60_000);
+}
