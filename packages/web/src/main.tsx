@@ -14,27 +14,37 @@
 
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { createBrowserRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
-import { AppRouter } from "./app/router.js";
-import { Config } from "./config.js";
-import { Session } from "./session/session.js";
-import "./styles/global.css";
+import { AccessDeskApi } from "./api/access-desk-api.js";
+import { routes } from "./app/routes.js";
+import { SessionProvider } from "./features/session/session-provider.js";
+import { TabSession } from "./features/session/tab-session.js";
+import { Placeholder } from "./ui/status/placeholder.js";
+import "./app/global.css";
 
-const root = document.getElementById("root");
-if (root === null) {
+const element = document.getElementById("root");
+if (element === null) {
   throw new Error("The page has no place to show the application.");
 }
 try {
-  await Config.load();
+  await AccessDeskApi.open();
 } catch (error) {
-  root.textContent = "The page cannot start: it does not know where the application is.";
+  element.textContent = "The page cannot start: it does not know where the application is.";
   throw error;
 }
-const router = AppRouter.create();
-createRoot(root).render(
+const root = createRoot(element);
+root.render(
   <StrictMode>
-    <Session.Provider>
+    <Placeholder>Signing in…</Placeholder>
+  </StrictMode>,
+);
+const session = await TabSession.open();
+const router = createBrowserRouter(routes);
+root.render(
+  <StrictMode>
+    <SessionProvider initial={session}>
       <RouterProvider router={router} />
-    </Session.Provider>
+    </SessionProvider>
   </StrictMode>,
 );
