@@ -20,13 +20,10 @@ import {
   OrganizationIdSchema,
   PersonIdSchema,
 } from "@access-desk/identity-model/generated/accessdesk/identity/identifiers_pb.js";
-import type { AccessGrantView } from "@access-desk/resources-model/generated/accessdesk/resources/access/grant/resource_access_pb.js";
-import type { AccessRequestView } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/access_request_pb.js";
 import { OrganizationViewSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/organization_pb.js";
 import type { Membership, Person } from "../../api/authentication.js";
 import { MemberViews } from "../../api/views/member-views.js";
 import { useLiveLists } from "../../api/views/use-live-lists.js";
-import { Requests } from "../../domain/access.js";
 import { Moments } from "../../domain/time.js";
 import {
   CatalogContext,
@@ -36,7 +33,9 @@ import {
   MyRequestsContext,
   NowContext,
   PeopleContext,
+  type People,
 } from "./member-context.js";
+import { MemberLookups } from "./member-lookups.js";
 
 /** The time between the moments the pages count the time left from. */
 const TICK_MS = 30_000;
@@ -79,44 +78,24 @@ export function MemberProvider({
   );
 
   const { lists, stale, reconnect } = useLiveLists(views);
-  const { catalog: catalogList, requests: requestList, grants: grantList } = lists;
   const updates = useMemo(() => ({ stale, reconnect }), [stale, reconnect]);
-
-  const catalogIndex = useMemo(
-    () => ({ byId: byKey(catalogList.items, (item) => item.id?.uuid) }),
-    [catalogList.items],
+  const catalog = useMemo(
+    () => ({ ...lists.catalog, ...MemberLookups.ofCatalog(lists.catalog.items) }),
+    [lists.catalog],
   );
-  const catalog = useMemo(() => ({ ...catalogList, ...catalogIndex }), [catalogList, catalogIndex]);
-
-  const requestIndex = useMemo(() => requestIndexOf(requestList.items), [requestList.items]);
   const requests = useMemo(
-    () => ({ ...requestList, ...requestIndex }),
-    [requestList, requestIndex],
+    () => ({ ...lists.requests, ...MemberLookups.ofRequests(lists.requests.items) }),
+    [lists.requests],
   );
-
-  const grantIndex = useMemo(() => grantIndexOf(grantList.items), [grantList.items]);
-  const grants = useMemo(() => ({ ...grantList, ...grantIndex }), [grantList, grantIndex]);
-
-  const members = useEntityQuery(
-    () => MemberViews.organization(create(OrganizationIdSchema, { value: organization.id })),
-    [organization.id],
+  const grants = useMemo(
+    () => ({ ...lists.grants, ...MemberLookups.ofGrants(lists.grants.items) }),
+    [lists.grants],
   );
-  const people = useMemo(() => {
-    const state = members.status === "success" ? members.value.message[0]?.state : undefined;
-    const view =
-      state === undefined ? undefined : AnyPacker.tryUnpack(state, OrganizationViewSchema);
-    return new Map(
-      (view?.member ?? []).map((entry) => [
-        entry.person?.uuid ?? "",
-        entry.emailAddress?.value ?? "",
-      ]),
-    );
-  }, [members]);
-
+  const people = usePeopleOf(organization.id);
   const tick = useTick();
   const now = useMemo(
-    () => Moments.latest(tick, requestList.arrivedAt, grantList.arrivedAt),
-    [tick, requestList.arrivedAt, grantList.arrivedAt],
+    () => Moments.latest(tick, requests.arrivedAt, grants.arrivedAt),
+    [tick, requests.arrivedAt, grants.arrivedAt],
   );
 
   return (
@@ -136,6 +115,25 @@ export function MemberProvider({
   );
 }
 
+/** Reads the email addresses of the members of an organization, none until they are read. */
+function usePeopleOf(organization: string): People {
+  const read = useEntityQuery(
+    () => MemberViews.organization(create(OrganizationIdSchema, { value: organization })),
+    [organization],
+  );
+  return useMemo(() => {
+    const state = read.status === "success" ? read.value.message[0]?.state : undefined;
+    const view =
+      state === undefined ? undefined : AnyPacker.tryUnpack(state, OrganizationViewSchema);
+    return new Map(
+      view?.member.map(({ person, emailAddress }) => [
+        person?.uuid ?? "",
+        emailAddress?.value ?? "",
+      ]),
+    );
+  }, [read]);
+}
+
 /** Returns the current moment, moved on every half a minute. */
 function useTick(): Date {
   const [now, setNow] = useState(() => new Date());
@@ -148,87 +146,4 @@ function useTick(): Date {
     };
   }, []);
   return now;
-}
-
-/** Builds the lookups of the member's requests the pages need. */
-function requestIndexOf(items: readonly AccessRequestView[] | undefined): {
-  readonly byId: ReadonlyMap<string, AccessRequestView>;
-  readonly byResource: ReadonlyMap<string, readonly AccessRequestView[]>;
-  readonly extensionsByGrant: ReadonlyMap<string, readonly AccessRequestView[]>;
-  readonly openExtensionByGrant: ReadonlyMap<string, AccessRequestView>;
-} {
-  const all = items ?? [];
-  const extensions = all.filter((request) => request.snapshot?.kind.case === "extension");
-  const grantOf = (request: AccessRequestView) => {
-    const kind = request.snapshot?.kind;
-    return kind?.case === "extension" ? kind.value.grant?.uuid : undefined;
-  };
-  return {
-    byId: byKey(all, (request) => request.id?.uuid),
-    byResource: groupBy(all, (request) => request.resource?.uuid),
-    extensionsByGrant: groupBy(extensions, grantOf),
-    openExtensionByGrant: byKey(
-      extensions.filter((request) => Requests.isOpen(request.status)).toReversed(),
-      grantOf,
-    ),
-  };
-}
-
-/** Builds the lookups of the member's grants the pages need. */
-function grantIndexOf(items: readonly AccessGrantView[] | undefined): {
-  readonly byId: ReadonlyMap<string, AccessGrantView>;
-  readonly byResource: ReadonlyMap<string, readonly AccessGrantView[]>;
-  readonly byRequest: ReadonlyMap<string, AccessGrantView>;
-} {
-  const all = items ?? [];
-  const byRequest = new Map<string, AccessGrantView>();
-  for (const grant of all) {
-    for (const request of [grant.request, ...grant.extension]) {
-      if (request !== undefined && !byRequest.has(request.uuid)) {
-        byRequest.set(request.uuid, grant);
-      }
-    }
-  }
-  return {
-    byId: byKey(all, (grant) => grant.id?.uuid),
-    byResource: groupBy(all, (grant) => grant.resource?.uuid),
-    byRequest,
-  };
-}
-
-/**
- * Builds a lookup of items by a key of each, leaving out the items without one.
- *
- * A later item with the same key replaces an earlier one.
- */
-function byKey<Item>(
-  items: readonly Item[] | undefined,
-  keyOf: (item: Item) => string | undefined,
-): ReadonlyMap<string, Item> {
-  const found = new Map<string, Item>();
-  for (const item of items ?? []) {
-    const key = keyOf(item);
-    if (key !== undefined) {
-      found.set(key, item);
-    }
-  }
-  return found;
-}
-
-/** Groups items by a key of each, in their order, leaving out the items without one. */
-function groupBy<Item>(
-  items: readonly Item[],
-  keyOf: (item: Item) => string | undefined,
-): ReadonlyMap<string, readonly Item[]> {
-  const groups = new Map<string, Item[]>();
-  for (const item of items) {
-    const key = keyOf(item);
-    const group = key === undefined ? undefined : groups.get(key);
-    if (group !== undefined) {
-      group.push(item);
-    } else if (key !== undefined) {
-      groups.set(key, [item]);
-    }
-  }
-  return groups;
 }

@@ -20,6 +20,7 @@ import type { ResourceCatalogItem } from "@access-desk/resources-model/generated
 import type { Membership, Person } from "../../api/authentication.js";
 import type { LiveListValue } from "../../api/views/live-list.js";
 import type { ShownLists } from "../../api/views/use-live-lists.js";
+import type { CatalogLookups, GrantLookups, RequestLookups } from "./member-lookups.js";
 
 /** The signed-in member, and the organization they work in. */
 export interface MemberValue {
@@ -32,35 +33,13 @@ export interface MemberValue {
 }
 
 /** The resources of the organization, kept up to date. */
-export interface CatalogValue extends LiveListValue<ResourceCatalogItem> {
-  /** The resources, by their identifiers. */
-  readonly byId: ReadonlyMap<string, ResourceCatalogItem>;
-}
+export interface CatalogValue extends LiveListValue<ResourceCatalogItem>, CatalogLookups {}
 
 /** The requests for access the member made, kept up to date. */
-export interface MyRequestsValue extends LiveListValue<AccessRequestView> {
-  /** The requests, by their identifiers. */
-  readonly byId: ReadonlyMap<string, AccessRequestView>;
-  /** The requests for each resource, by the identifier of the resource. */
-  readonly byResource: ReadonlyMap<string, readonly AccessRequestView[]>;
-  /** The extension requests for each grant, by the identifier of the grant. */
-  readonly extensionsByGrant: ReadonlyMap<string, readonly AccessRequestView[]>;
-  /**
-   * The extension request for each grant that still waits for a check or a
-   * decision, by the identifier of the grant.
-   */
-  readonly openExtensionByGrant: ReadonlyMap<string, AccessRequestView>;
-}
+export interface MyRequestsValue extends LiveListValue<AccessRequestView>, RequestLookups {}
 
 /** The grants of access the member holds, kept up to date. */
-export interface MyGrantsValue extends LiveListValue<AccessGrantView> {
-  /** The grants, by their identifiers. */
-  readonly byId: ReadonlyMap<string, AccessGrantView>;
-  /** The grants for each resource, by the identifier of the resource. */
-  readonly byResource: ReadonlyMap<string, readonly AccessGrantView[]>;
-  /** The grant each request gave or extended, by the identifier of the request. */
-  readonly byRequest: ReadonlyMap<string, AccessGrantView>;
-}
+export interface MyGrantsValue extends LiveListValue<AccessGrantView>, GrantLookups {}
 
 /** Whether the lists of the member may be out of date, and the way to bring them up to date. */
 export type LiveUpdatesValue = Pick<ShownLists<never>, "stale" | "reconnect">;
