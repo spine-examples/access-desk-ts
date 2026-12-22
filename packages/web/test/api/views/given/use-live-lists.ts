@@ -29,15 +29,15 @@ import { MemberViews } from "../../../../src/api/views/member-views.js";
 import { useLiveLists } from "../../../../src/api/views/use-live-lists.js";
 import { ScriptedServer, connectedTo, settle } from "../../../given/scripted-server.js";
 import { answerWith } from "./live-list.js";
-import { OLENA, requestOf } from "./member-views.js";
+import { JOHN_DOE, requestOf } from "./member-views.js";
 
-/** The request of Olena every page of the tests lists. */
+/** The request of John Doe every page of the tests lists. */
 export const REQUEST = "request";
 
-/** Shows a page that lists the catalog and the requests of Olena, over a server that says nothing yet. */
+/** Shows a page that lists the catalog and the requests of John Doe, over a server that says nothing yet. */
 export async function opened() {
   const server = new ScriptedServer();
-  const views = { catalog: MemberViews.catalog(), requests: MemberViews.requestsOf(OLENA) };
+  const views = { catalog: MemberViews.catalog(), requests: MemberViews.requestsOf(JOHN_DOE) };
   const page = renderHook(() => useLiveLists(views), { wrapper: connectedTo(server.request) });
   await settle();
   const subscription = () => server.subscriptions.at(-1);
@@ -71,7 +71,7 @@ export async function opened() {
   };
 }
 
-/** Shows a page that has read the catalog and the request of Olena, with no read on its way. */
+/** Shows a page that has read the catalog and the request of John Doe, with no read on its way. */
 export async function listed(...resources: readonly ResourceCatalogItem[]) {
   const visit = await opened();
   await visit.connect();
@@ -85,7 +85,7 @@ export async function listed(...resources: readonly ResourceCatalogItem[]) {
   return visit;
 }
 
-/** Builds the answer to the query of the requests of Olena. */
+/** Builds the answer to the query of the requests of John Doe. */
 function requestsAnswer(request: AccessRequestView) {
   return create(QueryResponseSchema, {
     message: [{ state: AnyPacker.pack(AccessRequestViewSchema, request) }],

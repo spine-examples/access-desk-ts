@@ -32,15 +32,15 @@ describe("AccessDeskApi should", () => {
 
   it("send requests to the address the page's server gives", async () => {
     const asked = serve({
-      "/config.json": Response.json({ apiUrl: "https://api.harbor.example/" }),
-      "https://api.harbor.example/auth/options": Response.json({}),
+      "/config.json": Response.json({ apiUrl: "https://api.acme.example/" }),
+      "https://api.acme.example/auth/options": Response.json({}),
     });
 
     await AccessDeskApi.open();
     const answer = await AccessDeskApi.current.fetch("/auth/options", { method: "POST" });
 
     expect(answer.status).toBe(200);
-    expect(asked).toEqual(["/config.json", "https://api.harbor.example/auth/options"]);
+    expect(asked).toEqual(["/config.json", "https://api.acme.example/auth/options"]);
     expect(AccessDeskApi.current.mocked).toBe(false);
   });
 });

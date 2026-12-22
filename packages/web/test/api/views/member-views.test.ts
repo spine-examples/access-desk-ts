@@ -14,7 +14,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
-  OLENA,
+  JOHN_DOE,
   conditionOf,
   grantUntil,
   grantsInOrder,
@@ -38,13 +38,13 @@ describe("MemberViews should", () => {
   });
 
   it("follow the changes of the items their queries read, and of no others", () => {
-    const requests = MemberViews.requestsOf(OLENA);
-    const grants = MemberViews.grantsOf(OLENA);
+    const requests = MemberViews.requestsOf(JOHN_DOE);
+    const grants = MemberViews.grantsOf(JOHN_DOE);
     const catalog = MemberViews.catalog();
 
-    expect(conditionOf(requests)).toEqual({ column: "requester", value: OLENA });
+    expect(conditionOf(requests)).toEqual({ column: "requester", value: JOHN_DOE });
     expect(queriedBy(requests)).toEqual(conditionOf(requests));
-    expect(conditionOf(grants)).toEqual({ column: "grantee", value: OLENA });
+    expect(conditionOf(grants)).toEqual({ column: "grantee", value: JOHN_DOE });
     expect(queriedBy(grants)).toEqual(conditionOf(grants));
     expect(conditionOf(catalog)).toBeUndefined();
     expect(queriedBy(catalog)).toBeUndefined();

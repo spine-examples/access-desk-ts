@@ -15,23 +15,23 @@
 import type { ClientRequest } from "@spine-event-engine/client-web";
 import type { ReactElement, ReactNode } from "react";
 import { MemberProvider } from "../../../../src/features/member/member-provider.js";
-import { OLENA, ORGANIZATION } from "../../../api/mock/given/mock-api.js";
+import { JOHN_DOE, ORGANIZATION } from "../../../api/mock/given/mock-api.js";
 import { connectedTo } from "../../../given/scripted-server.js";
 
-/** Builds the component that shows what a test shows to Olena, with her records read through a client. */
-export function asOlena(request: ClientRequest) {
+/** Builds the component that shows what a test shows to John Doe, with their records read through a client. */
+export function asJohnDoe(request: ClientRequest) {
   const Connected = connectedTo(request);
   return function Member({ children }: { readonly children: ReactNode }): ReactElement {
     return (
       <Connected>
         <MemberProvider
           person={{
-            id: OLENA,
-            email: "olena.kovalenko@harbor.example",
-            name: "Olena",
+            id: JOHN_DOE,
+            email: "john.doe@acme.example",
+            name: "John Doe",
             picture: null,
           }}
-          organization={{ id: ORGANIZATION, name: "Harbor Labs", role: "member" }}
+          organization={{ id: ORGANIZATION, name: "Acme Corp", role: "member" }}
         >
           {children}
         </MemberProvider>

@@ -28,7 +28,7 @@ import { LiveLists, type LiveItem, type LiveList } from "../../../../src/api/vie
 import { MemberViews } from "../../../../src/api/views/member-views.js";
 
 /** The ID of the member who reads the views. */
-export const OLENA = create(PersonIdSchema, { uuid: "a0000000-0000-4000-8000-000000000001" });
+export const JOHN_DOE = create(PersonIdSchema, { uuid: "a0000000-0000-4000-8000-000000000001" });
 
 /** Builds a request submitted at a second. */
 export function requestOf(name: string, second: bigint) {
@@ -50,7 +50,7 @@ export function requestsInOrder(...requests: readonly AccessRequestView[]) {
       state: AnyPacker.pack(AccessRequestViewSchema, request),
     })),
   });
-  return LiveLists.itemsOf(MemberViews.requestsOf(OLENA), answer).map(
+  return LiveLists.itemsOf(MemberViews.requestsOf(JOHN_DOE), answer).map(
     (request) => request.id?.uuid,
   );
 }
@@ -60,7 +60,7 @@ export function grantsInOrder(...grants: readonly AccessGrantView[]) {
   const answer = create(QueryResponseSchema, {
     message: grants.map((grant) => ({ state: AnyPacker.pack(AccessGrantViewSchema, grant) })),
   });
-  return LiveLists.itemsOf(MemberViews.grantsOf(OLENA), answer).map((grant) => grant.id?.uuid);
+  return LiveLists.itemsOf(MemberViews.grantsOf(JOHN_DOE), answer).map((grant) => grant.id?.uuid);
 }
 
 /** Reads the condition the changes of a list meet. */

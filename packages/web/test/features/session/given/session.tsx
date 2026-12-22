@@ -30,8 +30,8 @@ const STORED = "access-desk.session";
 
 /** The person the sessions of the tests stand for, and their organization. */
 export const SOMEONE: SessionInfo = {
-  person: { id: "someone", email: "someone@harbor.example", name: "Someone", picture: null },
-  organization: { id: "harbor-labs", name: "Harbor Labs", role: "member" },
+  person: { id: "someone", email: "someone@acme.example", name: "Someone", picture: null },
+  organization: { id: "acme-corp", name: "Acme Corp", role: "member" },
 };
 
 /** The session of a signed-in person. */

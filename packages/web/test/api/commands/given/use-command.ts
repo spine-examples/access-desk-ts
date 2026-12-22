@@ -21,9 +21,9 @@ import { expect } from "vitest";
 import { AccessCommands } from "../../../../src/api/commands/access-commands.js";
 import { useCommand } from "../../../../src/api/commands/use-command.js";
 import { ScriptedServer, connectedTo } from "../../../given/scripted-server.js";
-import { OLENA, PENDING_REQUEST, cancellation, visitAs } from "../../mock/given/mock-api.js";
+import { PENDING_REQUEST, cancellation, visitMock } from "../../mock/given/mock-api.js";
 
-/** Shows a page that cancels the pending request of Olena through a server. */
+/** Shows a page that cancels the pending request of John Doe through a server. */
 function cancelingThrough(request: ClientRequest) {
   const page = renderHook(() => useCommand(AccessCommands.cancel), {
     wrapper: connectedTo(request),
@@ -48,7 +48,7 @@ export function canceling() {
 
 /** Shows a page that cancels a request at the mock of the Access Desk API. */
 export function cancelingAtMock() {
-  return cancelingThrough(visitAs(OLENA).request);
+  return cancelingThrough(visitMock().request);
 }
 
 /** Builds the error of a subscription that did not start in time. */
