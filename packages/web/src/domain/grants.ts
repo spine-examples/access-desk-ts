@@ -111,6 +111,11 @@ export const Grants = {
     return last <= end ? 0 : (last - end) / (last - start);
   },
 
+  /** Finds the moment a grant ended or ends: its revocation, or the end of its period. */
+  endedAt(grant: AccessGrantView): Timestamp | undefined {
+    return grant.whenRevoked ?? grant.end;
+  },
+
   /** Finds the latest moment a grant changed: its granting, its latest extension, or its revocation. */
   updated(grant: AccessGrantView): Timestamp | undefined {
     return Timestamps.latest(grant.whenGranted, grant.whenExtended, grant.whenRevoked);

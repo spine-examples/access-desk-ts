@@ -12,17 +12,15 @@
  * and limitations under the License.
  */
 
-import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { describe, expect, it } from "vitest";
 import { Grants } from "../../src/domain/grants.js";
 import { Moments } from "../../src/domain/time.js";
 import { grant } from "./given/grants.js";
 import { NOW } from "./given/now.js";
-import { extensionUntil } from "./given/requests.js";
+import { at, extensionUntil } from "./given/requests.js";
 
 describe("Grants should", () => {
   it("find the latest change of a grant among its granting, extension, and revocation", () => {
-    const at = (moment: string) => timestampFromDate(new Date(moment));
     const granted = { ...grant("2026-12-11T14:50:00Z", "2026-12-11T16:50:00Z") };
 
     expect(Grants.updated({ ...granted, whenGranted: at("2026-12-11T14:50:00Z") })).toEqual(
@@ -37,6 +35,16 @@ describe("Grants should", () => {
       }),
     ).toEqual(at("2026-12-11T15:10:00Z"));
     expect(Grants.updated(granted)).toBeUndefined();
+  });
+
+  it("find a grant ended by its revocation, or by the end of its period", () => {
+    const ended = grant("2026-12-03T10:00:00Z", "2026-12-03T14:00:00Z");
+    const revoked = grant("2026-12-11T14:50:00Z", "2026-12-11T16:50:00Z", true);
+
+    expect(Grants.endedAt(ended)).toEqual(at("2026-12-03T14:00:00Z"));
+    expect(Grants.endedAt({ ...revoked, whenRevoked: at("2026-12-11T15:00:00Z") })).toEqual(
+      at("2026-12-11T15:00:00Z"),
+    );
   });
 
   it("find a grant active within its period, later before it, and ended after it", () => {
