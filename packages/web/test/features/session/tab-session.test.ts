@@ -93,7 +93,7 @@ describe("TabSession should", () => {
 
     expect(await TabSession.open()).toEqual({
       kind: "signedOut",
-      problem: "The Access Desk API does not answer. Reload the page to try again.",
+      problem: "Access Desk is not available right now. Reload the page to try again.",
     });
     expect(keptToken()).toBe("kept");
   });

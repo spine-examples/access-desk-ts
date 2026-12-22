@@ -22,8 +22,8 @@ const STORED = "access-desk.session";
 /** The problem shown when the identity provider's answer did not give a session. */
 const SIGN_IN_UNFINISHED = "Signing in did not finish. Try again.";
 
-/** The problem shown when the session could not be checked. */
-const NO_ANSWER = "The Access Desk API does not answer. Reload the page to try again.";
+/** The problem shown while the Access Desk API does not answer. */
+export const NO_ANSWER = "Access Desk is not available right now. Reload the page to try again.";
 
 /** The session of the browser tab, with its token kept in the tab's `sessionStorage`. */
 export const TabSession = {
