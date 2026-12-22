@@ -17,6 +17,11 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { AccessRequestViewSchema } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/access_request_pb.js";
 import { AccessRequestStatus } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 
+/** Builds the moment a record holds. */
+export function at(moment: string) {
+  return timestampFromDate(new Date(moment));
+}
+
 /** Builds a first-time request for Read that lasts a number of seconds from the approval. */
 export function requestFromApproval(seconds: number, status = AccessRequestStatus.PENDING) {
   return create(AccessRequestViewSchema, {

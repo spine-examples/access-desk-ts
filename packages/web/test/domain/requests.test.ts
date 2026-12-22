@@ -22,11 +22,10 @@ import { Requests } from "../../src/domain/requests.js";
 import { Moments } from "../../src/domain/time.js";
 import { grant } from "./given/grants.js";
 import { NOW } from "./given/now.js";
-import { extensionUntil, requestFromApproval } from "./given/requests.js";
+import { at, extensionUntil, requestFromApproval } from "./given/requests.js";
 
 describe("Requests should", () => {
   it("find the latest change of a request among its submission, decision, and cancellation", () => {
-    const at = (moment: string) => timestampFromDate(new Date(moment));
     const asked = { ...requestFromApproval(3_600), whenSubmitted: at("2026-12-11T09:00:00Z") };
 
     expect(Requests.updated(asked)).toEqual(at("2026-12-11T09:00:00Z"));
@@ -36,6 +35,14 @@ describe("Requests should", () => {
     expect(Requests.updated({ ...asked, whenCanceled: at("2026-12-11T10:00:00Z") })).toEqual(
       at("2026-12-11T10:00:00Z"),
     );
+  });
+
+  it("sort requests from the one that changed last", () => {
+    const early = { ...requestFromApproval(3_600), whenSubmitted: at("2026-12-11T09:00:00Z") };
+    const late = { ...requestFromApproval(3_600), whenSubmitted: at("2026-12-11T10:00:00Z") };
+    const decided = { ...early, whenDecided: at("2026-12-11T11:00:00Z") };
+
+    expect(Requests.latestFirst([early, decided, late])).toEqual([decided, late, early]);
   });
 
   it("find the end an extension asks for, and none for new access", () => {
@@ -126,6 +133,7 @@ describe("Requests should", () => {
     const request = extensionUntil("2027-03-31T09:00:00Z");
 
     expect(Requests.timeOf(request, NOW)).toMatch(/^Until 31 Mar 2027, /u);
+    expect(Requests.timeOf(extensionUntil("2026-12-11T15:50:00Z"), NOW)).toMatch(/^Until today, /u);
     expect(Requests.levelOf(request)).toBeUndefined();
     expect(Requests.isExtension(request)).toBe(true);
   });

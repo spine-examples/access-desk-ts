@@ -215,7 +215,9 @@ export const Requests = {
     const kind = request.snapshot?.kind;
     if (kind?.case === "extension") {
       const end = kind.value.proposedEnd;
-      return end === undefined ? "Extension" : `Until ${Moments.format(timestampDate(end), now)}`;
+      return end === undefined
+        ? "Extension"
+        : `Until ${Moments.inSentence(timestampDate(end), now)}`;
     }
     const period = kind?.case === "newRequest" ? kind.value.period?.kind : undefined;
     if (period?.case === "immediateDuration") {
@@ -273,5 +275,14 @@ export const Requests = {
   /** Finds the latest moment a request changed: its submission, its decision, or its cancellation. */
   updated(request: AccessRequestView): Timestamp | undefined {
     return Timestamps.latest(request.whenSubmitted, request.whenDecided, request.whenCanceled);
+  },
+
+  /** Sorts requests from the one that changed last. */
+  latestFirst(requests: readonly AccessRequestView[]): readonly AccessRequestView[] {
+    return requests.toSorted(
+      (left, right) =>
+        Timestamps.secondsOf(Requests.updated(right)) -
+        Timestamps.secondsOf(Requests.updated(left)),
+    );
   },
 };
