@@ -144,6 +144,11 @@ export const Timestamps = {
     return moment === undefined ? undefined : timestampDate(moment);
   },
 
+  /** Names the moment a record holds by its day and time, or nothing when it is not set. */
+  format(moment: Timestamp | undefined, now: Date): string | undefined {
+    return moment === undefined ? undefined : Moments.format(timestampDate(moment), now);
+  },
+
   /** Counts the seconds from the epoch to a moment, or none when it is not set. */
   secondsOf(moment: Timestamp | undefined): number {
     return Number(moment?.seconds ?? 0n);

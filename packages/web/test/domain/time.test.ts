@@ -85,4 +85,9 @@ describe("Timestamps should", () => {
     expect(Timestamps.secondsOf(timestampFromDate(NOW))).toBe(NOW.getTime() / 1000);
     expect(Timestamps.secondsOf(undefined)).toBe(0);
   });
+
+  it("name the moment a record holds, and nothing while it is not set", () => {
+    expect(Timestamps.format(timestampFromDate(NOW), NOW)).toBe(Moments.format(NOW, NOW));
+    expect(Timestamps.format(undefined, NOW)).toBeUndefined();
+  });
 });

@@ -16,10 +16,10 @@ import type { ReactElement, ReactNode } from "react";
 import styles from "./detail-list.module.css";
 
 /** A detail of something: its name and its value. */
-export interface Detail {
+interface Detail {
   /** The name of the detail. */
   readonly name: string;
-  /** The value of the detail. */
+  /** The value of the detail, or nothing to leave the detail out. */
   readonly value: ReactNode;
 }
 
@@ -29,16 +29,22 @@ interface DetailListProps {
   readonly details: readonly Detail[];
 }
 
-/** Draws the details of one thing as the rows of a table, each name with its value beside it. */
+/**
+ * Draws the details of one thing as the rows of a table, each name with its value beside it.
+ *
+ * A detail with no value is left out.
+ */
 export function DetailList({ details }: DetailListProps): ReactElement {
   return (
     <dl className={styles.details}>
-      {details.map((detail) => (
-        <div key={detail.name} className={styles.detail}>
-          <dt>{detail.name}</dt>
-          <dd>{detail.value}</dd>
-        </div>
-      ))}
+      {details.map(({ name, value }) =>
+        value === undefined ? null : (
+          <div key={name} className={styles.detail}>
+            <dt>{name}</dt>
+            <dd>{value}</dd>
+          </div>
+        ),
+      )}
     </dl>
   );
 }
