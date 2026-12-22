@@ -13,7 +13,7 @@
  */
 
 import { Durations, type DurationUnit, type TypedDuration } from "../../domain/time.js";
-import type { QuickMoment } from "../../ui/date-time/quick-moment.js";
+import type { QuickMoment } from "../../ui/form/date-time/quick-moment.js";
 
 /** A length of access a member picks in one step, as they would type it into the form. */
 export interface QuickLength extends TypedDuration {
