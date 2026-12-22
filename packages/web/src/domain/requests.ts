@@ -124,7 +124,8 @@ export const Requests = {
    *
    * New access is not requested while any request for the resource awaits a
    * decision. A grant is not extended while another extension of it, or a
-   * request for new access to the resource, awaits one.
+   * request for new access to the resource, awaits one. An approved request
+   * stands in the way as well until its access is granted.
    *
    * @param requests the member's requests for the resource
    * @param grant the grant to extend, or nothing for new access
@@ -134,7 +135,10 @@ export const Requests = {
     requests: readonly AccessRequestView[],
     grant?: AccessGrantView,
   ): AccessRequestView | undefined {
-    const pending = requests.filter((request) => request.status === AccessRequestStatus.PENDING);
+    const pending = requests.filter(
+      ({ status }) =>
+        status === AccessRequestStatus.PENDING || status === AccessRequestStatus.APPROVAL_STARTED,
+    );
     if (grant === undefined) {
       return pending[0];
     }
@@ -209,14 +213,15 @@ export const Requests = {
    * Names the time a request asks for.
    *
    * Time from the approval is named by its length, such as `30 days`, and set
-   * time by its start and end.
+   * time by its start and end. An extension is named by the new end, which it
+   * does not get when it fails its checks.
    */
   timeOf(request: AccessRequestView, now: Date): string {
     const kind = request.snapshot?.kind;
     if (kind?.case === "extension") {
       const end = kind.value.proposedEnd;
       return end === undefined
-        ? "Extension"
+        ? "No new end"
         : `Until ${Moments.inSentence(timestampDate(end), now)}`;
     }
     const period = kind?.case === "newRequest" ? kind.value.period?.kind : undefined;

@@ -16,6 +16,7 @@ import { create } from "@bufbuild/protobuf";
 import { timestampDate, timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { describe, expect, it } from "vitest";
 import { PersonIdSchema } from "@access-desk/identity-model/generated/accessdesk/identity/identifiers_pb.js";
+import { AccessRequestViewSchema } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/access_request_pb.js";
 import { AccessGrantIdSchema } from "@access-desk/resources-model/generated/accessdesk/resources/identifiers_pb.js";
 import { AccessRequestStatus } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 import { Requests } from "../../src/domain/requests.js";
@@ -89,6 +90,14 @@ describe("Requests should", () => {
     expect(Requests.blocking([denied, extension])).toBe(extension);
   });
 
+  it("find an approved request in the way until its access is granted", () => {
+    const granting = requestFromApproval(3600, AccessRequestStatus.APPROVAL_STARTED);
+    const approved = requestFromApproval(3600, AccessRequestStatus.APPROVED);
+
+    expect(Requests.blocking([granting])).toBe(granting);
+    expect(Requests.blocking([approved])).toBeUndefined();
+  });
+
   it("find the extension of the same grant, or a request for new access, in the way of an extension", () => {
     const extended = grant("2026-12-11T14:50:00Z", "2026-12-11T16:50:00Z");
     const request = requestFromApproval(3600);
@@ -136,6 +145,15 @@ describe("Requests should", () => {
     expect(Requests.timeOf(extensionUntil("2026-12-11T15:50:00Z"), NOW)).toMatch(/^Until today, /u);
     expect(Requests.levelOf(request)).toBeUndefined();
     expect(Requests.isExtension(request)).toBe(true);
+  });
+
+  it("name no end of an extension request that failed its checks", () => {
+    const failed = create(AccessRequestViewSchema, {
+      status: AccessRequestStatus.SUBMISSION_FAILED,
+      snapshot: { kind: { case: "extension", value: { grant: { uuid: "grant-1" } } } },
+    });
+
+    expect(Requests.timeOf(failed, NOW)).toBe("No new end");
   });
 
   it("say who decided a request and when, and nothing of the managers while it waits", () => {
