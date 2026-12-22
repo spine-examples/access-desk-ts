@@ -26,6 +26,9 @@ export interface CommandKind<Schema extends GenMessage<Message>, Ends extends Ou
   readonly outcomes: Ends;
 }
 
+/** The event or the rejection a command ended with. */
+export type Outcome<Ends extends Outcomes> = MessageShape<Ends[number]>;
+
 /**
  * The stage the sending of a command reached.
  *
@@ -37,6 +40,6 @@ export interface CommandKind<Schema extends GenMessage<Message>, Ends extends Ou
 export type Sending<Ends extends Outcomes> =
   | { readonly status: "idle" }
   | { readonly status: "sending"; readonly late: boolean }
-  | { readonly status: "ended"; readonly outcome: MessageShape<Ends[number]> }
+  | { readonly status: "ended"; readonly outcome: Outcome<Ends> }
   | { readonly status: "failed"; readonly message: string }
   | { readonly status: "uncertain" };

@@ -12,9 +12,8 @@
  * and limitations under the License.
  */
 
-import type { MessageShape } from "@bufbuild/protobuf";
 import type { ReactElement, ReactNode } from "react";
-import type { Outcomes, Sending } from "../../api/commands/command.js";
+import type { Outcome, Outcomes, Sending } from "../../api/commands/command.js";
 import { Notice } from "../../ui/status/notice.js";
 
 /** The props of {@link SendingNotice}. */
@@ -24,7 +23,7 @@ interface SendingNoticeProps<Ends extends Outcomes> {
   /** The notice to show when it is uncertain how the command ended. */
   readonly uncertain: ReactNode;
   /** Shows how the command ended, by the outcome it ended with. */
-  readonly ended: (outcome: MessageShape<Ends[number]>) => ReactElement | null;
+  readonly ended: (outcome: Outcome<Ends>) => ReactElement | null;
 }
 
 /**
