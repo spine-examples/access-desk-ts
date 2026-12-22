@@ -1,0 +1,328 @@
+[
+  {
+    "id": {
+      "uuid": "c0000000-0000-4000-8000-000000000001"
+    },
+    "requester": {
+      "uuid": "a0000000-0000-4000-8000-000000000001"
+    },
+    "resource": {
+      "uuid": "b0000000-0000-4000-8000-000000000002"
+    },
+    "snapshot": {
+      "requester": {
+        "uuid": "a0000000-0000-4000-8000-000000000001"
+      },
+      "justification": "The quarterly churn analysis of the retention team.",
+      "newRequest": {
+        "resource": {
+          "uuid": "b0000000-0000-4000-8000-000000000002"
+        },
+        "accessLevel": {
+          "name": "Analyst",
+          "rank": 2,
+          "description": "Runs queries and builds dashboards."
+        },
+        "period": {
+          "immediateDuration": {
+            "seconds": "1209600"
+          }
+        }
+      }
+    },
+    "status": "PENDING",
+    "whenSubmitted": "2026-12-21T09:00:00Z"
+  },
+  {
+    "id": {
+      "uuid": "c0000000-0000-4000-8000-000000000002"
+    },
+    "requester": {
+      "uuid": "a0000000-0000-4000-8000-000000000001"
+    },
+    "resource": {
+      "uuid": "b0000000-0000-4000-8000-000000000004"
+    },
+    "snapshot": {
+      "requester": {
+        "uuid": "a0000000-0000-4000-8000-000000000001"
+      },
+      "justification": "Joined the billing team.",
+      "newRequest": {
+        "resource": {
+          "uuid": "b0000000-0000-4000-8000-000000000004"
+        },
+        "accessLevel": {
+          "name": "Write",
+          "rank": 2,
+          "description": "Pushes branches and merges pull requests."
+        },
+        "period": {
+          "immediateDuration": {
+            "seconds": "5184000"
+          }
+        }
+      }
+    },
+    "status": "APPROVED",
+    "decidedBy": {
+      "uuid": "a0000000-0000-4000-8000-000000000003"
+    },
+    "whenDecided": "2026-12-02T09:00:00Z",
+    "whenSubmitted": "2026-12-02T06:00:00Z"
+  },
+  {
+    "id": {
+      "uuid": "c0000000-0000-4000-8000-000000000003"
+    },
+    "requester": {
+      "uuid": "a0000000-0000-4000-8000-000000000001"
+    },
+    "resource": {
+      "uuid": "b0000000-0000-4000-8000-000000000005"
+    },
+    "snapshot": {
+      "requester": {
+        "uuid": "a0000000-0000-4000-8000-000000000001"
+      },
+      "justification": "Deploys the release candidates of the billing service.",
+      "newRequest": {
+        "resource": {
+          "uuid": "b0000000-0000-4000-8000-000000000005"
+        },
+        "accessLevel": {
+          "name": "Deployer",
+          "rank": 2,
+          "description": "Deploys and rolls back services."
+        },
+        "period": {
+          "immediateDuration": {
+            "seconds": "604800"
+          }
+        }
+      }
+    },
+    "status": "APPROVED",
+    "decidedBy": {
+      "uuid": "a0000000-0000-4000-8000-000000000002"
+    },
+    "whenDecided": "2026-12-17T09:00:00Z",
+    "whenSubmitted": "2026-12-17T06:00:00Z"
+  },
+  {
+    "id": {
+      "uuid": "c0000000-0000-4000-8000-000000000005"
+    },
+    "requester": {
+      "uuid": "a0000000-0000-4000-8000-000000000001"
+    },
+    "resource": {
+      "uuid": "b0000000-0000-4000-8000-000000000001"
+    },
+    "snapshot": {
+      "requester": {
+        "uuid": "a0000000-0000-4000-8000-000000000001"
+      },
+      "justification": "Checks the migration of the invoices after the release.",
+      "newRequest": {
+        "resource": {
+          "uuid": "b0000000-0000-4000-8000-000000000001"
+        },
+        "accessLevel": {
+          "name": "Read",
+          "rank": 1,
+          "description": "Runs read-only queries."
+        },
+        "period": {
+          "scheduled": {
+            "start": "2026-12-25T11:00:00Z",
+            "end": "2026-12-27T11:00:00Z"
+          }
+        }
+      }
+    },
+    "status": "APPROVED",
+    "decidedBy": {
+      "uuid": "a0000000-0000-4000-8000-000000000002"
+    },
+    "whenDecided": "2026-12-21T09:00:00Z",
+    "whenSubmitted": "2026-12-21T06:00:00Z"
+  },
+  {
+    "id": {
+      "uuid": "c0000000-0000-4000-8000-000000000006"
+    },
+    "requester": {
+      "uuid": "a0000000-0000-4000-8000-000000000001"
+    },
+    "resource": {
+      "uuid": "b0000000-0000-4000-8000-000000000003"
+    },
+    "snapshot": {
+      "requester": {
+        "uuid": "a0000000-0000-4000-8000-000000000001"
+      },
+      "justification": "Looks into the refund a customer disputes.",
+      "newRequest": {
+        "resource": {
+          "uuid": "b0000000-0000-4000-8000-000000000003"
+        },
+        "accessLevel": {
+          "name": "Viewer",
+          "rank": 1,
+          "description": "Looks up payments."
+        },
+        "period": {
+          "immediateDuration": {
+            "seconds": "28800"
+          }
+        }
+      }
+    },
+    "status": "APPROVED",
+    "decidedBy": {
+      "uuid": "a0000000-0000-4000-8000-000000000003"
+    },
+    "whenDecided": "2026-12-12T09:00:00Z",
+    "whenSubmitted": "2026-12-12T06:00:00Z"
+  },
+  {
+    "id": {
+      "uuid": "c0000000-0000-4000-8000-000000000007"
+    },
+    "requester": {
+      "uuid": "a0000000-0000-4000-8000-000000000001"
+    },
+    "resource": {
+      "uuid": "b0000000-0000-4000-8000-000000000001"
+    },
+    "snapshot": {
+      "requester": {
+        "uuid": "a0000000-0000-4000-8000-000000000001"
+      },
+      "justification": "Fixes the addresses of the customers by hand.",
+      "newRequest": {
+        "resource": {
+          "uuid": "b0000000-0000-4000-8000-000000000001"
+        },
+        "accessLevel": {
+          "name": "Write",
+          "rank": 2,
+          "description": "Changes records."
+        },
+        "period": {
+          "immediateDuration": {
+            "seconds": "86400"
+          }
+        }
+      }
+    },
+    "status": "DENIED",
+    "decidedBy": {
+      "uuid": "a0000000-0000-4000-8000-000000000002"
+    },
+    "whenDecided": "2026-12-16T09:00:00Z",
+    "whenSubmitted": "2026-12-16T06:00:00Z"
+  },
+  {
+    "id": {
+      "uuid": "c0000000-0000-4000-8000-000000000008"
+    },
+    "requester": {
+      "uuid": "a0000000-0000-4000-8000-000000000001"
+    },
+    "resource": {
+      "uuid": "b0000000-0000-4000-8000-000000000006"
+    },
+    "snapshot": {
+      "requester": {
+        "uuid": "a0000000-0000-4000-8000-000000000001"
+      },
+      "justification": "Covers the support shifts in December.",
+      "newRequest": {
+        "resource": {
+          "uuid": "b0000000-0000-4000-8000-000000000006"
+        },
+        "accessLevel": {
+          "name": "Agent",
+          "rank": 1,
+          "description": "Answers conversations."
+        },
+        "period": {
+          "immediateDuration": {
+            "seconds": "2592000"
+          }
+        }
+      }
+    },
+    "status": "APPROVED",
+    "decidedBy": {
+      "uuid": "a0000000-0000-4000-8000-000000000002"
+    },
+    "whenDecided": "2026-12-07T09:00:00Z",
+    "whenSubmitted": "2026-12-07T06:00:00Z"
+  },
+  {
+    "id": {
+      "uuid": "c0000000-0000-4000-8000-000000000009"
+    },
+    "requester": {
+      "uuid": "a0000000-0000-4000-8000-000000000001"
+    },
+    "resource": {
+      "uuid": "b0000000-0000-4000-8000-000000000008"
+    },
+    "snapshot": {
+      "requester": {
+        "uuid": "a0000000-0000-4000-8000-000000000001"
+      },
+      "justification": "Builds the mockups of the new invoice page.",
+      "newRequest": {
+        "resource": {
+          "uuid": "b0000000-0000-4000-8000-000000000008"
+        },
+        "accessLevel": {
+          "name": "Viewer",
+          "rank": 1,
+          "description": "Uses the components in mockups."
+        },
+        "period": {
+          "immediateDuration": {
+            "seconds": "2592000"
+          }
+        }
+      }
+    },
+    "status": "CANCELED",
+    "whenSubmitted": "2026-12-21T07:00:00Z",
+    "whenCanceled": "2026-12-21T09:00:00Z"
+  },
+  {
+    "id": {
+      "uuid": "c0000000-0000-4000-8000-000000000004"
+    },
+    "requester": {
+      "uuid": "a0000000-0000-4000-8000-000000000001"
+    },
+    "resource": {
+      "uuid": "b0000000-0000-4000-8000-000000000005"
+    },
+    "snapshot": {
+      "requester": {
+        "uuid": "a0000000-0000-4000-8000-000000000001"
+      },
+      "justification": "The release slipped by a week.",
+      "extension": {
+        "grant": {
+          "uuid": "c0000000-0000-4000-8000-000000000003"
+        },
+        "proposedEnd": "2026-12-31T09:00:00Z",
+        "resource": {
+          "uuid": "b0000000-0000-4000-8000-000000000005"
+        }
+      }
+    },
+    "status": "PENDING",
+    "whenSubmitted": "2026-12-22T04:00:00Z"
+  }
+]
