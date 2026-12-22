@@ -113,6 +113,12 @@ export const Requests = {
     return request.snapshot?.kind.case === "extension";
   },
 
+  /** Finds the ID of the grant an extension request extends, or nothing for a request of new access. */
+  extendedGrant(request: AccessRequestView): string | undefined {
+    const kind = request.snapshot?.kind;
+    return kind?.case === "extension" ? kind.value.grant?.uuid : undefined;
+  },
+
   /**
    * Finds the pending request that keeps a member from sending another one for a resource.
    *
@@ -132,11 +138,12 @@ export const Requests = {
     if (grant === undefined) {
       return pending[0];
     }
-    const extendsGrant = (request: AccessRequestView) => {
-      const kind = request.snapshot?.kind;
-      return kind?.case === "extension" && kind.value.grant?.uuid === grant.id?.uuid;
-    };
-    return pending.find(extendsGrant) ?? pending.find((request) => !Requests.isExtension(request));
+    return (
+      pending.find(
+        (request) =>
+          Requests.isExtension(request) && Requests.extendedGrant(request) === grant.id?.uuid,
+      ) ?? pending.find((request) => !Requests.isExtension(request))
+    );
   },
 
   /**
@@ -256,6 +263,11 @@ export const Requests = {
       return `Requested from ${Moments.inSentence(timestampDate(period.value.start), now)} until ${Moments.inSentence(timestampDate(period.value.end), now)}.`;
     }
     return "Requested.";
+  },
+
+  /** Says what time a request asks for and where it stands, in two sentences. */
+  summary(request: AccessRequestView, now: Date): string {
+    return `${Requests.askedFor(request, now)} ${Requests.meaning(request.status)}`;
   },
 
   /** Finds the latest moment a request changed: its submission, its decision, or its cancellation. */

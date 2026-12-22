@@ -45,6 +45,17 @@ describe("Requests should", () => {
     expect(Requests.proposedEnd(requestFromApproval(3_600))).toBeUndefined();
   });
 
+  it("find the grant an extension extends, and none for new access", () => {
+    expect(Requests.extendedGrant(extensionUntil("2026-12-11T17:40:00Z"))).toBe("grant-1");
+    expect(Requests.extendedGrant(requestFromApproval(3_600))).toBeUndefined();
+  });
+
+  it("say what time a request asks for and where it stands", () => {
+    expect(Requests.summary(requestFromApproval(7_200), NOW)).toBe(
+      "Requested for 2 hours from the approval. Awaits a manager's decision.",
+    );
+  });
+
   it("count a request open while it waits for a check or a decision, and finished after", () => {
     const open = [
       AccessRequestStatus.SUBMISSION_STARTED,

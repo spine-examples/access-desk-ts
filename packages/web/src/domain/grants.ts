@@ -14,7 +14,9 @@
 
 import { timestampDate, type Timestamp } from "@bufbuild/protobuf/wkt";
 import type { AccessGrantView } from "@access-desk/resources-model/generated/accessdesk/resources/access/grant/resource_access_pb.js";
-import { Timestamps } from "./time.js";
+import type { AccessRequestView } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/access_request_pb.js";
+import { Requests } from "./requests.js";
+import { Moments, Timestamps } from "./time.js";
 
 /** The state of a grant of access at a moment. */
 export type GrantState = "active" | "later" | "ended" | "revoked";
@@ -30,12 +32,53 @@ export const Grants = {
     if (grant.revoked) {
       return "revoked";
     }
-    const start = grant.start === undefined ? undefined : timestampDate(grant.start);
-    const end = grant.end === undefined ? undefined : timestampDate(grant.end);
+    const start = Timestamps.toDate(grant.start);
+    const end = Timestamps.toDate(grant.end);
     if (end === undefined || end <= now) {
       return "ended";
     }
     return start !== undefined && start > now ? "later" : "active";
+  },
+
+  /** Checks whether a grant ended or was revoked, so it gives no access any more. */
+  hasEnded(grant: AccessGrantView, now: Date): boolean {
+    const state = Grants.stateOf(grant, now);
+    return state === "ended" || state === "revoked";
+  },
+
+  /**
+   * Says where a grant stands in a sentence: until when it lasts, when it starts, or how it ended.
+   *
+   * The time an extension asks for follows, with where the extension stands.
+   *
+   * @param grant the grant
+   * @param now the current moment
+   * @param waiting the extension request of the grant that waits for a check or a decision
+   * @returns the words, such as `Active until today, 16:50.`
+   */
+  standing(grant: AccessGrantView, now: Date, waiting?: AccessRequestView): string {
+    const start = Timestamps.toDate(grant.start);
+    const end = Timestamps.toDate(grant.end);
+    switch (Grants.stateOf(grant, now)) {
+      case "active": {
+        const held =
+          end === undefined ? "Active." : `Active until ${Moments.inSentence(end, now)}.`;
+        return waiting === undefined ? held : `${held} ${Requests.summary(waiting, now)}`;
+      }
+      case "later":
+        return start === undefined ? "Scheduled." : `Starts ${Moments.inSentence(start, now)}.`;
+      case "revoked":
+        return "A manager revoked it before its end.";
+      case "ended":
+        return end === undefined ? "Ended." : `Ended ${Moments.inSentence(end, now)}.`;
+    }
+  },
+
+  /** Names the period of a grant, or nothing while it has no start or no end. */
+  periodOf(grant: AccessGrantView, now: Date): string | undefined {
+    return grant.start === undefined || grant.end === undefined
+      ? undefined
+      : Moments.period(timestampDate(grant.start), timestampDate(grant.end), now);
   },
 
   /**

@@ -15,8 +15,10 @@
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { describe, expect, it } from "vitest";
 import { Grants } from "../../src/domain/grants.js";
+import { Moments } from "../../src/domain/time.js";
 import { grant } from "./given/grants.js";
 import { NOW } from "./given/now.js";
+import { extensionUntil } from "./given/requests.js";
 
 describe("Grants should", () => {
   it("find the latest change of a grant among its granting, extension, and revocation", () => {
@@ -53,6 +55,56 @@ describe("Grants should", () => {
     expect(Grants.stateOf(grant("2026-12-11T14:50:00Z", "2026-12-11T16:50:00Z", true), NOW)).toBe(
       "revoked",
     );
+  });
+
+  it("count a grant ended after its period or once revoked, and not before", () => {
+    const active = ["2026-12-11T14:50:00Z", "2026-12-11T16:50:00Z"] as const;
+
+    expect(Grants.hasEnded(grant(...active), NOW)).toBe(false);
+    expect(Grants.hasEnded(grant("2026-12-14T09:00:00Z", "2027-01-14T09:00:00Z"), NOW)).toBe(false);
+    expect(Grants.hasEnded(grant("2026-12-03T10:00:00Z", "2026-12-03T14:00:00Z"), NOW)).toBe(true);
+    expect(Grants.hasEnded(grant(...active, true), NOW)).toBe(true);
+  });
+
+  it("say until when a grant lasts, when it starts, or how it ended", () => {
+    const start = new Date("2026-12-11T14:50:00Z");
+    const end = new Date("2026-12-11T16:50:00Z");
+    const [starts, ends] = [start.toISOString(), end.toISOString()];
+
+    expect(Grants.standing(grant(starts, ends), NOW)).toBe(
+      `Active until ${Moments.inSentence(end, NOW)}.`,
+    );
+    expect(Grants.standing(grant(ends, "2026-12-12T09:00:00Z"), NOW)).toBe(
+      `Starts ${Moments.inSentence(end, NOW)}.`,
+    );
+    expect(Grants.standing(grant("2026-12-11T09:00:00Z", starts), NOW)).toBe(
+      `Ended ${Moments.inSentence(start, NOW)}.`,
+    );
+    expect(Grants.standing(grant(starts, ends, true), NOW)).toBe(
+      "A manager revoked it before its end.",
+    );
+  });
+
+  it("say what the extension of active access asks for, and nothing of it once the access ended", () => {
+    const until = new Date("2026-12-11T18:50:00Z");
+    const extension = extensionUntil(until.toISOString());
+    const active = grant("2026-12-11T14:50:00Z", "2026-12-11T16:50:00Z");
+    const ended = grant("2026-12-11T09:00:00Z", "2026-12-11T14:50:00Z");
+
+    expect(Grants.standing(active, NOW, extension)).toBe(
+      `${Grants.standing(active, NOW)} Extension requested until ${Moments.inSentence(until, NOW)}. Awaits a manager's decision.`,
+    );
+    expect(Grants.standing(ended, NOW, extension)).toBe(Grants.standing(ended, NOW));
+  });
+
+  it("name the period of a grant, and nothing while it has no end", () => {
+    const start = new Date("2026-12-11T14:50:00Z");
+    const end = new Date("2026-12-11T16:50:00Z");
+    const held = grant(start.toISOString(), end.toISOString());
+
+    expect(Grants.periodOf(held, NOW)).toBe(Moments.period(start, end, NOW));
+    delete held.end;
+    expect(Grants.periodOf(held, NOW)).toBeUndefined();
   });
 
   it("find the share of a grant's period that has passed", () => {
