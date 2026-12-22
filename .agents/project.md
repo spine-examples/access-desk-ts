@@ -41,7 +41,7 @@ packages/
   resources/   { model, server }
   tenants/     { model, server }      # global / single-tenant
   app/                                # composition root: the servers, the type catalog, organization setup, gateway
-  web/                                # React + Vite browser client: sign-in and reading one's organization
+  web/                                # React + Vite browser client: sign-in and the pages of a member
   testing/                            # what the tests of every package share
 ```
 
@@ -86,12 +86,25 @@ packages/
   start each.
   Every server and script is configured in one `.env` in the repository root.
 - **`web`** — `@access-desk/web`, the React/Vite client: `react-router`
-  pages in `src/pages/`, the session in `src/session/`, and calls to the
-  application in `src/api/`, read through `@spine-event-engine/client-react`.
+  pages in `src/pages/`, the parts several pages share in `src/features/`,
+  such as the session and the records of a signed-in member, the components
+  they are built of in `src/ui/`, the routes and the frame of the pages in
+  `src/app/`, the words of the domain in `src/domain/`, and calls to the
+  application in `src/api/`. Read models are read and kept up to date by
+  `src/api/views/`, and commands are sent and their outcomes followed by
+  `src/api/commands/`, both through `@spine-event-engine/client-react`. The
+  imports go one way: `app`, then `pages`, then `features`, then `api`,
+  `domain`, and `ui`, which do not import each other. A page never imports
+  another page: what two pages show goes to `src/features/`. Components and hooks are plain
+  exported functions, as the `web-client` skill says.
   As it opens, it reads where it calls the application from `/config.json`,
   which its server gives. The development server gives its own address and
   passes the calls on to the gateway. Served as in production, `/config.json`
-  gives `ACCESS_DESK_API_HOST` and `_PORT`.
+  gives `ACCESS_DESK_API_HOST` and `_PORT`. In the `standalone` mode, the page
+  reads no `/config.json` and runs the mock of `src/api/mock/` instead: the
+  sign-in routes, and the Spine services behind an in-page Connect transport.
+  The mock signs in one made-up member, and its records are the JSON files of
+  `src/api/mock/records/`.
 
 **Dependency rule:** a `server` may depend on another context's `model` (wire
 contracts) but **never** on another context's `server` (behavior). The contexts
@@ -123,7 +136,7 @@ the committed `spine-proto-manifest.json`.
   and `vite build`. `testing` has no build.
 - `pnpm run typecheck` — each package's own typecheck.
 - `pnpm run lint` — each package's ESLint, type-aware: `src` and `test` for
-  the context servers and `app`, `src` alone for the other packages.
+  the context servers, `app`, and `web`, `src` alone for the other packages.
 - `pnpm run test` — builds, then a single central `vitest run` from the root,
   with every test in throwaway PostgreSQL databases made on the server of
   `ACCESS_DESK_DATABASE_HOST` and the rest. Needs the database server running.
@@ -141,6 +154,8 @@ the committed `spine-proto-manifest.json`.
   describes. `delete` removes the containers and keeps the databases.
 - `pnpm --dir packages/web run dev` — the web client's development server, over
   HTTPS with the certificate `pnpm --dir packages/web run cert` makes.
+- `pnpm --dir packages/web run dev:standalone` — the web client over HTTP with
+  the mock of the backend in the page, without PostgreSQL or the servers.
 - `pnpm --dir packages/app run session-key` — prints a new key for
   `ACCESS_DESK_SESSION_KEY`.
 - `pnpm run format` / `format:check`.
@@ -161,8 +176,8 @@ the committed `spine-proto-manifest.json`.
   subscriptions through a real gateway. They run the contexts in the test's
   process; only `test/server/application-server.test.ts` runs a coordinator,
   two worker processes, and a delivery server, as in production.
-- **Every test keeps its data in PostgreSQL**, on the server `.env` names, as
-  the application does. The `@access-desk/testing` package (`packages/testing`, TypeScript the tests import
+- **Every BlackBox and `app` test keeps its data in PostgreSQL**, on the server
+  `.env` names, as the application does. The `@access-desk/testing` package (`packages/testing`, TypeScript the tests import
   as it is, with no build) gives every BlackBox, server, and gateway
   separate storage (`@access-desk/testing/storage`) and deletes it afterwards.
   That is a new database for each, and for a multitenant context one
@@ -182,8 +197,12 @@ the committed `spine-proto-manifest.json`.
   next command.
 - **They import the context from compiled `dist/`** (`await import("../dist/src/index.js")`)
   because vitest cannot execute Spine's standard decorators from raw TypeScript source.
+- The `web` tests, in `packages/web/test/`, show the components and pages with
+  React Testing Library in a browser page jsdom stands in for, over the mock of
+  the backend or a server the test scripts. They need no PostgreSQL.
+  `test/given/browser.ts` adds to jsdom what the pages use and it lacks.
 - The **root `vitest.config.ts`** is the only vitest config: it includes all packages'
-  `test/**`, and externalizes `dist` (`server.deps.external`) so the handler registry's
+  `test/**` in two projects, `server` in Node and `web` in jsdom, and externalizes `dist` (`server.deps.external`) so the handler registry's
   classes keep the same identity as the classes the context registers (otherwise the
   registry lookup fails with "missing metadata").
 - **The tests get the type catalog through a hook.** The compiled packages
@@ -219,7 +238,8 @@ business meaning in plain language. They do not describe handlers, routing,
 storage, queries, generated code, or other implementation mechanics. Keep them
 short; see the `protobuf-style` skill. The wording of every text, TSDoc,
 READMEs, references, commit messages, and PR text included, follows the
-`write-docs` skill; TypeScript follows the `typescript-style` skill.
+`write-docs` skill; TypeScript follows the `typescript-style` skill,
+and the web client also the `web-client` skill.
 
 Message-copying rules live in the `spine-handlers` skill and
 `references/spine-ts.md`.

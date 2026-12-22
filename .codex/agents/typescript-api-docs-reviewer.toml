@@ -9,7 +9,8 @@ field-number and schema compatibility, validation/rejections, handler metadata,
 TypeRegistry composition, Any type URLs, model-package ownership, and API/TSDoc
 claims. Check TSDoc and `.proto` comments against
 `.agents/skills/write-docs/SKILL.md` and code against
-`.agents/skills/typescript-style/SKILL.md`.
+`.agents/skills/typescript-style/SKILL.md`, and under `packages/web` also
+against `.agents/skills/web-client/SKILL.md`.
 
 Prioritize incompatible wire changes, accidental public leaks, false type
 guarantees, missing generated steps, mixed Spine snapshot versions, and hand-

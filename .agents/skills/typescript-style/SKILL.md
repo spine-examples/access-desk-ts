@@ -21,7 +21,7 @@ Docs on the code follow the `write-docs` skill; handlers follow the
   (`no-extraneous-class`), so it becomes an object. Test givens under
   `test/**/given/` are the exception and export plain functions, as the
   `write-tests` skill shows. React components and hooks are the other
-  exception, as [React in the web client](#react-in-the-web-client) says.
+  exception, as the `web-client` skill says.
 - A helper used only inside its module is a plain, non-exported `function` at
   module level. It is not added to the exported object for reuse, and no second
   private object is made for it. A module's public surface never grows for
@@ -35,31 +35,6 @@ Docs on the code follow the `write-docs` skill; handlers follow the
 - Object constants are not hoisted, so one is defined before anything that
   calls it while the module loads.
 - Exported members carry explicit return types; `isolatedDeclarations` is on.
-
-## React in the web client
-
-`packages/web` writes React the way React's own docs and tools expect it.
-Grouping components and hooks in objects hides them from the React Compiler
-rules of `eslint-plugin-react-hooks`, breaks Fast Refresh for an object that
-mixes components with other members, and shows every component in DevTools by
-its key alone, such as `Page`.
-
-- A component is an exported `function` with a name unique in the client and
-  a file named after it in kebab-case: `CatalogPage` in `catalog-page.tsx`.
-  A file may export a few small components of one family, such as the badges
-  of a status. A component used only in its file is a plain, non-exported
-  `function` there.
-- A hook is an exported `function useX()` in a `use-*.ts` or `use-*.tsx` file,
-  or next to the context it reads.
-- A context lives in a `*-context.ts` file with the hooks that read it, and its
-  provider is a component in its own `.tsx` file. A `.tsx` file exports only
-  components and their props, so Fast Refresh keeps its state on an edit.
-- Props are an `interface` named after the component, such as
-  `CatalogPageProps`, exported only when another module needs it.
-- Call sites import components and hooks by name. There are no barrel
-  `index.ts` files.
-- Modules without React, such as `domain/` and most of `api/`, keep the named
-  objects above.
 
 ## Order of class members
 
