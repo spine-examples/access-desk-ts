@@ -1,0 +1,108 @@
+/*
+ * Copyright 2026 CodeMatters, Lda.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file
+ * except in compliance with the License. You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+ * either express or implied. See the License for the specific language governing permissions
+ * and limitations under the License.
+ */
+
+/* The colors, shapes, and type every page shares. */
+
+:root {
+  --ad-font: Inter, -apple-system, "Segoe UI", Roboto, system-ui, sans-serif;
+
+  --ad-background: #f7f9fc;
+  --ad-surface: #ffffff;
+  --ad-surface-hover: rgb(74 144 226 / 8%);
+  --ad-surface-selected: #eef4fc;
+  --ad-text: #1a3c6d;
+  --ad-text-muted: #475569;
+  --ad-text-disabled: #cbd5e1;
+  --ad-primary: #2c5282;
+  --ad-primary-hover: #234675;
+  --ad-on-primary: #ffffff;
+  --ad-accent: #4a90e2;
+  --ad-highlight: #fde68a;
+  --ad-indicator: #dce8f8;
+  --ad-outline: #94a3b8;
+  --ad-divider: #e2e8f0;
+
+  --ad-waiting: #b45309;
+  --ad-waiting-surface: #fff7ed;
+  --ad-warning: #854d0e;
+  --ad-warning-surface: #fefce8;
+  --ad-done: #047857;
+  --ad-done-surface: #ecfdf5;
+  --ad-progress: #1d4ed8;
+  --ad-progress-surface: #eff6ff;
+  --ad-danger: #b91c1c;
+  --ad-danger-surface: #fef2f2;
+  --ad-danger-outline: #f5c2c7;
+  --ad-neutral: #475569;
+  --ad-neutral-surface: #f1f5f9;
+
+  --ad-radius-surface: 16px;
+  --ad-radius-card: 12px;
+  --ad-radius-field: 4px;
+  --ad-radius-control: 8px;
+  --ad-focus-outline: 3px solid rgb(74 144 226 / 45%);
+
+  /* The order in which what floats over the page stacks, from the lowest. */
+  --ad-layer-raised: 1;
+  --ad-layer-hint: 10;
+  --ad-layer-popover: 30;
+
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--ad-background);
+  color: var(--ad-text);
+  font-family: var(--ad-font);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+a {
+  color: var(--ad-primary);
+}
+
+a:hover {
+  color: var(--ad-text);
+}
+
+/* The focus of the keyboard shows as an outline, so it stays in sight with forced colors too. */
+:focus-visible {
+  outline: var(--ad-focus-outline);
+  outline-offset: 0;
+}
+
+/*
+ * Text for screen readers alone.
+ *
+ * It stands at the start of the part that holds it, so it never stretches a
+ * part that scrolls, also when it belongs to content that is folded away.
+ */
+.visually-hidden {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
