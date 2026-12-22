@@ -29,13 +29,13 @@ import {
   ResourceCatalogItemSchema,
   type ResourceCatalogItem,
 } from "@access-desk/resources-model/generated/accessdesk/resources/resource/resource_pb.js";
-import catalog from "./answers/resource-catalog-john-doe.json" with { type: "json" };
-import grants from "./answers/access-grants-john-doe.json" with { type: "json" };
-import organization from "./answers/organization-john-doe.json" with { type: "json" };
-import requests from "./answers/access-requests-john-doe.json" with { type: "json" };
+import catalog from "./records/catalog.json" with { type: "json" };
+import grants from "./records/grants-john-doe.json" with { type: "json" };
+import organization from "./records/organization.json" with { type: "json" };
+import requests from "./records/requests-john-doe.json" with { type: "json" };
 
 /** The made-up records the mock of the Access Desk API starts with. */
-export interface MockRecordSet {
+export interface MockRecords {
   /** The organization the records belong to. */
   readonly organization: OrganizationView;
   /** The resources of the organization. */
@@ -46,24 +46,24 @@ export interface MockRecordSet {
   readonly grants: readonly AccessGrantView[];
 }
 
-/** The moment the answers in the `answers` folder are written for. */
+/** The moment the files in the `records` folder are written for. */
 const WRITTEN_FOR = Date.parse("2026-12-22T09:00:00Z");
 
-/** A moment, as the answers write it. */
+/** A moment, as the files write it. */
 const MOMENT = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/u;
 
 /** The made-up records of Acme Corp and of John Doe, a member of it. */
 export const MockRecords = {
   /**
-   * Reads the records from the answers in the `answers` folder.
+   * Reads the records from the files in the `records` folder.
    *
    * The moments of the records are moved on by the time that passed since the
-   * answers were written, so access that ends in two days always does.
+   * files were written, so access that ends in two days always does.
    *
    * @param now The current moment.
    * @returns The organization, its resources, and the requests and grants of John Doe.
    */
-  of(now: Date): MockRecordSet {
+  of(now: Date): MockRecords {
     const passed = now.getTime() - WRITTEN_FOR;
     return {
       organization: fromJson(OrganizationViewSchema, organization),
