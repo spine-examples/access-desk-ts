@@ -25,8 +25,8 @@ export function resourceOf(sensitivity: Sensitivity) {
   });
 }
 
-/** Builds a resource open for requests that offers Read and Write for seven days at most. */
-export function openResource() {
+/** Builds a resource open for requests that offers Read and Write, for seven days at most unless told otherwise. */
+export function openResource(longest = 7 * 86_400) {
   return create(ResourceCatalogItemSchema, {
     id: { uuid: "resource-1" },
     name: "Production database",
@@ -36,7 +36,7 @@ export function openResource() {
         { name: "Read", rank: 1, description: "Runs read-only queries." },
         { name: "Write", rank: 2, description: "Changes records." },
       ],
-      maximumDuration: { seconds: BigInt(7 * 86_400) },
+      maximumDuration: { seconds: BigInt(longest) },
     },
   });
 }

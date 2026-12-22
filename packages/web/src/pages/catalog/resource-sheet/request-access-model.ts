@@ -48,12 +48,16 @@ const MINUTE_MS = 60_000;
 /** The length of half an hour, the step the form rounds its first set start to, in milliseconds. */
 const HALF_HOUR_MS = 30 * MINUTE_MS;
 
+/** The length of access the form opens with, in seconds. */
+const HOUR = 3_600;
+
 /** The form that requests access to a resource. */
 export const RequestAccessModel = {
   /**
    * Describes the form for a resource at a moment.
    *
-   * It opens with the weakest level of the resource and an hour of access.
+   * It opens with the weakest level of the resource and an hour of access, or
+   * the longest the resource allows when that is less.
    * The level is wrong while the member already holds the same or a stronger
    * one for any part of the time asked for, as the server does not start such
    * a request. That and time passing alone may make the level and the set
@@ -72,6 +76,7 @@ export const RequestAccessModel = {
     const levels = Resources.levels(item);
     const longest = Resources.longestSeconds(item);
     const allowed = Resources.longest(item);
+    const length = Math.min(HOUR, longest ?? HOUR);
     const start = nextStep(now, HALF_HOUR_MS);
     return {
       level: {
@@ -85,7 +90,7 @@ export const RequestAccessModel = {
       },
       when: { initial: "approval", validators: [] },
       duration: {
-        initial: { amount: "1", unit: "hours" },
+        initial: Durations.typed(length),
         askedWhen: ({ when }) => when === "approval",
         validators: [
           Validators.minuteAtLeast("Give a minute at least."),
@@ -99,7 +104,7 @@ export const RequestAccessModel = {
         checkedAtOnce: true,
       },
       end: {
-        initial: new Date(start.getTime() + 60 * MINUTE_MS),
+        initial: new Date(start.getTime() + length * 1000),
         askedWhen: ({ when }) => when === "scheduled",
         validators: [
           (moment, values) => (moment > values.start ? undefined : "Pick an end after the start."),

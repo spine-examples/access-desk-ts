@@ -41,6 +41,12 @@ describe("Durations should", () => {
     expect(Durations.toSeconds(15, "minutes")).toBe(900);
   });
 
+  it("write a duration as it is typed, in the largest unit it fills whole", () => {
+    expect(Durations.typed(2 * 86_400)).toEqual({ amount: "2", unit: "days" });
+    expect(Durations.typed(3_600)).toEqual({ amount: "1", unit: "hours" });
+    expect(Durations.typed(90 * 60 + 20)).toEqual({ amount: "90", unit: "minutes" });
+  });
+
   it("count the seconds of a typed duration, and none of less than a minute or of no number", () => {
     expect(Durations.secondsOf({ amount: "2", unit: "hours" })).toBe(7_200);
     expect(Durations.secondsOf({ amount: "1", unit: "minutes" })).toBe(60);

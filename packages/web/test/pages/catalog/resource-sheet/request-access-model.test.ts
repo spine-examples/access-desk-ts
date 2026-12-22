@@ -26,6 +26,13 @@ describe("RequestAccessModel should", () => {
     expect(errorsOf(OPENED)).toEqual({ justification: "Give a justification." });
   });
 
+  it("open with the longest the resource allows when that is less than an hour", () => {
+    const model = RequestAccessModel.of(openResource(30 * 60), NOW, []);
+
+    expect(model.duration.initial).toEqual({ amount: "30", unit: "minutes" });
+    expect(model.end.initial).toEqual(new Date("2026-12-11T16:30:00Z"));
+  });
+
   it("let a set start begin at the next whole minute, and first offer the next half hour", () => {
     expect(RequestAccessModel.earliestStart(NOW)).toEqual(new Date("2026-12-11T15:41:00Z"));
     expect(RequestAccessModel.earliestStart(new Date("2026-12-11T16:00:00Z"))).toEqual(

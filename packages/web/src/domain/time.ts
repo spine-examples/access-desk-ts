@@ -54,6 +54,13 @@ export const Durations = {
     return Number.isFinite(seconds) && seconds >= SHORTEST ? seconds : undefined;
   },
 
+  /** Writes a duration the way a person types it: in the largest unit it fills whole, down to whole minutes. */
+  typed(seconds: number): TypedDuration {
+    const unit =
+      seconds % SECONDS.days === 0 ? "days" : seconds % SECONDS.hours === 0 ? "hours" : "minutes";
+    return { amount: String(Math.floor(seconds / SECONDS[unit])), unit };
+  },
+
   /**
    * Names a duration in its two largest whole units, such as `8 hours` or
    * `1 day 6 hours`.

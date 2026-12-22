@@ -12,7 +12,7 @@
  * and limitations under the License.
  */
 
-import { Durations, type DurationUnit, type TypedDuration } from "../../domain/time.js";
+import { Durations, type TypedDuration } from "../../domain/time.js";
 import type { QuickMoment } from "../../ui/form/date-time/quick-moment.js";
 
 /** A length of access a member picks in one step, as they would type it into the form. */
@@ -101,14 +101,10 @@ export const QuickChoices = {
 
 /** Builds a length in the largest unit it fills whole, down to whole minutes. */
 function lengthOf(seconds: number): QuickLength {
-  const unit: DurationUnit =
-    seconds % 86_400 === 0 ? "days" : seconds % 3_600 === 0 ? "hours" : "minutes";
-  const amount = Math.floor(seconds / Durations.toSeconds(1, unit));
   return {
+    ...Durations.typed(seconds),
     label: Durations.label(seconds),
-    seconds: Durations.toSeconds(amount, unit),
-    amount: String(amount),
-    unit,
+    seconds: Math.floor(seconds / 60) * 60,
   };
 }
 
