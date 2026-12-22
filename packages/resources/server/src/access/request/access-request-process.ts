@@ -506,11 +506,7 @@ export class AccessRequestProcessManager extends ProcessManager<
     this.update((draft) => {
       draft.status = AccessRequestStatus.SUBMISSION_FAILED;
     });
-    const resource = snapshot.kind.value?.resource;
-    if (resource === undefined) {
-      throw new Error("The submitted request names no resource.");
-    }
-    const failure = { id: this.id, resource, requester: snapshot.requester };
+    const failure = { id: this.id, snapshot, whenSubmitted: this.state.whenSubmitted };
     return snapshot.kind.case === "extension"
       ? create(AccessExtensionRequestSubmissionFailedSchema, failure)
       : create(AccessRequestSubmissionFailedSchema, failure);
@@ -636,6 +632,8 @@ export class AccessRequestProcessManager extends ProcessManager<
    * 2. A pending extension request conflicts with a first-time request for the
    *    resource its grant gives access to, and with another extension of the
    *    same grant.
+   *
+   * An approved request conflicts as well until its access is granted.
    */
   private async hasPendingRequest(
     requester: PersonId,
@@ -650,7 +648,10 @@ export class AccessRequestProcessManager extends ProcessManager<
       if (equals(AccessRequestIdSchema, request.id, thisRequest)) {
         return false;
       }
-      if (request.status !== AccessRequestStatus.PENDING) {
+      if (
+        request.status !== AccessRequestStatus.PENDING &&
+        request.status !== AccessRequestStatus.APPROVAL_STARTED
+      ) {
         return false;
       }
       const snapshot = request.snapshot;

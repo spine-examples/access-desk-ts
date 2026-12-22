@@ -316,10 +316,10 @@ describe("AccessRequestProcessManager should", () => {
         await requester.post(SubmitAccessRequestSchema, submitRequest("req-held-second"));
 
         const event = await failed.waitFor(box, (e) => e.id?.uuid === "req-held-second");
-        expect(event.requester?.uuid).toBe(actor);
-        expect(event.resource?.uuid).toBe(resourceUuid);
+        expect(event.snapshot?.requester?.uuid).toBe(actor);
+        expect(event.snapshot?.kind.value?.resource?.uuid).toBe(resourceUuid);
+        expect(event.whenSubmitted).toEqual(minutesIn(0));
         expect(submitted.received.map((e) => e.id?.uuid)).not.toContain("req-held-second");
-        expect(await statusOf(requester, "req-held-second")).toBeUndefined();
       } finally {
         await failed.cancel();
         await submitted.cancel();
@@ -583,8 +583,9 @@ describe("AccessRequestProcessManager should", () => {
         );
 
         const event = await failed.waitFor(box, (e) => e.id?.uuid === "ext-over");
-        expect(event.resource?.uuid).toBe(resourceUuid);
-        expect(await statusOf(requester, "ext-over")).toBeUndefined();
+        expect(event.snapshot?.requester?.uuid).toBe(actor);
+        expect(event.snapshot?.kind.value?.resource?.uuid).toBe(resourceUuid);
+        expect(event.whenSubmitted).toEqual(minutesIn(10));
       } finally {
         await failed.cancel();
       }

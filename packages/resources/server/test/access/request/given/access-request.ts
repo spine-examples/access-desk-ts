@@ -13,6 +13,7 @@
  */
 
 import { create, type MessageShape } from "@bufbuild/protobuf";
+import { state } from "@spine-event-engine/client-node";
 import { type BlackBox, type BlackBoxScope } from "@spine-event-engine/testing";
 import {
   ApproveAccessRequestSchema,
@@ -25,6 +26,7 @@ import {
   AccessRequestViewSchema,
   type AccessRequestView,
 } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/access_request_pb.js";
+import { AccessRequestIdSchema } from "@access-desk/resources-model/generated/accessdesk/resources/identifiers_pb.js";
 import { AccessRequestStatus } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 
 import { actor, organizationId, readAll } from "../../../given/resources-context.js";
@@ -187,4 +189,18 @@ export async function statusOf(
 ): Promise<AccessRequestStatus | undefined> {
   const rows = await readRequests(reader);
   return rows.find((row) => row.id?.uuid === id)?.status;
+}
+
+/** Records each state of one request the reader sees, from now on. */
+export async function recordStates(reader: BlackBoxScope, id: string) {
+  const states: AccessRequestView[] = [];
+  const subscription = await reader.createSubscription([
+    state(AccessRequestViewSchema)
+      .byId(create(AccessRequestIdSchema, { uuid: id }))
+      .observe((view) => {
+        states.push(view);
+      }),
+  ]);
+  await subscription.activate();
+  return states;
 }

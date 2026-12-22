@@ -35,11 +35,11 @@ message AccessRequestSubmissionFailed {
     // The request whose submission failed.
     accessdesk.resources.AccessRequestId id = 1 [(required) = true];
 
-    // The resource the request was for.
-    accessdesk.resources.ResourceId resource = 2 [(required) = true];
+    // The request details.
+    accessdesk.resources.AccessRequestSnapshot snapshot = 2 [(required) = true];
 
-    // The person who submitted the request.
-    accessdesk.identity.PersonId requester = 3 [(required) = true];
+    // The time the requester submitted the request.
+    google.protobuf.Timestamp when_submitted = 3 [(required) = true];
 }
 
 // The submission of an access extension request started.
@@ -58,11 +58,11 @@ message AccessExtensionRequestSubmissionFailed {
     // The extension request whose submission failed.
     accessdesk.resources.AccessRequestId id = 1 [(required) = true];
 
-    // The resource the request was for.
-    accessdesk.resources.ResourceId resource = 2 [(required) = true];
+    // The request details.
+    accessdesk.resources.AccessRequestSnapshot snapshot = 2 [(required) = true];
 
-    // The person who submitted the request.
-    accessdesk.identity.PersonId requester = 3 [(required) = true];
+    // The time the requester submitted the extension request.
+    google.protobuf.Timestamp when_submitted = 3 [(required) = true];
 }
 
 // An access request was accepted for a manager decision.
