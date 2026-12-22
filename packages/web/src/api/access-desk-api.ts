@@ -17,9 +17,6 @@ import { Config } from "./config.js";
 
 /** The Access Desk API, as the page reaches it. */
 export interface AccessDeskApi {
-  /** Whether the API is a mock that runs in the page itself. */
-  readonly mocked: boolean;
-
   /**
    * Sends a request to a route of the API that signs people in.
    *
@@ -61,8 +58,7 @@ export const AccessDeskApi = {
     }
     const { apiUrl } = await Config.load();
     opened = {
-      mocked: false,
-      fetch: (path, init) => fetch(new URL(path, apiUrl), init),
+      fetch: (path, init) => fetch(new URL(path, apiUrl), { ...init, credentials: "omit" }),
       client: (tenant, session) =>
         Client.forGrpcWeb(apiUrl, {
           tenant,

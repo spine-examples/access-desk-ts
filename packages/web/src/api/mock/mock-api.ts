@@ -45,7 +45,6 @@ export const MockApi = {
     const server = new MockServer(MockRecords.of(new Date()), subscriptions, pace);
     const transport = MockServices.transport(server, subscriptions, pace);
     return {
-      mocked: true,
       fetch: MockSignIn.of(pace),
       client: (tenant) => Client.usingTransport({ transport }, { tenant }),
       close: () => {

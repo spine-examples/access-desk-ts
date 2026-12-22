@@ -30,7 +30,7 @@ describe("AccessDeskApi should", () => {
     expect(() => AccessDeskApi.current).toThrow("before opening it");
   });
 
-  it("send requests to the address the page's server gives", async () => {
+  it("send requests to the address the page's server gives, with no cookies", async () => {
     const asked = serve({
       "/config.json": Response.json({ apiUrl: "https://api.acme.example/" }),
       "https://api.acme.example/auth/options": Response.json({}),
@@ -40,7 +40,9 @@ describe("AccessDeskApi should", () => {
     const answer = await AccessDeskApi.current.fetch("/auth/options", { method: "POST" });
 
     expect(answer.status).toBe(200);
-    expect(asked).toEqual(["/config.json", "https://api.acme.example/auth/options"]);
-    expect(AccessDeskApi.current.mocked).toBe(false);
+    expect(asked).toEqual([
+      { address: "/config.json" },
+      { address: "https://api.acme.example/auth/options", credentials: "omit" },
+    ]);
   });
 });

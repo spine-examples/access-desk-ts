@@ -33,7 +33,6 @@ export function talkTo(api: AccessDeskApi) {
 export function answerRoutes(answers: Answers) {
   const asked: { readonly path: string; readonly token: string | null }[] = [];
   talkTo({
-    mocked: false,
     fetch: async (path, init) => {
       asked.push({ path, token: new Headers(init.headers).get("authorization") });
       const answer = answers[path];

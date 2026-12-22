@@ -14,11 +14,11 @@
 
 import { afterEach, vi } from "vitest";
 
-/** Answers the requests of the page to the addresses given, and lists the addresses it asks. */
+/** Answers the requests of the page to the addresses given, and lists what it asks and with which credentials. */
 export function serve(answers: Readonly<Record<string, Response>>) {
-  const asked: string[] = [];
-  vi.stubGlobal("fetch", (address: string | URL) => {
-    asked.push(String(address));
+  const asked: { readonly address: string; readonly credentials?: RequestCredentials }[] = [];
+  vi.stubGlobal("fetch", (address: string | URL, { credentials }: RequestInit) => {
+    asked.push({ address: String(address), ...(credentials && { credentials }) });
     const answer = answers[String(address)];
     return answer === undefined
       ? Promise.reject(new TypeError("The network is down."))
