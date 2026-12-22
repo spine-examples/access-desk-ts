@@ -15,7 +15,7 @@
 import type { ReactElement } from "react";
 import type { AccessRequestView } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/access_request_pb.js";
 import { Button, ButtonLink } from "../../ui/button/button.js";
-import { Paths } from "../records/paths.js";
+import { Paths } from "../member/paths.js";
 import type { SubmissionCourse } from "./use-submission.js";
 
 /** The props of the actions at the foot of a panel that submits a request for access. */

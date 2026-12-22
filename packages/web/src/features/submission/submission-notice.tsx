@@ -18,7 +18,7 @@ import type { AccessRequestView } from "@access-desk/resources-model/generated/a
 import { AccessRequestStatus } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 import { Requests } from "../../domain/requests.js";
 import { Notice } from "../../ui/status/notice.js";
-import { Paths } from "../records/paths.js";
+import { Paths } from "../member/paths.js";
 
 /** The props of the notice of a request that failed its checks. */
 interface FailedSubmissionProps {
