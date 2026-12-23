@@ -108,3 +108,8 @@ export function insert(characters: string) {
   const input = document.activeElement as HTMLInputElement;
   fireEvent.input(input, { data: characters, target: { value: `${input.value}${characters}` } });
 }
+
+/** Empties a part of the typed time, as deleting its digits does. */
+export function empty(input: HTMLInputElement) {
+  fireEvent.input(input, { target: { value: "" } });
+}

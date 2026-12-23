@@ -14,7 +14,7 @@
 
 import { act, fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { heldMoment, insert, part, press, showTime, type } from "./given/date-time.js";
+import { NOW, empty, heldMoment, insert, part, press, showTime, type } from "./given/date-time.js";
 
 describe("TimeField should", () => {
   it("take the hours and then the minutes, digit by digit", () => {
@@ -64,6 +64,24 @@ describe("TimeField should", () => {
 
     expect(heldMoment()).toEqual(new Date(2026, 11, 22, 18, 45));
   });
+
+  it.each(["Enter", "Escape"])(
+    "show the time it holds again once %s closes the list over an emptied part",
+    (key) => {
+      showTime();
+      act(() => {
+        part("hours").focus();
+      });
+      empty(part("hours"));
+      expect(part("hours").value).toBe("");
+
+      press(key);
+
+      expect(screen.queryByRole("listbox")).toBeNull();
+      expect(part("hours").value).toBe("13");
+      expect(heldMoment()).toEqual(NOW);
+    },
+  );
 
   it("change a part by the arrow keys, around the end of its values", () => {
     showTime(new Date(2026, 11, 22, 23, 59));

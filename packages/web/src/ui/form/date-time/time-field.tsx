@@ -60,6 +60,10 @@ interface TimeFieldProps {
  * change the part, and the left and right ones move between the parts. Under
  * the field stands a list of the times of the day, every quarter of an hour,
  * scrolled to the time the field holds.
+ *
+ * An emptied part leaves the moment of the field as it was. The part shows its
+ * digits again once the list closes, on Enter or Escape, or once the focus
+ * leaves the field.
  */
 export function TimeField({
   label,
@@ -137,6 +141,7 @@ export function TimeField({
       hoursInput.current?.focus();
     } else if ((event.key === "Escape" || event.key === "Enter") && listed) {
       event.preventDefault();
+      setEntry(undefined);
       setListed(false);
     }
   };
