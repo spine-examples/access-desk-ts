@@ -12,6 +12,7 @@
  * and limitations under the License.
  */
 
+import { Code } from "@connectrpc/connect";
 import { afterEach, describe, expect, it } from "vitest";
 import { AccessRequestCanceledSchema } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/events_pb.js";
 import { RequestAlreadyDecidedSchema } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/rejections_pb.js";
@@ -21,6 +22,7 @@ import {
   canceling,
   cancelingAtMock,
   neverSubscribed,
+  refusedByGateway,
   waitUntilEnded,
 } from "./given/use-command.js";
 
@@ -102,6 +104,21 @@ describe("useCommand should", () => {
       message: "Nothing was sent. Try again.",
     });
   });
+
+  it.each([Code.Unauthenticated, Code.PermissionDenied])(
+    "tell that nothing was sent once the gateway refused the person with code %i",
+    async (code) => {
+      const { page, server } = canceling();
+      await settle(page.cancel);
+
+      await settle(() => server.postings[0]?.answer.reject(refusedByGateway(code)));
+
+      expect(page.result.current.sending).toEqual({
+        status: "failed",
+        message: "Nothing was sent. Try again.",
+      });
+    },
+  );
 
   it("leave it uncertain how a command ended once the connection fails", async () => {
     const { page, server } = canceling();

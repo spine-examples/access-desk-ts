@@ -14,6 +14,7 @@
 
 import type { Message, MessageShape } from "@bufbuild/protobuf";
 import type { GenMessage } from "@bufbuild/protobuf/codegenv2";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { useSpineClient } from "@spine-event-engine/client-react";
 import {
   event,
@@ -38,7 +39,7 @@ const ACTIVATION_MS = 5_000;
 /** The time after which the page says the outcome is late. */
 const FIRST_OUTCOME_MS = 10_000;
 
-/** The message about a command that was not sent because its outcomes could not be awaited. */
+/** The message about a command that did not reach the server. */
 const NOTHING_SENT = "Nothing was sent. Try again.";
 
 /** The message about a command the server did not accept. */
@@ -52,7 +53,8 @@ const SERVER_ERROR = "Something went wrong on the server. Try again.";
  * 2. The first outcome ends the sending. After ten seconds without one the
  *    sending is marked late, and it goes on waiting.
  * 3. A subscription that could not start in time sent nothing, and a command
- *    the server does not accept changes nothing, so the sending fails.
+ *    the gateway or the server does not accept changes nothing, so the sending
+ *    fails.
  *
  * A failed connection, or a gap in the outcomes after a reconnect, leaves it
  * uncertain how the command ended. The page then asks the person to check
@@ -126,7 +128,7 @@ export function useCommand<Schema extends GenMessage<Message>, Ends extends Outc
         },
         (error: unknown) => {
           end(
-            error instanceof SubscriptionActivationTimeoutError
+            didNotReachServer(error)
               ? { status: "failed", message: NOTHING_SENT }
               : { status: "uncertain" },
           );
@@ -135,6 +137,20 @@ export function useCommand<Schema extends GenMessage<Message>, Ends extends Outc
   };
 
   return { sending, send };
+}
+
+/**
+ * Checks whether an error shows that a command did not reach the server.
+ *
+ * It did not when the subscription to its outcomes did not start in time, or
+ * when the gateway refused the person.
+ */
+function didNotReachServer(error: unknown): boolean {
+  return (
+    error instanceof SubscriptionActivationTimeoutError ||
+    (error instanceof ConnectError &&
+      (error.code === Code.Unauthenticated || error.code === Code.PermissionDenied))
+  );
 }
 
 /** Watches the subscription for a gap, after which the outcome may never come. */

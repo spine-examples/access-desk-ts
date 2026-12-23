@@ -12,6 +12,7 @@
  * and limitations under the License.
  */
 
+import { ConnectError, type Code } from "@connectrpc/connect";
 import {
   SubscriptionActivationTimeoutError,
   type ClientRequest,
@@ -51,6 +52,11 @@ export function cancelingAtMock() {
 /** Builds the error of a subscription that did not start in time. */
 export function neverSubscribed() {
   return new SubscriptionActivationTimeoutError();
+}
+
+/** Builds the error of a gateway that refuses the person. */
+export function refusedByGateway(code: Code) {
+  return new ConnectError("The gateway refused the request.", code);
 }
 
 /** Waits until the sending of a command ends with its outcome. */
