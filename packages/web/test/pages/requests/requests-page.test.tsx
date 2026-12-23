@@ -13,11 +13,16 @@
  */
 
 import { screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { RESOURCE, extensionOf, grantOf, openHolding } from "../../app/given/records.js";
 import { followIn, openAtMock, rowsShown, stopMocks } from "../../app/given/workspace.js";
+import { narrowScreen } from "../../ui/table/given/records-table.js";
 
 describe("RequestsPage should", () => {
-  afterEach(stopMocks);
+  afterEach(() => {
+    vi.restoreAllMocks();
+    stopMocks();
+  });
 
   it("list the open requests, and the finished ones on their own page", async () => {
     await openAtMock("/requests");
@@ -27,6 +32,16 @@ describe("RequestsPage should", () => {
 
     expect(await screen.findByRole("heading", { level: 1, name: "Request history" })).toBeDefined();
     expect(rowsShown()).toHaveLength(7);
+  });
+
+  it("list an extension on a phone by its new end alone while its grant is unknown", async () => {
+    narrowScreen();
+    await openHolding("/requests", {
+      resources: [RESOURCE],
+      requests: [extensionOf(grantOf("Read", -1, 1), 2)],
+    });
+
+    expect(screen.getByText(/^Until /u)).toBeDefined();
   });
 
   it("lead to the finished requests a search finds instead", async () => {

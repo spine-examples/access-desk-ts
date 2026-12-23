@@ -187,15 +187,19 @@ interface RequestPhoneLineProps {
   readonly request: AccessRequestView;
 }
 
-/** Draws the level and the time a request asks for, as a phone shows them under its name. */
+/**
+ * Draws the level and the time a request asks for, as a phone shows them under its name.
+ *
+ * The level of an extension is unknown until the grants are read, so the line
+ * holds the time alone until then.
+ */
 function RequestPhoneLine({ request }: RequestPhoneLineProps): ReactElement {
   const grants = useMyGrants();
   const now = useNow();
+  const level = RecordNames.levelOf(request, grants);
   const time = Requests.timeOf(request, now);
   return (
-    <>
-      {RecordNames.levelOf(request, grants)}, {time.charAt(0).toLowerCase() + time.slice(1)}
-    </>
+    <>{level === undefined ? time : `${level}, ${time.charAt(0).toLowerCase()}${time.slice(1)}`}</>
   );
 }
 
