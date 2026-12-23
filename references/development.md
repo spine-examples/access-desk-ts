@@ -87,11 +87,14 @@ convergence:
    authorization, and subscriptions;
 7. `pnpm run verify`: build, typecheck, lint, and every test.
 
-Every test keeps its data in PostgreSQL, on the server `ACCESS_DESK_DATABASE_*`
-names, so the server must be running, as `pnpm run postgres:start` runs it. CI
-runs `pnpm run check` and then `pnpm run test` against PostgreSQL 18.6. The web
-client has no tests yet, so a change to it is checked by its build, typecheck,
-and lint, and by hand in a browser.
+Every test of the servers keeps its data in PostgreSQL, on the server
+`ACCESS_DESK_DATABASE_*` names, so the server must be running, as
+`pnpm run postgres:start` runs it. CI runs `pnpm run check` and then
+`pnpm run test` against PostgreSQL 18.6.
+
+The tests of the web client need no PostgreSQL, and
+`pnpm exec vitest run --project web` runs them alone. They draw no page, so a
+change to the layout or the styles is also checked by hand in a browser.
 
 Do not use arbitrary sleeps for domain-time tests. Use a test time provider
 installed through Spine's `Time` and bounded eventual assertions only for

@@ -19,8 +19,6 @@ package accessdesk.resources.resource;
 import "accessdesk/resources/identifiers.proto";
 import "spine/options.proto";
 
-option (type_url_prefix) = "type.accessdesk";
-
 // A resource that already exists.
 message ResourceAlreadyExists {
 

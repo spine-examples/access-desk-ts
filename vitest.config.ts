@@ -15,7 +15,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseEnv } from "node:util";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 /**
  * The PostgreSQL server the tests create their databases on: the settings
@@ -41,7 +41,30 @@ const APPLICATION_PROTO = fileURLToPath(
 
 export default defineConfig({
   test: {
-    include: ["packages/*/test/**/*.test.ts", "packages/*/*/test/**/*.test.ts"],
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "server",
+          include: ["packages/*/test/**/*.test.ts", "packages/*/*/test/**/*.test.ts"],
+          exclude: [...configDefaults.exclude, "packages/web/**"],
+          // Each BlackBox test starts its own in-process server; running whole
+          // test files in parallel starves delivery and makes multi-hop flows
+          // flaky. Run files sequentially so each gets the CPU it needs.
+          fileParallelism: false,
+        },
+      },
+      // The tests of the web client show its components in a browser page jsdom stands in for.
+      {
+        extends: true,
+        test: {
+          name: "web",
+          include: ["packages/web/test/**/*.test.{ts,tsx}"],
+          environment: "jsdom",
+          setupFiles: ["packages/web/test/given/browser.ts"],
+        },
+      },
+    ],
     // The tests keep their data in throwaway databases made on the server of
     // ACCESS_DESK_DATABASE_HOST.
     env: settings,
@@ -51,10 +74,6 @@ export default defineConfig({
     // default.
     testTimeout: 30_000,
     hookTimeout: 30_000,
-    // Each BlackBox test starts its own in-process server; running whole test
-    // files in parallel starves delivery and makes multi-hop flows flaky. Run
-    // files sequentially so each gets the CPU it needs.
-    fileParallelism: false,
     server: {
       deps: {
         external: [/[/\\]dist[/\\]/],

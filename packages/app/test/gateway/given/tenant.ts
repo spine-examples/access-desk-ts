@@ -21,7 +21,7 @@ import {
   TenantDatabaseMissingSchema,
 } from "@access-desk/tenants-model/generated/accessdesk/tenants/rejections_pb.js";
 
-import { browserClient, organizationId, post, type Acting, type Running } from "./gateway.js";
+import { organizationId, post, postAndWatch, type Acting, type Running } from "./gateway.js";
 
 /** Registers the tenant of an organization through the gateway, in a request that names no organization. */
 export function registerTenant(running: Running, as: Acting, organization: string) {
@@ -42,42 +42,18 @@ function namingNoOrganization(as: Acting): Acting {
  * Registers the tenant of an organization through the gateway, and waits until
  * the registration ends.
  *
- * Answers with the name of the event or rejection the registration ended
- * with, `refused` when the gateway refused the command, or `undefined` when
- * nothing came within fifteen seconds.
+ * Answers as {@link postAndWatch} does.
  */
-export async function registerTenantAndWatch(
+export function registerTenantAndWatch(
   running: Running,
   as: Acting,
   organization: string,
 ): Promise<string | undefined> {
-  const client = browserClient(running, namingNoOrganization(as));
-  try {
-    const posted = await client
-      .onBehalfOf(as.person)
-      .postAndSubscribe(
-        RegisterTenantSchema,
-        create(RegisterTenantSchema, { id: { organization: organizationId(organization) } }),
-        {
-          events: [TenantRegisteredSchema],
-          rejections: [TenantAlreadyRegisteredSchema, TenantDatabaseMissingSchema],
-          firstUpdateTimeoutMs: 15_000,
-          onFirstUpdateTimeout: (subscription) => subscription.cancel(),
-        },
-      );
-    if (posted.kind !== "accepted") {
-      return "refused";
-    }
-    for await (const delivery of posted.subscription.updates) {
-      if (delivery.kind === "update" && delivery.update.update.case === "eventUpdates") {
-        const [first] = delivery.update.update.value.event;
-        if (first?.message !== undefined) {
-          return first.message.typeUrl.split(".").pop();
-        }
-      }
-    }
-    return undefined;
-  } finally {
-    await client.close();
-  }
+  return postAndWatch(
+    running,
+    namingNoOrganization(as),
+    RegisterTenantSchema,
+    create(RegisterTenantSchema, { id: { organization: organizationId(organization) } }),
+    [TenantRegisteredSchema, TenantAlreadyRegisteredSchema, TenantDatabaseMissingSchema],
+  );
 }

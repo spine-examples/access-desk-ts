@@ -12,7 +12,6 @@
  * and limitations under the License.
  */
 
-import { TypeUrls } from "@spine-event-engine/core";
 import { describe, expect, it } from "vitest";
 import {
   OrganizationSchema,
@@ -61,13 +60,13 @@ describe("The shards of Access Desk should", () => {
   });
 
   it("put a receiver in the same shard in every process", () => {
-    const organization = TypeUrls.derive(OrganizationSchema);
-    const view = TypeUrls.derive(OrganizationViewSchema);
+    const organization = OrganizationSchema.typeName;
+    const view = OrganizationViewSchema.typeName;
 
-    expect(STRATEGY.shardFor(receiverId("acme"), organization).index).toBe(4);
-    expect(STRATEGY.shardFor(receiverId("globex"), organization).index).toBe(5);
-    expect(STRATEGY.shardFor(receiverId("umbrella"), organization).index).toBe(2);
-    expect(STRATEGY.shardFor(receiverId("acme"), view).index).toBe(7);
-    expect(STRATEGY.shardFor(receiverId("globex"), view).index).toBe(8);
+    expect(STRATEGY.shardFor(receiverId("acme"), organization).index).toBe(2);
+    expect(STRATEGY.shardFor(receiverId("globex"), organization).index).toBe(3);
+    expect(STRATEGY.shardFor(receiverId("umbrella"), organization).index).toBe(4);
+    expect(STRATEGY.shardFor(receiverId("acme"), view).index).toBe(9);
+    expect(STRATEGY.shardFor(receiverId("globex"), view).index).toBe(6);
   });
 });

@@ -179,9 +179,11 @@ they see only where it concerns them:
 
 So a query or a subscription must say whose data it wants, with exactly one
 condition on one column, or ask for the decision queue by its identifier,
-which is the manager's. The gateway refuses anything else. An organization
-administrator can also read the organization's audit trail and its import,
-and watch the preparation of the import fail or be rejected.
+which is the manager's. A subscription may also ask for the outcome of a
+command the member sent: the event it causes, or the rejection. The gateway
+refuses anything else. An organization administrator can also read the
+organization's audit trail and its import, and watch the preparation of the
+import fail or be rejected.
 
 What a browser watches belongs to the session it was opened under. When the
 session ends, because the person signs out, the gateway stops everything opened

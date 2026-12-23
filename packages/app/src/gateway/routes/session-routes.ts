@@ -48,7 +48,9 @@ export function sessionRoutes(
      *
      * Answers `200` with:
      *
-     * - `person: { id, email, name }`, the signed-in person;
+     * - `person: { id, email, name, picture }`, the signed-in person.
+     *   `picture` is the address of the picture of the account they signed
+     *   in with, or `null`;
      * - `accounts: [{ provider, subject }]`, the accounts they sign in with;
      * - `organization: { id, name, role }`, the organization the session
      *   works in, or `null`. `role` is `member` or `administrator`;
@@ -76,6 +78,7 @@ export function sessionRoutes(
             id: session.person.id.uuid,
             email: session.person.email.value,
             name: session.person.name,
+            picture: session.picture ?? null,
           },
           accounts,
           organization:

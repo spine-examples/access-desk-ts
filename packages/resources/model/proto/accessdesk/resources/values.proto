@@ -24,8 +24,6 @@ import "accessdesk/identity/values.proto";
 import "spine/net/email_address.proto";
 import "spine/options.proto";
 
-option (type_url_prefix) = "type.accessdesk";
-
 // A person's membership in an organization.
 message OrganizationMember {
 
@@ -94,13 +92,13 @@ enum Sensitivity {
     // The unset sensitivity.
     S_UNSPECIFIED = 0;
 
-    // Internal information, the least sensitive class.
+    // Information for everyone in the organization, the least sensitive class.
     INTERNAL = 1;
 
-    // Restricted information.
+    // Information for the people whose work needs it.
     RESTRICTED = 2;
 
-    // Confidential information, the most sensitive class.
+    // Information for a few named people, the most sensitive class.
     CONFIDENTIAL = 3;
 }
 
@@ -181,7 +179,10 @@ message AccessExtension {
     AccessGrantId grant = 1 [(required) = true];
 
     // The end the grant would have once the extension is approved.
-    google.protobuf.Timestamp proposed_end = 2 [(required) = true];
+    //
+    // It is set once the submission of the request succeeds.
+    //
+    google.protobuf.Timestamp proposed_end = 2;
 
     // The resource the grant gives access to.
     ResourceId resource = 3 [(required) = true];

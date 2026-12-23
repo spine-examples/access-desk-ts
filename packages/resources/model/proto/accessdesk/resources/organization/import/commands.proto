@@ -22,8 +22,6 @@ import "accessdesk/identity/identifiers.proto";
 import "spine/net/email_address.proto";
 import "spine/options.proto";
 
-option (type_url_prefix) = "type.accessdesk";
-
 // Prepares the import of an organization from an outside system.
 //
 // Preparing the import again before it is confirmed replaces what was prepared.

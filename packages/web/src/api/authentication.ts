@@ -12,7 +12,7 @@
  * and limitations under the License.
  */
 
-import { Config } from "../config.js";
+import { AccessDeskApi } from "./access-desk-api.js";
 
 /** A signed-in person. */
 export interface Person {
@@ -22,6 +22,8 @@ export interface Person {
   readonly email: string;
   /** The person's display name. */
   readonly name: string;
+  /** The address of the picture of the account the person signed in with, or `null`. */
+  readonly picture: string | null;
 }
 
 /** The organization a session works in. */
@@ -50,43 +52,77 @@ export interface Provider {
   readonly label: string;
 }
 
+/**
+ * The answer of the Access Desk API to a request.
+ *
+ * `answered` carries what the API sent back. `refused` means the API turned
+ * the request down, as it does for a token of no session. `failed` means no
+ * answer came, or the API failed to give one, so the request may work later.
+ */
+export type Answer<Value> =
+  | { readonly kind: "answered"; readonly value: Value }
+  | { readonly kind: "refused" }
+  | { readonly kind: "failed" };
+
 /** Where the secret of a sign-in waits for the identity provider's answer. */
 const VERIFIER = "access-desk.verifier";
 
 /** Which identity provider the sign-in went to. */
 const PROVIDER = "access-desk.provider";
 
-/**
- * Sends a JSON POST request to the Access Desk API.
- */
-async function ask<Answer>(
+/** The statuses the Access Desk API refuses a request with: no session, or no right to it. */
+const REFUSALS: ReadonlySet<number> = new Set([401, 403]);
+
+/** The session token and the abort signal of a request to the Access Desk API. */
+interface AskOptions {
+  /** The token of the session the request is made in. */
+  readonly token?: string;
+  /** The signal that stops the request. */
+  readonly signal?: AbortSignal;
+}
+
+/** Sends a JSON POST request to the Access Desk API, and reads its answer. */
+async function ask<Value>(
   path: string,
   body: object,
-  token?: string,
-): Promise<Answer | undefined> {
+  { token, signal }: AskOptions = {},
+): Promise<Answer<Value>> {
   try {
-    const response = await fetch(new URL(path, Config.apiUrl), {
+    const response = await AccessDeskApi.current.fetch(path, {
       method: "POST",
       headers: {
         "content-type": "application/json",
         ...(token === undefined ? {} : { authorization: `Bearer ${token}` }),
       },
       body: JSON.stringify(body),
+      ...(signal === undefined ? {} : { signal }),
     });
-    return response.ok ? ((await response.json()) as Answer) : undefined;
+    if (REFUSALS.has(response.status)) {
+      return { kind: "refused" };
+    }
+    return response.ok
+      ? { kind: "answered", value: (await response.json()) as Value }
+      : { kind: "failed" };
   } catch {
-    return undefined;
+    return { kind: "failed" };
   }
 }
 
 /** Authenticates people and manages their sessions through the Access Desk API. */
 export const Authentication = {
   /**
-   * Lists the identity providers people may sign in through,
-   * or `undefined` when the Access Desk API does not answer.
+   * Lists the identity providers people may sign in through.
+   *
+   * @param signal The signal that stops the request.
+   * @returns The providers, or `undefined` when the Access Desk API does not answer.
    */
-  async providers(): Promise<readonly Provider[] | undefined> {
-    return (await ask<{ external: Provider[] }>("/auth/options", {}))?.external;
+  async providers(signal?: AbortSignal): Promise<readonly Provider[] | undefined> {
+    const answer = await ask<{ external: Provider[] }>(
+      "/auth/options",
+      {},
+      signal === undefined ? {} : { signal },
+    );
+    return answer.kind === "answered" ? answer.value.external : undefined;
   },
 
   /**
@@ -96,7 +132,8 @@ export const Authentication = {
    * The browser keeps a secret the provider's answer is finished with, so
    * only this browser can finish the sign-in.
    *
-   * @returns `false` when the Access Desk API refused to start.
+   * @returns `false` when the sign-in did not start, as the Access Desk API
+   *   refused it or did not answer.
    */
   async signIn(provider: string): Promise<boolean> {
     const base64url = (bytes: Uint8Array) =>
@@ -110,49 +147,61 @@ export const Authentication = {
       provider,
       codeChallenge: base64url(new Uint8Array(digest)),
     });
-    if (started === undefined) {
+    if (started.kind !== "answered") {
       return false;
     }
     sessionStorage.setItem(VERIFIER, verifier);
     sessionStorage.setItem(PROVIDER, provider);
-    window.location.assign(started.authorizationUrl);
+    window.location.assign(started.value.authorizationUrl);
     return true;
   },
 
   /**
    * Finishes a sign-in the identity provider sent the browser back from.
    *
-   * @returns The new session's token, `undefined` when the Access Desk API refused
-   *   it, or `null` when the browser comes back from no sign-in.
+   * @returns The answer with the new session's token, or `undefined` when the
+   *   browser comes back from no sign-in. The answer is `refused` also when the
+   *   provider did not confirm the person, as when they canceled the sign-in.
    */
-  async finishSignIn(): Promise<string | undefined | null> {
+  async finishSignIn(): Promise<Answer<string> | undefined> {
     const answer = new URLSearchParams(window.location.search);
     const code = answer.get("code");
     const state = answer.get("state");
     const codeVerifier = sessionStorage.getItem(VERIFIER);
     const provider = sessionStorage.getItem(PROVIDER);
-    if (code === null || state === null || codeVerifier === null || provider === null) {
-      return null;
+    const answered = code !== null || answer.has("error");
+    if (!answered || codeVerifier === null || provider === null) {
+      return undefined;
     }
     sessionStorage.removeItem(VERIFIER);
     sessionStorage.removeItem(PROVIDER);
     window.history.replaceState(null, "", window.location.pathname);
+    if (code === null || state === null) {
+      return { kind: "refused" };
+    }
     const issued = await ask<{ token: string }>("/auth/external/complete", {
       provider,
       state,
       code,
       codeVerifier,
     });
-    return issued?.token;
+    return issued.kind === "answered" ? { kind: "answered", value: issued.value.token } : issued;
   },
 
-  /** Reads who a session's token stands for, or `undefined` when it stands for nobody. */
-  session(token: string): Promise<SessionInfo | undefined> {
-    return ask<SessionInfo>("/auth/session", {}, token);
+  /**
+   * Reads who a session's token stands for.
+   *
+   * @param token The token of the session.
+   * @returns The answer with the person and their organization. It is
+   *   `refused` for a token of no session, and `failed` when the Access Desk
+   *   API does not answer.
+   */
+  session(token: string): Promise<Answer<SessionInfo>> {
+    return ask<SessionInfo>("/auth/session", {}, { token });
   },
 
   /** Ends a session. */
   async signOut(token: string): Promise<void> {
-    await ask("/auth/sign-out", {}, token);
+    await ask("/auth/sign-out", {}, { token });
   },
 };

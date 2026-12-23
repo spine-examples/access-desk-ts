@@ -41,7 +41,7 @@ import {
 import { organizationId, readAll, sourceAnswering } from "../../../given/resources-context.js";
 
 /** The one type of resource the tests import: a group, restricted, for a day. */
-export const GROUP = create(ImportedOrganization_ResourceTypeSchema, {
+const GROUP = create(ImportedOrganization_ResourceTypeSchema, {
   name: { value: "group" },
   category: "Google group",
   policy: {

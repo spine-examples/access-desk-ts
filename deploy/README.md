@@ -61,6 +61,19 @@ only the paths `gateway` serves, and refuses the rest. The paths are listed in
 methods, and in [`envoy/gateway-endpoints.json`](envoy/gateway-endpoints.json),
 the gateway's own endpoints. A new endpoint of `gateway` goes into the second.
 
+It speaks HTTP/2 with the browser, and HTTP/1.1 with `gateway`:
+
+- **With the browser.** An open subscription holds a connection over HTTP/1.1,
+  and a browser opens at most six of them to one address, for all its tabs
+  together. Once they are taken, every other call waits, with no error. Over
+  HTTP/2, all the calls and subscriptions share one connection. A client
+  without HTTP/2 goes on with HTTP/1.1.
+- **With `gateway`.** The framework's browser server listens over HTTP/1.1
+  only.
+
+The service that stands in front of the API in production has to do the same,
+and to let a subscription stay open while nothing changes.
+
 [`envoy/render.mjs`](envoy/render.mjs) renders the configuration when the image
 is built, from `.env` and from `compose.yaml`, which gives the address of
 `gateway`, the paths of the certificate, and the port of the administration

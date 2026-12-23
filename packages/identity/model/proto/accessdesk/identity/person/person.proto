@@ -20,8 +20,6 @@ import "accessdesk/identity/identifiers.proto";
 import "spine/net/email_address.proto";
 import "spine/options.proto";
 
-option (type_url_prefix) = "type.accessdesk";
-
 // A person who signs in to Access Desk, through any of the accounts they hold
 // with identity providers.
 message Person {

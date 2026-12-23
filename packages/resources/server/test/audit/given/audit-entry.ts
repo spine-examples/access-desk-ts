@@ -14,7 +14,7 @@
 
 import { create, type Message, type MessageShape } from "@bufbuild/protobuf";
 import type { GenMessage } from "@bufbuild/protobuf/codegenv2";
-import { AnyPacker, SignalEnvelopes, TypeUrls } from "@spine-event-engine/core";
+import { AnyPacker, SignalEnvelopes } from "@spine-event-engine/core";
 import { Time } from "@spine-event-engine/core/time";
 import {
   CommandIdSchema,
@@ -125,7 +125,7 @@ export async function awaitEntries(
 export function registrationCommand(uuid: string): MessageId {
   return create(MessageIdSchema, {
     id: AnyPacker.pack(CommandIdSchema, create(CommandIdSchema, { uuid })),
-    typeUrl: TypeUrls.derive(RegisterResourceSchema),
+    typeName: RegisterResourceSchema.typeName,
   });
 }
 

@@ -20,8 +20,6 @@ import "accessdesk/identity/identifiers.proto";
 import "spine/net/email_address.proto";
 import "spine/options.proto";
 
-option (type_url_prefix) = "type.accessdesk";
-
 // Registers a person under their email address.
 message RegisterPerson {
 

@@ -45,7 +45,7 @@ export interface ResourceDraft {
 }
 
 /** Drafts a restricted, read-only payroll resource, the baseline in every spec. */
-export function resourceDraft(overrides: Partial<ResourceDraft> = {}): ResourceDraft {
+function resourceDraft(overrides: Partial<ResourceDraft> = {}): ResourceDraft {
   return {
     name: "payroll",
     description: "Payroll production",

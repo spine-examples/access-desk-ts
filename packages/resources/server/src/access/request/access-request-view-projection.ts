@@ -20,12 +20,14 @@ import {
 } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 import type { AccessRequestId } from "@access-desk/resources-model/generated/accessdesk/resources/identifiers_pb.js";
 import type {
+  AccessExtensionRequestSubmissionFailed,
   AccessExtensionRequestSubmitted,
   AccessRequestApprovalFailed,
   AccessRequestApprovalStarted,
   AccessRequestApproved,
   AccessRequestCanceled,
   AccessRequestDenied,
+  AccessRequestSubmissionFailed,
   AccessRequestSubmitted,
 } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/events_pb.js";
 
@@ -40,22 +42,31 @@ export class AccessRequestViewProjection extends Projection<
   /** Creates the view of a newly submitted first-time request, as pending. */
   @Subscribe
   onAccessRequestSubmitted(event: AccessRequestSubmitted): void {
-    this.seedPending(event.snapshot);
+    this.open(AccessRequestStatus.PENDING, event);
   }
 
   /** Creates the view of a newly submitted extension request, as pending. */
   @Subscribe
   onAccessExtensionRequestSubmitted(event: AccessExtensionRequestSubmitted): void {
-    this.seedPending(event.snapshot);
+    this.open(AccessRequestStatus.PENDING, event);
   }
 
-  /** Sets who approved the request and when, while its access is being granted. */
+  /** Creates the view of a first-time request that failed its checks. */
+  @Subscribe
+  onAccessRequestSubmissionFailed(event: AccessRequestSubmissionFailed): void {
+    this.open(AccessRequestStatus.SUBMISSION_FAILED, event);
+  }
+
+  /** Creates the view of an extension request that failed its checks. */
+  @Subscribe
+  onAccessExtensionRequestSubmissionFailed(event: AccessExtensionRequestSubmissionFailed): void {
+    this.open(AccessRequestStatus.SUBMISSION_FAILED, event);
+  }
+
+  /** Marks the access of the request as being granted, and sets who approved it and when. */
   @Subscribe
   onAccessRequestApprovalStarted(event: AccessRequestApprovalStarted): void {
-    this.update((draft) => {
-      draft.decidedBy = event.decidedBy;
-      draft.whenDecided = event.whenDecided;
-    });
+    this.settle(AccessRequestStatus.APPROVAL_STARTED, event.snapshot, event);
   }
 
   /** Marks the request as approved. */
@@ -80,9 +91,12 @@ export class AccessRequestViewProjection extends Projection<
   @Subscribe
   onAccessRequestCanceled(event: AccessRequestCanceled): void {
     this.settle(AccessRequestStatus.CANCELED, event.snapshot);
+    this.update((draft) => {
+      draft.whenCanceled = event.whenCanceled;
+    });
   }
 
-  private seedPending(snapshot: AccessRequestSnapshot | undefined): void {
+  private open(status: AccessRequestStatus, { snapshot, whenSubmitted }: Submission): void {
     if (snapshot === undefined) {
       return;
     }
@@ -90,7 +104,8 @@ export class AccessRequestViewProjection extends Projection<
       draft.requester = snapshot.requester;
       draft.resource = snapshot.kind.value?.resource;
       draft.snapshot = snapshot;
-      draft.status = AccessRequestStatus.PENDING;
+      draft.status = status;
+      draft.whenSubmitted = whenSubmitted;
     });
   }
 
@@ -111,6 +126,9 @@ export class AccessRequestViewProjection extends Projection<
     });
   }
 }
+
+/** The details of a request, and the time its requester submitted it. */
+type Submission = Pick<AccessRequestSubmitted, "snapshot" | "whenSubmitted">;
 
 /** Who approved or denied a request, and when. */
 type Decision = Pick<AccessRequestDenied, "decidedBy" | "whenDecided">;

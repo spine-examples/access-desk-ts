@@ -22,8 +22,6 @@ import "accessdesk/resources/values.proto";
 import "accessdesk/identity/identifiers.proto";
 import "spine/options.proto";
 
-option (type_url_prefix) = "type.accessdesk";
-
 // The access one person holds, or is about to hold, to one resource.
 //
 // It is made of grants. An approved first-time request creates a grant, and
@@ -82,8 +80,14 @@ message AccessGrantView {
     // The exclusive end of the access.
     google.protobuf.Timestamp end = 6 [(required) = true];
 
+    // The time the access was granted.
+    google.protobuf.Timestamp when_granted = 10;
+
     // Whether a manager revoked the grant before its end.
     bool revoked = 7;
+
+    // The time a manager revoked the grant.
+    google.protobuf.Timestamp when_revoked = 11;
 
     // The approved request that authorized the access.
     accessdesk.resources.AccessRequestId request = 8 [(required) = true];
@@ -91,4 +95,7 @@ message AccessGrantView {
     // The approved extension requests that moved the end of the access, in the
     // order they took effect.
     repeated accessdesk.resources.AccessRequestId extension = 9;
+
+    // The time the latest extension moved the end of the access.
+    google.protobuf.Timestamp when_extended = 12;
 }

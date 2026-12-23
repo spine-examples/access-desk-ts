@@ -24,12 +24,14 @@
 # The page keeps its session in the browser tab, so a script it did not bring
 # must not run, nor send anything anywhere. The page:
 #
-# 1. runs only its own scripts and styles, and shows only its own images;
-# 2. calls only its own address and the application, at ACCESS_DESK_API_HOST
+# 1. runs only its own scripts and styles;
+# 2. shows only its own images and the picture of the account the person
+#    signed in with, from lh3.googleusercontent.com;
+# 3. calls only its own address and the application, at ACCESS_DESK_API_HOST
 #    and _PORT;
-# 3. embeds no plugins, and is embedded in no other page;
-# 4. sends forms only to its own address.
-add_header Content-Security-Policy "default-src 'self'; connect-src 'self' https://${ACCESS_DESK_API_HOST}:${ACCESS_DESK_API_PORT}; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'" always;
+# 4. embeds no plugins, and is embedded in no other page;
+# 5. sends forms only to its own address.
+add_header Content-Security-Policy "default-src 'self'; img-src 'self' https://lh3.googleusercontent.com; connect-src 'self' https://${ACCESS_DESK_API_HOST}:${ACCESS_DESK_API_PORT}; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'" always;
 
 # The browser takes a file for the type the answer names, never for one it
 # guesses.

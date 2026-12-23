@@ -22,8 +22,6 @@ import "accessdesk/resources/values.proto";
 import "accessdesk/identity/identifiers.proto";
 import "spine/options.proto";
 
-option (type_url_prefix) = "type.accessdesk";
-
 // An access request awaiting approval, denial, or cancellation.
 message AccessRequest {
     option (entity).kind = PROCESS_MANAGER;
@@ -35,11 +33,14 @@ message AccessRequest {
     // The request details.
     accessdesk.resources.AccessRequestSnapshot snapshot = 2 [(required) = true];
 
+    // The time the requester submitted the request.
+    google.protobuf.Timestamp when_submitted = 3 [(required) = true];
+
     // The resource managers who may decide this request.
-    repeated accessdesk.identity.PersonId manager = 3 [(required) = true];
+    repeated accessdesk.identity.PersonId manager = 4 [(required) = true];
 
     // The request status.
-    accessdesk.resources.AccessRequestStatus status = 4 [(required) = true];
+    accessdesk.resources.AccessRequestStatus status = 5 [(required) = true];
 }
 
 // An access request and its current status.
@@ -61,11 +62,17 @@ message AccessRequestView {
     // The request status.
     accessdesk.resources.AccessRequestStatus status = 5 [(required) = true];
 
+    // The time the request was submitted.
+    google.protobuf.Timestamp when_submitted = 8;
+
     // The manager who approved or denied the request.
     accessdesk.identity.PersonId decided_by = 6;
 
     // When the request was approved or denied.
     google.protobuf.Timestamp when_decided = 7;
+
+    // The time the requester canceled the request.
+    google.protobuf.Timestamp when_canceled = 9;
 }
 
 // The pending access requests assigned to a manager.

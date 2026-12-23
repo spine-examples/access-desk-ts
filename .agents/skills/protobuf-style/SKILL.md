@@ -19,15 +19,12 @@ Conventions for every `.proto` in
    file in a sub-folder: `package accessdesk.resources.organization.import;`
 4. blank line, then imports — one per line (`google/...` first, then `spine/...`
    and cross-file `accessdesk/...`).
-5. blank line, then `option (type_url_prefix) = "type.accessdesk";`
-6. blank line, then the messages.
+5. blank line, then the messages.
 
 - **4-space** indentation, including nested messages, enums, and `oneof` blocks.
 - One blank line right after a message's opening `{`, before the first field or
   field comment. A message-level `option` (e.g. `(entity).kind`) goes immediately
   after `{` with **no** blank line before it.
-- `option (type_url_prefix)` needs `import "spine/options.proto";`, so it appears
-  only in files that declare messages.
 
 ## Copyright header — `/* */` block
 
@@ -49,11 +46,6 @@ Use a `/* */` block, word for word:
  */
 ```
 
-## `type_url_prefix`
-
-Use the shared prefix `type.accessdesk` in every file that declares messages.
-Do not append a bounded-context, package, or other type suffix.
-
 ## Documentation comments
 
 Use `//` line comments (never `/* */`). Document every message and every field.
@@ -71,6 +63,18 @@ message CreateOrganization {
     // The ID of the organization to create.
     OrganizationId id = 1;
 }
+```
+
+A comment of several paragraphs has an empty `//` line between them and one more
+after the last, right before what it documents:
+
+```proto
+// The end the grant would have once the extension is approved.
+//
+// It is set once the submission of the request succeeds. A request whose
+// submission failed has no proposed end.
+//
+google.protobuf.Timestamp proposed_end = 2;
 ```
 
 ## File naming
@@ -128,7 +132,7 @@ message CreateOrganization {
   `ImportedOrganization.ResourceType.Policy`. A part stays nested even when
   other messages hold it, as an import's state holds
   `ImportedOrganization.ResourceType.Policy` by its full name. Generated TS names it
-  `Parent_Child` with schema `Parent_ChildSchema`; its type URL becomes
+  `Parent_Child` with schema `Parent_ChildSchema`; its type name becomes
   `pkg.Parent.Child`. Another message may still use a nested value by its full
   name. An enum that the state of a process and its events both use is
   top-level in `values.proto`, as `ImportItemStatus` is.

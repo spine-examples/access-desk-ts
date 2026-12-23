@@ -22,8 +22,6 @@ import "accessdesk/resources/values.proto";
 import "accessdesk/identity/identifiers.proto";
 import "spine/options.proto";
 
-option (type_url_prefix) = "type.accessdesk";
-
 // The submission of an access request started.
 message AccessRequestSubmissionStarted {
 
@@ -37,11 +35,11 @@ message AccessRequestSubmissionFailed {
     // The request whose submission failed.
     accessdesk.resources.AccessRequestId id = 1 [(required) = true];
 
-    // The resource the request was for.
-    accessdesk.resources.ResourceId resource = 2 [(required) = true];
+    // The request details.
+    accessdesk.resources.AccessRequestSnapshot snapshot = 2 [(required) = true];
 
-    // The person who submitted the request.
-    accessdesk.identity.PersonId requester = 3 [(required) = true];
+    // The time the requester submitted the request.
+    google.protobuf.Timestamp when_submitted = 3 [(required) = true];
 }
 
 // The submission of an access extension request started.
@@ -60,11 +58,11 @@ message AccessExtensionRequestSubmissionFailed {
     // The extension request whose submission failed.
     accessdesk.resources.AccessRequestId id = 1 [(required) = true];
 
-    // The resource the request was for.
-    accessdesk.resources.ResourceId resource = 2 [(required) = true];
+    // The request details.
+    accessdesk.resources.AccessRequestSnapshot snapshot = 2 [(required) = true];
 
-    // The person who submitted the request.
-    accessdesk.identity.PersonId requester = 3 [(required) = true];
+    // The time the requester submitted the extension request.
+    google.protobuf.Timestamp when_submitted = 3 [(required) = true];
 }
 
 // An access request was accepted for a manager decision.
@@ -76,8 +74,11 @@ message AccessRequestSubmitted {
     // The request details.
     accessdesk.resources.AccessRequestSnapshot snapshot = 2 [(required) = true];
 
+    // The time the requester submitted the request.
+    google.protobuf.Timestamp when_submitted = 3 [(required) = true];
+
     // The resource managers who may decide the request.
-    repeated accessdesk.identity.PersonId manager = 3 [(required) = true];
+    repeated accessdesk.identity.PersonId manager = 4 [(required) = true];
 }
 
 // An access-extension request was accepted for a manager decision.
@@ -89,8 +90,11 @@ message AccessExtensionRequestSubmitted {
     // The request details.
     accessdesk.resources.AccessRequestSnapshot snapshot = 2 [(required) = true];
 
+    // The time the requester submitted the extension request.
+    google.protobuf.Timestamp when_submitted = 3 [(required) = true];
+
     // The resource managers who may decide the request.
-    repeated accessdesk.identity.PersonId manager = 3 [(required) = true];
+    repeated accessdesk.identity.PersonId manager = 4 [(required) = true];
 }
 
 // The approval of an access request started.
@@ -169,6 +173,9 @@ message AccessRequestCanceled {
     // The request details.
     accessdesk.resources.AccessRequestSnapshot snapshot = 2 [(required) = true];
 
+    // The time the requester canceled the request.
+    google.protobuf.Timestamp when_canceled = 3 [(required) = true];
+
     // The managers responsible for the request.
-    repeated accessdesk.identity.PersonId manager = 3 [(required) = true];
+    repeated accessdesk.identity.PersonId manager = 4 [(required) = true];
 }

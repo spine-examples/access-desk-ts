@@ -12,6 +12,12 @@
       "runtimeExecutable": "node",
       "runtimeArgs": ["--env-file-if-exists=.env", "packages/app/dist/linked/gateway.js"],
       "port": 8080
+    },
+    {
+      "name": "access-desk-web-standalone",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--dir", "packages/web", "run", "dev:standalone"],
+      "port": 5173
     }
   ]
 }

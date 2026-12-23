@@ -19,8 +19,6 @@ package accessdesk.resources;
 import "accessdesk/identity/identifiers.proto";
 import "spine/options.proto";
 
-option (type_url_prefix) = "type.accessdesk";
-
 // Identifies a resource within exactly one organization.
 message ResourceId {
 

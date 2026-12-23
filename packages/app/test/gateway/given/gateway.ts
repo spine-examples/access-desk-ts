@@ -15,8 +15,8 @@
 import { generateKeyPairSync } from "node:crypto";
 import { create, type Message, type MessageShape } from "@bufbuild/protobuf";
 import type { GenMessage } from "@bufbuild/protobuf/codegenv2";
-import { Client } from "@spine-event-engine/client-web";
-import { AnyPacker, TypeUrls } from "@spine-event-engine/core";
+import { Client, event } from "@spine-event-engine/client-web";
+import { AnyPacker } from "@spine-event-engine/core";
 import { EmailAddressSchema, UserIdSchema } from "@spine-event-engine/proto";
 import {
   QueryIdSchema,
@@ -39,6 +39,7 @@ import {
   give,
   givenServer,
   organizationView,
+  stateOf,
   tenant as tenantOf,
   type Hosted,
 } from "../../server/given/hosted.js";
@@ -50,12 +51,12 @@ type ProvidersModule = typeof import("../../../dist/src/gateway/providers.js");
 type External = NonNullable<Parameters<AppModule["Gateway"]["start"]>[0]["external"]>;
 
 /** The address of the page that calls the gateway. */
-export const ORIGIN = "http://app.test";
+const ORIGIN = "http://app.test";
 /** The page an outside identity provider sends people back to. */
 export const CALLBACK = "https://app.test/signed-in";
 
 /** The key the gateways of the tests sign sessions with. */
-export const SESSION_KEY = await sessionKey();
+const SESSION_KEY = await sessionKey();
 
 /** The email address of the application administrator of the tests. */
 export const APPLICATION_ADMINISTRATOR = "ada@access-desk.example";
@@ -138,9 +139,9 @@ function fakeProviders(providers: ProvidersModule): External {
 }
 
 /**
- * Creates an identity provider that confirms `<subject>:<email>:<name>` codes,
- * for the tests. A code without an email address stands for an account the provider
- * has verified no address for. The name may be left out.
+ * Creates an identity provider that confirms `<subject>:<email>:<name>:<picture>`
+ * codes, for the tests. A code without an email address stands for an account the
+ * provider has verified no address for. The name and the picture may be left out.
  */
 function fakeProvider(
   kind: IdentityProvider,
@@ -158,11 +159,18 @@ function fakeProvider(
       provider: {
         issuer,
         exchangeAuthorizationCode({ code }) {
-          const [subject = "", email = "", name = ""] = code.split(":");
+          const [subject = "", email = "", name = "", ...address] = code.split(":");
+          const picture = address.join(":");
           return Promise.resolve(
             subject === "" || email === ""
               ? undefined
-              : identities.of(issuer, subject, email, name === "" ? undefined : name),
+              : identities.of(
+                  issuer,
+                  subject,
+                  email,
+                  name === "" ? undefined : name,
+                  picture === "" ? undefined : picture,
+                ),
           );
         },
       },
@@ -207,7 +215,7 @@ async function givenOrganization(
     throw new Error(`${administrator} was not added to ${name}.`);
   }
   const joined = await eventually(
-    () => hosted.identity.stand().read(PersonViewSchema, person),
+    () => stateOf(hosted.identity.stand(), PersonViewSchema, person),
     (view) => view?.organization?.value === name,
   );
   if (joined?.organization?.value !== name) {
@@ -370,6 +378,44 @@ export async function post<Schema extends GenMessage<Message>>(
   }
 }
 
+/**
+ * Sends a command through the gateway as a page does, watching how it ends.
+ *
+ * Answers with the name of the event or rejection the command ended with, or
+ * `undefined` when nothing came within fifteen seconds. An answer that starts
+ * with `refused` says that the gateway refused the subscription or the command.
+ */
+export async function postAndWatch<Schema extends GenMessage<Message>>(
+  running: Running,
+  as: Acting,
+  schema: Schema,
+  command: MessageShape<Schema>,
+  outcomes: readonly [GenMessage<Message>, ...GenMessage<Message>[]],
+): Promise<string | undefined> {
+  const client = browserClient(running, as);
+  const received: string[] = [];
+  try {
+    const watched = event(...outcomes).observe((outcome) => {
+      received.push(outcome.$typeName.split(".").pop() ?? "");
+    });
+    const posted = await client
+      .onBehalfOf(as.person)
+      .postAndSubscribe(schema, command, [watched], { activationTimeoutMs: 5_000 });
+    if (posted.kind !== "accepted") {
+      return "refused";
+    }
+    const [first] = await eventually(
+      () => Promise.resolve(received),
+      (names) => names.length > 0,
+    );
+    return first;
+  } catch (error) {
+    return error instanceof Error ? `refused: ${error.message}` : "refused";
+  } finally {
+    await client.close();
+  }
+}
+
 /** The request for read models the browser client takes. */
 export type Asking = Parameters<
   ReturnType<ReturnType<typeof Client.forGrpcWeb>["onBehalfOf"]>["send"]
@@ -383,7 +429,7 @@ export function everything(
   return create(QuerySchema, {
     id: create(QueryIdSchema, { value: `all-${crypto.randomUUID()}` }),
     target: create(TargetSchema, {
-      type: TypeUrls.derive(schema),
+      type: schema.typeName,
       criterion: { case: "includeAll", value: true },
     }),
     context: new SignalMetadata().actorContext({

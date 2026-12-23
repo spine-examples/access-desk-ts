@@ -27,10 +27,8 @@ import {
   type NewAccessRequest,
   type ResourcePolicy,
 } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
-import {
-  AccessRequestSchema,
-  AccessRequestViewSchema,
-} from "@access-desk/resources-model/generated/accessdesk/resources/access/request/access_request_pb.js";
+import { AccessRequestSchema } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/access_request_pb.js";
+import { AccessRequestViewQuery } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/access_request_query.js";
 import {
   CheckRequestedAccessSchema,
   CheckRequestedExtensionSchema,
@@ -48,7 +46,8 @@ import type {
   RequestedExtensionChecked,
 } from "@access-desk/resources-model/generated/accessdesk/resources/access/grant/events_pb.js";
 import type { AccessGrantNotActive as GrantNotActive } from "@access-desk/resources-model/generated/accessdesk/resources/access/grant/rejections_pb.js";
-import { ResourceCatalogItemSchema } from "@access-desk/resources-model/generated/accessdesk/resources/resource/resource_pb.js";
+import type { ResourceCatalogItem } from "@access-desk/resources-model/generated/accessdesk/resources/resource/resource_pb.js";
+import { ResourceCatalogItemQuery } from "@access-desk/resources-model/generated/accessdesk/resources/resource/resource_query.js";
 import {
   AccessRequestSnapshotSchema,
   AccessRequestStatus,
@@ -271,6 +270,7 @@ export class AccessRequestProcessManager extends ProcessManager<
     return create(AccessRequestSubmittedSchema, {
       id: this.id,
       snapshot,
+      whenSubmitted: this.state.whenSubmitted,
       manager: this.state.manager,
     });
   }
@@ -296,6 +296,7 @@ export class AccessRequestProcessManager extends ProcessManager<
     return create(AccessExtensionRequestSubmittedSchema, {
       id: this.id,
       snapshot,
+      whenSubmitted: this.state.whenSubmitted,
       manager: this.state.manager,
     });
   }
@@ -419,6 +420,7 @@ export class AccessRequestProcessManager extends ProcessManager<
     return create(AccessRequestCanceledSchema, {
       id: this.id,
       snapshot,
+      whenCanceled: Time.currentTime(),
       manager: this.state.manager,
     });
   }
@@ -504,11 +506,7 @@ export class AccessRequestProcessManager extends ProcessManager<
     this.update((draft) => {
       draft.status = AccessRequestStatus.SUBMISSION_FAILED;
     });
-    const resource = snapshot.kind.value?.resource;
-    if (resource === undefined) {
-      throw new Error("The submitted request names no resource.");
-    }
-    const failure = { id: this.id, resource, requester: snapshot.requester };
+    const failure = { id: this.id, snapshot, whenSubmitted: this.state.whenSubmitted };
     return snapshot.kind.case === "extension"
       ? create(AccessExtensionRequestSubmissionFailedSchema, failure)
       : create(AccessRequestSubmissionFailedSchema, failure);
@@ -530,10 +528,14 @@ export class AccessRequestProcessManager extends ProcessManager<
     return this.requireSnapshot();
   }
 
-  /** Stores the request details and its managers, while the submission is checked. */
+  /**
+   * Stores the request details, the time of its submission, and its managers,
+   * while the submission is checked.
+   */
   private store(snapshot: AccessRequestSnapshot, manager: readonly PersonId[]): void {
     this.update((draft) => {
       draft.snapshot = snapshot;
+      draft.whenSubmitted = Time.currentTime();
       draft.manager = [...manager];
       draft.status = AccessRequestStatus.SUBMISSION_STARTED;
     });
@@ -544,8 +546,7 @@ export class AccessRequestProcessManager extends ProcessManager<
     id: AccessRequestId,
     resource: ResourceId,
   ): Promise<ResourcePolicy> {
-    const policy = (await this.select(ResourceCatalogItemSchema, {}).findById(resource as never))
-      ?.policy;
+    const policy = (await this.catalogItem(resource))?.policy;
     if (!policy?.openForRequests) {
       throw ResourceNotOpenForRequests.create({ id });
     }
@@ -558,8 +559,15 @@ export class AccessRequestProcessManager extends ProcessManager<
   ): Promise<AccessDuration | undefined> {
     return resource === undefined
       ? undefined
-      : (await this.select(ResourceCatalogItemSchema, {}).findById(resource as never))?.policy
-          ?.maximumDuration;
+      : (await this.catalogItem(resource))?.policy?.maximumDuration;
+  }
+
+  /** Reads the catalog entry of the resource, unless the resource is deleted. */
+  private async catalogItem(resource: ResourceId): Promise<ResourceCatalogItem | undefined> {
+    const [item] = await this.select(
+      ResourceCatalogItemQuery.create().byId(resource).deleted().is(false).build(),
+    ).read();
+    return item;
   }
 
   /** The resource's access level that matches the request, or `AccessLevelNotOffered`. */
@@ -624,6 +632,8 @@ export class AccessRequestProcessManager extends ProcessManager<
    * 2. A pending extension request conflicts with a first-time request for the
    *    resource its grant gives access to, and with another extension of the
    *    same grant.
+   *
+   * An approved request conflicts as well until its access is granted.
    */
   private async hasPendingRequest(
     requester: PersonId,
@@ -631,12 +641,17 @@ export class AccessRequestProcessManager extends ProcessManager<
     thisRequest: AccessRequestId,
     grant?: AccessGrantId,
   ): Promise<boolean> {
-    const requests = await this.select(AccessRequestViewSchema, {}).all();
+    const requests = await this.select(
+      AccessRequestViewQuery.create().requester().is(requester).build(),
+    ).read();
     return requests.some((request) => {
       if (equals(AccessRequestIdSchema, request.id, thisRequest)) {
         return false;
       }
-      if (request.status !== AccessRequestStatus.PENDING) {
+      if (
+        request.status !== AccessRequestStatus.PENDING &&
+        request.status !== AccessRequestStatus.APPROVAL_STARTED
+      ) {
         return false;
       }
       const snapshot = request.snapshot;

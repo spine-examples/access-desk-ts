@@ -1,0 +1,85 @@
+{
+  "id": {
+    "value": "acme-corp"
+  },
+  "name": "Acme Corp",
+  "member": [
+    {
+      "person": {
+        "uuid": "a0000000-0000-4000-8000-000000000001"
+      },
+      "emailAddress": {
+        "value": "john.doe@acme.example"
+      },
+      "role": "MEMBER"
+    },
+    {
+      "person": {
+        "uuid": "a0000000-0000-4000-8000-000000000002"
+      },
+      "emailAddress": {
+        "value": "jane.roe@acme.example"
+      },
+      "role": "MEMBER"
+    },
+    {
+      "person": {
+        "uuid": "a0000000-0000-4000-8000-000000000003"
+      },
+      "emailAddress": {
+        "value": "richard.roe@acme.example"
+      },
+      "role": "ADMINISTRATOR"
+    }
+  ],
+  "resource": [
+    {
+      "id": {
+        "uuid": "b0000000-0000-4000-8000-000000000001"
+      },
+      "name": "Production database"
+    },
+    {
+      "id": {
+        "uuid": "b0000000-0000-4000-8000-000000000002"
+      },
+      "name": "Analytics warehouse"
+    },
+    {
+      "id": {
+        "uuid": "b0000000-0000-4000-8000-000000000003"
+      },
+      "name": "Payments console"
+    },
+    {
+      "id": {
+        "uuid": "b0000000-0000-4000-8000-000000000004"
+      },
+      "name": "Source repositories"
+    },
+    {
+      "id": {
+        "uuid": "b0000000-0000-4000-8000-000000000005"
+      },
+      "name": "Staging cluster"
+    },
+    {
+      "id": {
+        "uuid": "b0000000-0000-4000-8000-000000000006"
+      },
+      "name": "Customer support desk"
+    },
+    {
+      "id": {
+        "uuid": "b0000000-0000-4000-8000-000000000007"
+      },
+      "name": "Payroll records"
+    },
+    {
+      "id": {
+        "uuid": "b0000000-0000-4000-8000-000000000008"
+      },
+      "name": "Design library"
+    }
+  ]
+}

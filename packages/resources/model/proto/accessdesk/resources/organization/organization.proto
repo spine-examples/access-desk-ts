@@ -21,8 +21,6 @@ import "accessdesk/identity/identifiers.proto";
 import "accessdesk/resources/values.proto";
 import "spine/options.proto";
 
-option (type_url_prefix) = "type.accessdesk";
-
 // An organization whose members request access to its resources.
 message Organization {
     option (entity).kind = AGGREGATE;

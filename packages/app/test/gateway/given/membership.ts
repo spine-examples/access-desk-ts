@@ -26,6 +26,7 @@ import {
 import { OrganizationViewQuery } from "@access-desk/resources-model/generated/accessdesk/resources/organization/organization_query.js";
 import type { OrganizationMember } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 
+import { stateOf } from "../../server/given/hosted.js";
 import {
   eventually,
   organizationId,
@@ -108,9 +109,11 @@ export function readOrganization(
 
 /** Reads the membership of an email address, as the application server holds it. */
 export function membership(running: Running, email: string) {
-  return running.identity
-    .stand()
-    .read(MembershipViewSchema, create(MembershipIdSchema, { emailAddress: { value: email } }));
+  return stateOf(
+    running.identity.stand(),
+    MembershipViewSchema,
+    create(MembershipIdSchema, { emailAddress: { value: email } }),
+  );
 }
 
 /** Reads what an organization records about one of its members, as the application server holds it. */
@@ -119,9 +122,12 @@ export async function member(
   organization: string,
   person: string,
 ): Promise<OrganizationMember | undefined> {
-  const view = await running.resources
-    .stand()
-    .read(OrganizationViewSchema, organizationId(organization), { tenantId: tenant(organization) });
+  const view = await stateOf(
+    running.resources.stand(),
+    OrganizationViewSchema,
+    organizationId(organization),
+    { tenantId: tenant(organization) },
+  );
   return view?.member.find((candidate) => candidate.person?.uuid === person);
 }
 

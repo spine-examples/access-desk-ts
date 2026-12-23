@@ -26,7 +26,7 @@ import { CLIENT, type FakeGoogleOAuth } from "./google-oauth.js";
 export const CALLBACK = "https://app.test/organization/import/google-workspace";
 
 /** The secret the browser of the tests keeps. */
-export const VERIFIER = "secret-the-browser-of-the-tests-keeps";
+const VERIFIER = "secret-the-browser-of-the-tests-keeps";
 /** The fingerprint of that secret, which the browser starts with. */
 export const CHALLENGE = createHash("sha256").update(VERIFIER).digest("base64url");
 

@@ -44,14 +44,18 @@ import {
 import {
   accessRequest,
   catalogItem,
+  givenFailedRegistration,
   givenOpenResource,
   givenTold,
   AuditTrail,
+  openForRequests,
   readAuditTrail,
   readAuditTrailOfActor,
   readRequests,
+  registerOversizedResource,
   registerResource,
   submitRequest,
+  submitRequestAndWatch,
   watchCatalog,
 } from "./given/resources.js";
 import {
@@ -59,11 +63,13 @@ import {
   complete,
   session,
   signIn,
+  signInPictured,
   signInWith,
   signOut,
   start,
   verifier,
 } from "./given/sign-in.js";
+import { ACCOUNT_PICTURE } from "./given/providers.js";
 
 afterEach(stopGateways);
 
@@ -75,10 +81,20 @@ describe("The gateway should", () => {
       const noah = await signIn(running, "noah");
 
       expect((await session(running, noah.token)).body).toEqual({
-        person: { id: noah.person, email: "noah@acme.example", name: "Noah Reyes" },
+        person: { id: noah.person, email: "noah@acme.example", name: "Noah Reyes", picture: null },
         accounts: [{ provider: "google", subject: "noah" }],
         organization: { id: "acme", name: "acme", role: "administrator" },
         applicationAdministrator: false,
+      });
+    });
+
+    it("show them the picture of the account they signed in with", async () => {
+      const running = await givenGateway();
+
+      const noah = await signInPictured(running, "noah");
+
+      expect((await session(running, noah.token)).body.person).toMatchObject({
+        picture: ACCOUNT_PICTURE,
       });
     });
 
@@ -379,6 +395,21 @@ describe("The gateway should", () => {
       ]);
     });
 
+    it("let a member watch how submitting their request ends", async () => {
+      const running = await givenGateway();
+      const noah = await givenOpenResource(running);
+      const maya = await givenMaya(running, noah);
+
+      expect(await submitRequestAndWatch(running, maya, "req-1")).toBe(
+        "AccessRequestSubmissionStarted",
+      );
+      await eventually(
+        () => readRequests(running, maya),
+        (views) => views !== "refused" && views.length === 1,
+      );
+      expect(await submitRequestAndWatch(running, maya, "req-2")).toBe("RequestAlreadyPending");
+    });
+
     it("show a member their own requests, and nobody else's", async () => {
       const running = await givenGateway();
       const noah = await givenOpenResource(running);
@@ -578,6 +609,23 @@ describe("The gateway should", () => {
 
       expect(outcome).not.toBe("ok");
       expect(await catalogItem(running, "acme", "ledger")).toBeUndefined();
+    });
+
+    it("refuse opening a resource whose registration failed to the person named its manager", async () => {
+      const running = await givenGateway();
+      const noah = await givenMember(running, "noah", "acme");
+      const maya = await givenMaya(running, noah);
+      await givenFailedRegistration(running, noah, maya);
+
+      expect(await openForRequests(running, maya, "payroll-again")).not.toBe("ok");
+    });
+
+    it("refuse a request larger than the gateway passes", async () => {
+      const running = await givenGateway();
+      const noah = await givenMember(running, "noah", "acme");
+
+      expect(await registerOversizedResource(running, noah)).toMatch(/resource_exhausted/);
+      expect(await catalogItem(running, "acme", "oversized")).toBeUndefined();
     });
 
     it("send a browser nothing more of what it watched once its person signs out", async () => {

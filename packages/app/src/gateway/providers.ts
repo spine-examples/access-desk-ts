@@ -78,8 +78,9 @@ export const SignInProvider = {
   /**
    * Google as an identity provider.
    *
-   * Access Desk reads the person's name and email address. An account whose
-   * address Google has not verified cannot sign in.
+   * Access Desk reads the person's name, email address, and the picture of
+   * the account. An account whose address Google has not verified cannot
+   * sign in.
    *
    * Setting it up fetches Google's sign-in addresses once.
    *
@@ -113,7 +114,7 @@ export const SignInProvider = {
             );
             return undefined;
           }
-          const { email, email_verified: verified, name } = identity.claims ?? {};
+          const { email, email_verified: verified, name, picture } = identity.claims ?? {};
           if (email === undefined || verified !== "true") {
             console.warn(
               email === undefined
@@ -122,26 +123,40 @@ export const SignInProvider = {
             );
             return undefined;
           }
-          return ConfirmedIdentity.of(identity.issuer, identity.subject, email, name);
+          return ConfirmedIdentity.of(identity.issuer, identity.subject, email, name, picture);
         },
       },
     };
   },
 };
 
+/** The host of the pictures of Google accounts, the only host the page shows such pictures from. */
+const PICTURE_HOST = "lh3.googleusercontent.com";
+
 /** An account an identity provider has confirmed. */
 export const ConfirmedIdentity = {
   /**
-   * A confirmed account with its verified email address and name.
+   * A confirmed account with its verified email address, name, and picture.
    *
    * @param issuer The identity provider that vouches for the account.
    * @param subject The account's permanent identifier with the provider.
    * @param email The email address the provider has verified for the account.
    * @param name The display name, when the provider gives one.
+   * @param picture The address of the account's picture, when the provider gives one.
    * @returns The account, as the sign-in flow carries it.
    */
-  of(issuer: string, subject: string, email: string, name: string | undefined): ExternalIdentity {
-    return { issuer, subject, claims: { email, name: name ?? email } };
+  of(
+    issuer: string,
+    subject: string,
+    email: string,
+    name: string | undefined,
+    picture?: string,
+  ): ExternalIdentity {
+    return {
+      issuer,
+      subject,
+      claims: { email, name: name ?? email, ...(picture === undefined ? {} : { picture }) },
+    };
   },
 
   /**
@@ -161,4 +176,32 @@ export const ConfirmedIdentity = {
           name: name ?? email,
         };
   },
+
+  /**
+   * Finds the picture of a confirmed account that the page may show.
+   *
+   * Only the picture of a Google account served over HTTPS is one, as the
+   * page loads no other.
+   *
+   * @param identity The identity the provider confirmed.
+   * @returns The address of the picture, or `undefined` when the account has no such picture.
+   */
+  pictureOf(identity: ExternalIdentity): string | undefined {
+    return accountPicture(identity.claims?.picture);
+  },
 };
+
+/** Keeps the address of a Google account picture served over HTTPS, and drops any other. */
+function accountPicture(address: string | undefined): string | undefined {
+  if (address === undefined || !URL.canParse(address)) {
+    return undefined;
+  }
+  const url = new URL(address);
+  return url.protocol === "https:" &&
+    url.hostname === PICTURE_HOST &&
+    url.port === "" &&
+    url.username === "" &&
+    url.password === ""
+    ? url.href
+    : undefined;
+}

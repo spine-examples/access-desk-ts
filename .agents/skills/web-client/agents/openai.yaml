@@ -1,0 +1,4 @@
+interface:
+  display_name: "Web Client"
+  short_description: "Place, write, word, and test the pages and components of the Access Desk web client"
+  default_prompt: "Use $web-client after reading AGENTS.md when creating or changing a page, component, hook, text, or test under packages/web, keeping the one-way imports of its folders and running its tests."

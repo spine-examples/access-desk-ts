@@ -14,13 +14,15 @@
 
 import { create, type Message, type MessageShape } from "@bufbuild/protobuf";
 import type { GenMessage } from "@bufbuild/protobuf/codegenv2";
-import { SignalEnvelopes } from "@spine-event-engine/core";
+import { SignalEnvelopes, type MessageSchema } from "@spine-event-engine/core";
 import { TenantIdSchema, UserIdSchema } from "@spine-event-engine/proto";
 import {
   type Application,
   type BoundedContext,
   Server,
   SignalMetadata,
+  type Stand,
+  type StandReadOptions,
   type TenantIndex,
 } from "@spine-event-engine/server";
 import { TestStorages } from "@access-desk/testing/storage";
@@ -272,9 +274,20 @@ export function organizationView(
   hosted: Hosted,
   organization: OrganizationId,
 ): Promise<OrganizationView | undefined> {
-  return hosted.resources.stand().read(OrganizationViewSchema, organization, {
+  return stateOf(hosted.resources.stand(), OrganizationViewSchema, organization, {
     tenantId: tenant(organization),
   });
+}
+
+/** Reads the current state of one entity from a stand; returns undefined before it appears. */
+export async function stateOf<Schema extends MessageSchema>(
+  stand: Stand,
+  schema: Schema,
+  id: unknown,
+  options?: StandReadOptions,
+): Promise<MessageShape<Schema> | undefined> {
+  const [found] = await stand.queryVersioned(schema, { ids: [id] }, options);
+  return found?.state;
 }
 
 /** Reads the whole audit trail of an organization from the organization's tenant. */

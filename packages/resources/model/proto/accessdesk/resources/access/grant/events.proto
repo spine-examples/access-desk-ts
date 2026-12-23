@@ -22,8 +22,6 @@ import "accessdesk/resources/values.proto";
 import "accessdesk/identity/identifiers.proto";
 import "spine/options.proto";
 
-option (type_url_prefix) = "type.accessdesk";
-
 // The requested access was checked and may be granted.
 message RequestedAccessChecked {
 
@@ -67,6 +65,9 @@ message AccessGrantCreated {
 
     // The exclusive end of the access.
     google.protobuf.Timestamp end = 5 [(required) = true];
+
+    // The time the access was granted.
+    google.protobuf.Timestamp when_granted = 6 [(required) = true];
 }
 
 // A manager ended the granted access before its planned end.
@@ -108,4 +109,7 @@ message AccessGrantExtended {
 
     // The new exclusive end of the access.
     google.protobuf.Timestamp end = 5 [(required) = true];
+
+    // The time the access was extended.
+    google.protobuf.Timestamp when_extended = 6 [(required) = true];
 }

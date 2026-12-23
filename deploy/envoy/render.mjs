@@ -25,6 +25,11 @@
  *    them, on to the gateway: each by its exact path, as a `POST`;
  * 3. refuses everything else, before it reaches the gateway.
  *
+ * The browser reaches Envoy over HTTP/2, so all the calls and subscriptions of
+ * its tabs share one connection. Over HTTP/1.1, a browser opens at most six
+ * connections to one address, and each open subscription holds one of them.
+ * Envoy calls the gateway over HTTP/1.1, as the gateway takes nothing else.
+ *
  * Each call has a limit on its size and on how long it takes, so a large or
  * slow call cannot hold the gateway. A subscription's stream is the one call
  * without a time limit: it stays open, while nothing changes, as long as the
@@ -121,6 +126,7 @@ static_resources:
             typed_config:
               "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.DownstreamTlsContext
               common_tls_context:
+                alpn_protocols: [h2, http/1.1]
                 tls_certificates:
                   - certificate_chain: { filename: ${certificate} }
                     private_key: { filename: ${certificateKey} }

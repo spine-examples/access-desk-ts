@@ -4,15 +4,17 @@ A demo-sized access request and approval application built
 on [Spine TS](https://github.com/SpineEventEngine/spine-ts).
 
 Organizations grant their members time-bounded access to resources. A member
-requests access, a manager of the resource approves or rejects it, and the
+requests access, a manager of the resource approves or denies it, and the
 access lasts until it ends or a manager revokes it. Every decision is kept in
 an audit trail.
 
 ## Status
 
-Under development. People sign in through Google and read their
-organization. Requests, approvals, and grants work in the application server,
-and the web client does not show them yet.
+Under development. People sign in through Google, request access to the
+resources of their organization, follow their requests, and request the
+extension of the access they hold. The application server also takes the
+decisions of managers and the work of organization and application
+administrators, and the web client does not show them yet.
 
 ## How it is built
 

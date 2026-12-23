@@ -94,10 +94,13 @@ the field-absent case the assertion silently ignores. Depth in
 
 ## Reading another entity's state
 
-A process manager reads other entities with `this.select(Schema, {})`:
-`.findById(id as never)` for one, or `.byId(...ids).read()` / `.all()` for many —
-**one query, not a loop of `findById`.** It reads a projection, from the same
-stand the public client queries. Aggregates and process managers are internal
+A process manager reads other entities with `this.select(query).read()`, given
+a generated query: `ResourceCatalogItemQuery.create().byId(id).build()` for
+one, `.byId(...ids)` or a column condition such as `.requester().is(person)` for
+many — **one query, not a loop of reads.** `read()` returns an array, so one
+state is `const [item] = …`. A query by id returns deleted states too; add
+`.deleted().is(false)` when a deleted one must not count. It reads a
+projection, from the same stand the public client queries. Aggregates and process managers are internal
 and not visible to queries; the Organization Import process alone is public,
 for its organization administrators to read. Reads are eventually
 consistent; the caller already waited on delivery, so the state is present.

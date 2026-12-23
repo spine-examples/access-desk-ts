@@ -19,8 +19,6 @@ package accessdesk.identity.membership;
 import "accessdesk/identity/identifiers.proto";
 import "spine/options.proto";
 
-option (type_url_prefix) = "type.accessdesk";
-
 // An organization started claiming the person under an email address as a member.
 message MemberClaimStarted {
 

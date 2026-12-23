@@ -1,0 +1,30 @@
+{
+  "/auth/options": {
+    "external": [
+      {
+        "key": "john-doe",
+        "label": "John Doe"
+      }
+    ]
+  },
+  "/auth/external/start": {
+    "authorizationUrl": "/?code=john-doe&state=mock"
+  },
+  "/auth/external/complete": {
+    "token": "mock-session.john-doe"
+  },
+  "/auth/session": {
+    "person": {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "email": "john.doe@acme.example",
+      "name": "John Doe",
+      "picture": null
+    },
+    "organization": {
+      "id": "acme-corp",
+      "name": "Acme Corp",
+      "role": "member"
+    }
+  },
+  "/auth/sign-out": {}
+}

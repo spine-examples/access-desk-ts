@@ -2,17 +2,16 @@
 name: write-tests
 description: >
   Add or change tests under `packages/*/server/test` and `packages/app/test`.
-  Use whenever
-  writing a `BlackBox` test for an aggregate, projection, or process manager,
-  laying out a context's test files and `given/`, asserting an emitted
-  event or a business rejection, or deciding between an isolated and an
-  integration test.
+  Use whenever writing a `BlackBox` test for an aggregate,
+  projection, or process manager, laying out a context's test files and `given/`,
+  asserting an emitted event or a business rejection, or deciding between
+  an isolated and an integration test.
 ---
 
 # Write Tests
 
 Mirror `packages/resources/server/test`. See `references/spine-ts.md` for
-`BlackBox` mechanics.
+`BlackBox` mechanics, and the `web-client` skill for the tests of `packages/web`.
 
 ## File layout — one test file per implementation file
 
@@ -120,8 +119,9 @@ isolated tests.
 
 ## Runner
 
-`vitest.config.ts` sets `fileParallelism: false` and 30s timeouts because each
-`BlackBox` test starts a separate in-process server — keep them. Every test
-keeps its data in PostgreSQL, so the server that `ACCESS_DESK_DATABASE_*` names
-must be running. Give every query a
-fixed id and reach for `box.eventually` only for genuinely asynchronous reads.
+`vitest.config.ts` runs the tests in two projects. The `server` project sets
+`fileParallelism: false`, and the timeouts are 30s, because each `BlackBox` test
+starts a separate in-process server — keep them. Every such test keeps its data
+in PostgreSQL, so the server that `ACCESS_DESK_DATABASE_*` names must be running.
+Give every query a fixed id and reach for `box.eventually` only for genuinely
+asynchronous reads. The files of the `web` project run side by side.

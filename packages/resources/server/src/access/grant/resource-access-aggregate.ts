@@ -163,6 +163,7 @@ export class ResourceAccessAggregate extends Aggregate<
       access: this.accessOf(accessLevel),
       start,
       end,
+      whenGranted: Time.currentTime(),
     });
   }
 
@@ -194,6 +195,7 @@ export class ResourceAccessAggregate extends Aggregate<
       access: this.accessOf(held.accessLevel),
       previousEnd,
       end,
+      whenExtended: Time.currentTime(),
     });
   }
 

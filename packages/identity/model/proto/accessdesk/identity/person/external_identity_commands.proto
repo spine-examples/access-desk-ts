@@ -20,8 +20,6 @@ import "accessdesk/identity/identifiers.proto";
 import "spine/net/email_address.proto";
 import "spine/options.proto";
 
-option (type_url_prefix) = "type.accessdesk";
-
 // Links an account, which its identity provider has just confirmed, to the
 // person it belongs to.
 message LinkExternalIdentity {

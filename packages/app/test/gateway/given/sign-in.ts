@@ -22,6 +22,7 @@ import {
   type Answered,
   type Running,
 } from "./gateway.js";
+import { ACCOUNT_PICTURE } from "./providers.js";
 
 /** The people of the tests, by the key each is chosen with. */
 export const PEOPLE = {
@@ -101,6 +102,12 @@ export async function signInWith(
 export function signIn(running: Running, person: keyof typeof PEOPLE): Promise<Signed> {
   const { email, name } = PEOPLE[person];
   return signInWith(running, "fake", `${person}:${email}:${name}`);
+}
+
+/** Signs one of the people of the tests in, with an account that has a picture. */
+export function signInPictured(running: Running, person: keyof typeof PEOPLE): Promise<Signed> {
+  const { email, name } = PEOPLE[person];
+  return signInWith(running, "fake", `${person}:${email}:${name}:${ACCOUNT_PICTURE}`);
 }
 
 /** Asks the gateway for the signed-in person and the organization they belong to. */

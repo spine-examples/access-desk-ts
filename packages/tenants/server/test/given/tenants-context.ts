@@ -25,7 +25,7 @@ export const actor = "application-administrator";
 const signalMetadata = new SignalMetadata();
 
 /** Builds the actor context for reads and subscriptions, with no tenant. */
-export function testActorContext(): ActorContext {
+function testActorContext(): ActorContext {
   return signalMetadata.actorContext({ actor: create(UserIdSchema, { value: actor }) });
 }
 

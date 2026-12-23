@@ -20,7 +20,8 @@ Docs on the code follow the `write-docs` skill; handlers follow the
   class. A class with only static members is rejected by the linter
   (`no-extraneous-class`), so it becomes an object. Test givens under
   `test/**/given/` are the exception and export plain functions, as the
-  `write-tests` skill shows.
+  `write-tests` skill shows. React components and hooks are the other
+  exception, as the `web-client` skill says.
 - A helper used only inside its module is a plain, non-exported `function` at
   module level. It is not added to the exported object for reuse, and no second
   private object is made for it. A module's public surface never grows for
@@ -30,8 +31,7 @@ Docs on the code follow the `write-docs` skill; handlers follow the
   transformation unrelated to the entity's messages stays a module function.
 - A one-off helper can be a local arrow inside the only method that uses it.
 - An object's method is not passed as a value (`unbound-method`); it is wrapped
-  in an arrow, or the whole object is passed. React components are arrow members
-  for the same reason.
+  in an arrow, or the whole object is passed.
 - Object constants are not hoisted, so one is defined before anything that
   calls it while the module loads.
 - Exported members carry explicit return types; `isolatedDeclarations` is on.

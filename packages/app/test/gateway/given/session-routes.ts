@@ -23,6 +23,7 @@ import { OrganizationViewSchema } from "@access-desk/resources-model/generated/a
 import type { AccessDesk } from "../../../src/gateway/access-desk.js";
 import { routing } from "../../../src/gateway/routes/route.js";
 import { sessionRoutes } from "../../../src/gateway/routes/session-routes.js";
+import { ACCOUNT_PICTURE } from "./providers.js";
 
 const person = create(PersonIdSchema, { uuid: "person-1" });
 export const organization = create(OrganizationIdSchema, { value: "acme" });
@@ -31,6 +32,12 @@ export const organization = create(OrganizationIdSchema, { value: "acme" });
 const principal = {
   id: "person-1",
   attributes: { email: "maya@example.com", name: "Maya", organization: "acme" },
+};
+
+/** The same person, signed in with an account that has a picture. */
+export const pictured = {
+  id: principal.id,
+  attributes: { ...principal.attributes, picture: ACCOUNT_PICTURE },
 };
 
 /**

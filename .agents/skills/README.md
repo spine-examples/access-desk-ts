@@ -20,5 +20,7 @@ routing source of truth.
   Resources layout.
 - `typescript-style`: where functions live, the order of class members, names,
   and settings in TypeScript under `packages/*`.
+- `web-client`: where a file of `packages/web` goes, how its components, hooks,
+  and tests are written, and how its pages word their messages.
 - `write-docs`: the wording of every text — TSDoc, `.proto` comments, READMEs,
   references, commit messages, and PR text.

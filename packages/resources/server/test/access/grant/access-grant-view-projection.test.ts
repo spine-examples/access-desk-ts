@@ -59,6 +59,7 @@ describe("AccessGrantViewProjection should", () => {
     expect(view.start).toEqual(minutesIn(0));
     expect(view.end).toEqual(minutesIn(60));
     expect(view.request?.uuid).toBe("grant-mine");
+    expect(view.whenGranted).toEqual(minutesIn(0));
     await box.eventually(
       () => readAccessTo(scope),
       (rows) => rows.some((row) => row.id?.uuid === "grant-theirs"),
@@ -74,8 +75,9 @@ describe("AccessGrantViewProjection should", () => {
     expect(toPayroll.map((row) => row.id?.uuid).sort()).toEqual(["grant-mine", "grant-theirs"]);
   });
 
-  it("show the new end of extended access, and the requests that extended it", async () => {
-    const box = await resourcesBlackBox(testClock());
+  it("show the new end of extended access, the requests that extended it, and the time of the latest extension", async () => {
+    const clock = testClock();
+    const box = await resourcesBlackBox(clock);
     const scope = box.onBehalfOf(actor);
     await seedGrantedResource(box);
     await issueGrant(box, "grant-extended");
@@ -89,6 +91,7 @@ describe("AccessGrantViewProjection should", () => {
       "grant-extended",
       (view) => view.end?.seconds === minutesIn(90).seconds,
     );
+    clock.advanceMinutes(5);
     await approveExtension(box, "ext-2", "grant-extended", 10);
 
     const view = await awaitGrantView(
@@ -98,19 +101,24 @@ describe("AccessGrantViewProjection should", () => {
       (item) => item.end?.seconds === minutesIn(100).seconds,
     );
     expect(view.extension.map((request) => request.uuid)).toEqual(["ext-1", "ext-2"]);
+    expect(view.whenGranted).toEqual(minutesIn(0));
+    expect(view.whenExtended).toEqual(minutesIn(5));
   });
 
-  it("show revoked access as revoked", async () => {
-    const box = await resourcesBlackBox(testClock());
+  it("show revoked access as revoked, at the time a manager revoked it", async () => {
+    const clock = testClock();
+    const box = await resourcesBlackBox(clock);
     const scope = box.onBehalfOf(actor);
     await seedGrantedResource(box);
     await issueGrant(box, "grant-revoked");
     await awaitGrantIssued(box, scope, "grant-revoked");
+    clock.advanceMinutes(7);
 
     await revokeGrant(box, "grant-revoked", "primary", "Investigation finished.");
 
     const view = await awaitGrantRevoked(box, scope, "grant-revoked");
     expect(view.revoked).toBe(true);
     expect(view.end).toEqual(minutesIn(60));
+    expect(view.whenRevoked).toEqual(minutesIn(7));
   });
 });

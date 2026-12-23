@@ -327,8 +327,8 @@ export class AuditEntryProjection extends Projection<AuditEntryId, typeof AuditE
     context: EventContext,
   ): void {
     this.record(AccessRequestSubmissionFailedSchema, event, context, {
-      actor: event.requester,
-      resource: event.resource,
+      actor: event.snapshot?.requester,
+      resource: AuditEntryProjection.requested(event.snapshot),
     });
   }
 
@@ -339,8 +339,8 @@ export class AuditEntryProjection extends Projection<AuditEntryId, typeof AuditE
     context: EventContext,
   ): void {
     this.record(AccessExtensionRequestSubmissionFailedSchema, event, context, {
-      actor: event.requester,
-      resource: event.resource,
+      actor: event.snapshot?.requester,
+      resource: AuditEntryProjection.requested(event.snapshot),
     });
   }
 

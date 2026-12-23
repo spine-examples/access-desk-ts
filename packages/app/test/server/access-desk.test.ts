@@ -43,6 +43,7 @@ import {
   givenServer,
   givenServerStorage,
   organizationView,
+  stateOf,
   tenant,
   type Hosted,
 } from "./given/hosted.js";
@@ -139,7 +140,11 @@ describe("The assembled application should", () => {
 
       const after = await givenServer(storage);
       try {
-        const kept = await after.identity.stand().read(ExternalIdentityViewSchema, NOAHS_ACCOUNT);
+        const kept = await stateOf(
+          after.identity.stand(),
+          ExternalIdentityViewSchema,
+          NOAHS_ACCOUNT,
+        );
         expect(kept?.person?.uuid).toBe(person);
         expect(await givenNoahSignedIn(after)).toBe(person);
       } finally {

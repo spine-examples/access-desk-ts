@@ -106,13 +106,15 @@ export async function signInRoutes(
         provider: provider.provider,
         store,
         identityMapping: {
-          // Identity knows which person the confirmed account belongs to.
+          // Identity knows which person the confirmed account belongs to. The
+          // picture of the account stays in the session alone.
           async resolve(identity) {
             const verified = ConfirmedIdentity.personIn(provider.kind, identity);
             const person = verified === undefined ? undefined : await desk.signIn(verified);
             if (verified !== undefined && person === undefined) {
               console.warn(`Identity did not settle whose account ${provider.label} confirmed.`);
             }
+            const picture = ConfirmedIdentity.pictureOf(identity);
             return person === undefined
               ? undefined
               : {
@@ -125,6 +127,7 @@ export async function signInRoutes(
                       ...(person.organization === undefined
                         ? {}
                         : { organization: person.organization.value }),
+                      ...(picture === undefined ? {} : { picture }),
                     },
                   },
                 };

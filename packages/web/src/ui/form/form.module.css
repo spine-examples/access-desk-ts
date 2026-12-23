@@ -1,0 +1,309 @@
+/*
+ * Copyright 2026 CodeMatters, Lda.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file
+ * except in compliance with the License. You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+ * either express or implied. See the License for the specific language governing permissions
+ * and limitations under the License.
+ */
+
+.field {
+  position: relative;
+  display: block;
+}
+
+.label {
+  position: absolute;
+  z-index: var(--ad-layer-raised);
+  top: -9px;
+  left: 10px;
+  padding: 0 4px;
+  background: var(--ad-surface);
+  color: var(--ad-text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.field:focus-within .label {
+  color: var(--ad-primary);
+}
+
+.control {
+  width: 100%;
+  min-width: 0;
+  height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--ad-outline);
+  border-radius: var(--ad-radius-field);
+  background: var(--ad-surface);
+  color: var(--ad-text);
+  font: inherit;
+  font-size: 15px;
+}
+
+textarea.control {
+  height: auto;
+  padding: 14px;
+  resize: vertical;
+}
+
+/*
+ * The focus shows on the outline of the field, also when it is inside, as in a
+ * length and in a time. A transparent outline keeps it in sight with forced
+ * colors, since they drop the shadow.
+ */
+.control:focus-within {
+  outline: 1px solid transparent;
+  border-color: var(--ad-primary);
+  box-shadow: inset 0 0 0 1px var(--ad-primary);
+}
+
+.invalid .control {
+  border-color: var(--ad-danger);
+}
+
+.invalid .control:focus-within {
+  box-shadow: inset 0 0 0 1px var(--ad-danger);
+}
+
+.note {
+  margin: 6px 0 0 4px;
+  color: var(--ad-text-muted);
+  font-size: 12px;
+}
+
+.error {
+  margin: 6px 0 0 4px;
+  color: var(--ad-danger);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* A group of fields reads as a part of the panel: its name, then its fields. */
+.group {
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border: 0;
+}
+
+/* The lines of a list of options touch, so the highlight of one reaches the line under it. */
+.choices {
+  gap: 0;
+}
+
+.legend {
+  margin-bottom: 4px;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* The options read as the lines of a list, a hairline over each, the picked one highlighted. */
+.choice {
+  display: block;
+  border-top: 1px solid var(--ad-divider);
+  cursor: pointer;
+}
+
+.choiceRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0 -8px;
+  padding: 10px 8px;
+  border-radius: 8px;
+}
+
+.choice:hover .choiceRow {
+  background: var(--ad-surface-hover);
+}
+
+.choiceChecked,
+.choice:hover .choiceChecked {
+  background: var(--ad-surface-selected);
+}
+
+.choice input {
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--ad-primary);
+}
+
+.choiceLabel {
+  display: block;
+}
+
+.choiceNote {
+  display: block;
+  color: var(--ad-text-muted);
+  font-size: 12px;
+}
+
+.segments {
+  height: 44px;
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--ad-outline);
+  border-radius: var(--ad-radius-control);
+}
+
+.segment {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  background: var(--ad-surface);
+  color: var(--ad-text);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.segment + .segment {
+  border-left: 1px solid var(--ad-outline);
+}
+
+.segmentOn {
+  background: var(--ad-indicator);
+}
+
+/* The parts of a form stand as far apart as the parts of the panel around it. */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+/* The fields of a form stay laid out by the form, and only lock while its answers are on their way. */
+.lock {
+  display: contents;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.selectArrow {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  display: flex;
+  color: var(--ad-text-muted);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+/* The mark of a required field stands right after its name, in the color of an error. */
+.required {
+  margin-left: 2px;
+  color: var(--ad-danger);
+}
+
+/* The quick values stand in a line of rounded buttons that wraps, the one the field holds filled in. */
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--ad-outline);
+  border-radius: 16px;
+  background: var(--ad-surface);
+  color: var(--ad-text);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.chip:hover {
+  background: var(--ad-surface-hover);
+}
+
+.chipOn,
+.chipOn:hover {
+  border-color: var(--ad-primary);
+  background: var(--ad-indicator);
+  font-weight: 600;
+}
+
+.chip:disabled {
+  color: var(--ad-outline);
+  cursor: default;
+}
+
+/* A finger needs taller buttons than a mouse pointer. */
+@media (pointer: coarse) {
+  .chip {
+    height: 40px;
+    border-radius: 20px;
+  }
+}
+
+/* A field and its quick values stand together, the values right under the field. */
+.withQuick {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* A length reads as one field, though its amount is typed and its unit picked. */
+.duration {
+  display: flex;
+  align-items: stretch;
+  padding: 0;
+}
+
+.amount {
+  flex: 1;
+  min-width: 0;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  outline: 0;
+  appearance: textfield;
+}
+
+.amount::-webkit-inner-spin-button,
+.amount::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+}
+
+.unitBox {
+  position: relative;
+  display: flex;
+  border-left: 1px solid var(--ad-divider);
+}
+
+.unit {
+  padding: 0 40px 0 14px;
+  border: 0;
+  border-radius: 0 var(--ad-radius-field) var(--ad-radius-field) 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  outline: 0;
+  appearance: none;
+  cursor: pointer;
+}

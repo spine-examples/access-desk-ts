@@ -1,0 +1,260 @@
+[
+  {
+    "id": {
+      "uuid": "b0000000-0000-4000-8000-000000000001"
+    },
+    "name": "Production database",
+    "description": "The records of the customers, as the live product keeps them.",
+    "category": "Data",
+    "policy": {
+      "openForRequests": true,
+      "sensitivity": "CONFIDENTIAL",
+      "manager": [
+        {
+          "uuid": "a0000000-0000-4000-8000-000000000002"
+        }
+      ],
+      "accessLevel": [
+        {
+          "name": "Read",
+          "rank": 1,
+          "description": "Runs read-only queries."
+        },
+        {
+          "name": "Write",
+          "rank": 2,
+          "description": "Changes records."
+        }
+      ],
+      "maximumDuration": {
+        "seconds": "604800"
+      }
+    }
+  },
+  {
+    "id": {
+      "uuid": "b0000000-0000-4000-8000-000000000002"
+    },
+    "name": "Analytics warehouse",
+    "description": "The history of product usage, for reports and research.",
+    "category": "Data",
+    "policy": {
+      "openForRequests": true,
+      "sensitivity": "RESTRICTED",
+      "manager": [
+        {
+          "uuid": "a0000000-0000-4000-8000-000000000002"
+        }
+      ],
+      "accessLevel": [
+        {
+          "name": "Viewer",
+          "rank": 1,
+          "description": "Opens the shared dashboards."
+        },
+        {
+          "name": "Analyst",
+          "rank": 2,
+          "description": "Runs queries and builds dashboards."
+        }
+      ],
+      "maximumDuration": {
+        "seconds": "2592000"
+      }
+    }
+  },
+  {
+    "id": {
+      "uuid": "b0000000-0000-4000-8000-000000000003"
+    },
+    "name": "Payments console",
+    "description": "The refunds, payouts, and disputes of the customers.",
+    "category": "Finance",
+    "policy": {
+      "openForRequests": true,
+      "sensitivity": "CONFIDENTIAL",
+      "manager": [
+        {
+          "uuid": "a0000000-0000-4000-8000-000000000003"
+        }
+      ],
+      "accessLevel": [
+        {
+          "name": "Viewer",
+          "rank": 1,
+          "description": "Looks up payments."
+        },
+        {
+          "name": "Specialist",
+          "rank": 2,
+          "description": "Issues refunds and answers disputes."
+        }
+      ],
+      "maximumDuration": {
+        "seconds": "86400"
+      }
+    }
+  },
+  {
+    "id": {
+      "uuid": "b0000000-0000-4000-8000-000000000004"
+    },
+    "name": "Source repositories",
+    "description": "The code of every product and service.",
+    "category": "Engineering",
+    "policy": {
+      "openForRequests": true,
+      "sensitivity": "INTERNAL",
+      "manager": [
+        {
+          "uuid": "a0000000-0000-4000-8000-000000000003"
+        }
+      ],
+      "accessLevel": [
+        {
+          "name": "Read",
+          "rank": 1,
+          "description": "Clones and reviews code."
+        },
+        {
+          "name": "Write",
+          "rank": 2,
+          "description": "Pushes branches and merges pull requests."
+        },
+        {
+          "name": "Maintain",
+          "rank": 3,
+          "description": "Changes the settings of the repositories."
+        }
+      ],
+      "maximumDuration": {
+        "seconds": "7776000"
+      }
+    }
+  },
+  {
+    "id": {
+      "uuid": "b0000000-0000-4000-8000-000000000005"
+    },
+    "name": "Staging cluster",
+    "description": "The services as they run before a release.",
+    "category": "Engineering",
+    "policy": {
+      "openForRequests": true,
+      "sensitivity": "RESTRICTED",
+      "manager": [
+        {
+          "uuid": "a0000000-0000-4000-8000-000000000002"
+        },
+        {
+          "uuid": "a0000000-0000-4000-8000-000000000003"
+        }
+      ],
+      "accessLevel": [
+        {
+          "name": "Viewer",
+          "rank": 1,
+          "description": "Reads logs and metrics."
+        },
+        {
+          "name": "Deployer",
+          "rank": 2,
+          "description": "Deploys and rolls back services."
+        }
+      ],
+      "maximumDuration": {
+        "seconds": "1209600"
+      }
+    }
+  },
+  {
+    "id": {
+      "uuid": "b0000000-0000-4000-8000-000000000006"
+    },
+    "name": "Customer support desk",
+    "description": "The conversations with the customers.",
+    "category": "Support",
+    "policy": {
+      "openForRequests": true,
+      "sensitivity": "INTERNAL",
+      "manager": [
+        {
+          "uuid": "a0000000-0000-4000-8000-000000000002"
+        }
+      ],
+      "accessLevel": [
+        {
+          "name": "Agent",
+          "rank": 1,
+          "description": "Answers conversations."
+        },
+        {
+          "name": "Lead",
+          "rank": 2,
+          "description": "Assigns conversations and edits saved replies."
+        }
+      ],
+      "maximumDuration": {
+        "seconds": "2592000"
+      }
+    }
+  },
+  {
+    "id": {
+      "uuid": "b0000000-0000-4000-8000-000000000007"
+    },
+    "name": "Payroll records",
+    "description": "The salaries and the payslips of the staff.",
+    "category": "People",
+    "policy": {
+      "sensitivity": "CONFIDENTIAL",
+      "manager": [
+        {
+          "uuid": "a0000000-0000-4000-8000-000000000003"
+        }
+      ],
+      "accessLevel": [
+        {
+          "name": "Reader",
+          "rank": 1,
+          "description": "Reads payslips."
+        }
+      ],
+      "maximumDuration": {
+        "seconds": "604800"
+      }
+    }
+  },
+  {
+    "id": {
+      "uuid": "b0000000-0000-4000-8000-000000000008"
+    },
+    "name": "Design library",
+    "description": "The components, icons, and brand assets of the products.",
+    "category": "Design",
+    "policy": {
+      "openForRequests": true,
+      "sensitivity": "INTERNAL",
+      "manager": [
+        {
+          "uuid": "a0000000-0000-4000-8000-000000000003"
+        }
+      ],
+      "accessLevel": [
+        {
+          "name": "Viewer",
+          "rank": 1,
+          "description": "Uses the components in mockups."
+        },
+        {
+          "name": "Editor",
+          "rank": 2,
+          "description": "Changes the components."
+        }
+      ],
+      "maximumDuration": {
+        "seconds": "15552000"
+      }
+    }
+  }
+]

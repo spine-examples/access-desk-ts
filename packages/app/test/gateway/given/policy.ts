@@ -14,12 +14,23 @@
 
 import { create, type Message } from "@bufbuild/protobuf";
 import type { AuthenticatedPrincipal, IncomingRequest } from "@spine-event-engine/auth";
-import { AnyPacker, TypeUrls, type MessageSchema } from "@spine-event-engine/core";
-import { TenantIdSchema } from "@spine-event-engine/proto";
+import { AnyPacker, type MessageSchema } from "@spine-event-engine/core";
+import {
+  ActorContextSchema,
+  CommandIdSchema,
+  OriginSchema,
+  TenantIdSchema,
+  type Origin,
+} from "@spine-event-engine/proto";
 import {
   AppQuerySchema,
+  CompositeFilterSchema,
+  CompositeFilter_CompositeOperator,
+  FilterSchema,
   Filter_Operator,
   TargetSchema,
+  type CompositeFilter,
+  type Filter,
   type Target,
 } from "@spine-event-engine/proto/client";
 import { vi } from "vitest";
@@ -116,22 +127,22 @@ export function inOrganization(request: object, organization?: string): Incoming
 }
 
 /** Builds a target that asks for everything of one kind. */
-export function everythingOf(schema: Parameters<typeof TypeUrls.derive>[0]) {
+export function everythingOf(schema: MessageSchema) {
   return create(TargetSchema, {
-    type: TypeUrls.derive(schema),
+    type: schema.typeName,
     criterion: { case: "includeAll", value: true },
   });
 }
 
 /** Builds a target for the read models of one kind whose column compares with a value. */
 export function where(
-  schema: Parameters<typeof TypeUrls.derive>[0],
+  schema: MessageSchema,
   column: string,
   value: ReturnType<typeof AnyPacker.pack>,
   operator = Filter_Operator.EQUAL,
 ) {
   return create(TargetSchema, {
-    type: TypeUrls.derive(schema),
+    type: schema.typeName,
     criterion: {
       case: "filters",
       value: { filter: [{ filter: [{ fieldPath: { fieldName: [column] }, value, operator }] }] },
@@ -139,13 +150,144 @@ export function where(
   });
 }
 
-/** Builds a target for the read models of one kind kept under the given identifiers. */
-export function byId(
-  schema: Parameters<typeof TypeUrls.derive>[0],
-  ...ids: ReturnType<typeof AnyPacker.pack>[]
+/** Builds the origin of a command sent by a person in an organization, or in none if it is `null`. */
+export function originOf(
+  command: MessageSchema,
+  {
+    actor = "person-1",
+    organization = "acme",
+    id = "command-1",
+  }: { actor?: string; organization?: string | null; id?: string } = {},
+) {
+  return create(OriginSchema, {
+    message: {
+      id: AnyPacker.pack(CommandIdSchema, create(CommandIdSchema, { uuid: id })),
+      typeName: command.typeName,
+    },
+    actorContext: {
+      actor: { value: actor },
+      ...(organization === null
+        ? {}
+        : { tenantId: { kind: { case: "value", value: organization } } }),
+    },
+  });
+}
+
+/** Builds a target for the events of one kind a command caused, with more conditions if given. */
+export function outcomeOf(event: MessageSchema, origin: Origin, ...more: readonly Filter[]) {
+  return create(TargetSchema, {
+    type: event.typeName,
+    criterion: {
+      case: "filters",
+      value: {
+        filter: [
+          {
+            operator: CompositeFilter_CompositeOperator.ALL,
+            filter: [
+              {
+                fieldPath: { fieldName: ["context", "past_message"] },
+                operator: Filter_Operator.EQUAL,
+                value: AnyPacker.pack(OriginSchema, origin),
+              },
+              ...more,
+            ],
+          },
+        ],
+      },
+    },
+  });
+}
+
+/**
+ * Builds a target for the events of one kind a command caused, its condition bent out of shape.
+ *
+ * The condition on the origin may be joined by another operator, sit beside
+ * nested conditions or identifiers, compare otherwise, or name another field.
+ */
+export function bentOutcomeOf(
+  event: MessageSchema,
+  origin: Origin,
+  {
+    joined = CompositeFilter_CompositeOperator.ALL,
+    nested = [],
+    ids = [],
+    comparison = Filter_Operator.EQUAL,
+    path = ["context", "past_message"],
+  }: {
+    joined?: CompositeFilter_CompositeOperator;
+    nested?: readonly CompositeFilter[];
+    ids?: readonly ReturnType<typeof AnyPacker.pack>[];
+    comparison?: Filter_Operator;
+    path?: readonly string[];
+  } = {},
 ) {
   return create(TargetSchema, {
-    type: TypeUrls.derive(schema),
+    type: event.typeName,
+    criterion: {
+      case: "filters",
+      value: {
+        ...(ids.length === 0 ? {} : { idFilter: { id: [...ids] } }),
+        filter: [
+          {
+            operator: joined,
+            filter: [
+              {
+                fieldPath: { fieldName: [...path] },
+                operator: comparison,
+                value: AnyPacker.pack(OriginSchema, origin),
+              },
+            ],
+            compositeFilter: [...nested],
+          },
+        ],
+      },
+    },
+  });
+}
+
+/** A nested condition that the events name another person as the requester. */
+export const forSomebodyElse: CompositeFilter = create(CompositeFilterSchema, {
+  operator: CompositeFilter_CompositeOperator.ALL,
+  filter: [
+    {
+      fieldPath: { fieldName: ["snapshot", "requester"] },
+      operator: Filter_Operator.EQUAL,
+      value: somebodyElse,
+    },
+  ],
+});
+
+/** A condition that the events name Maya as their requester. */
+export const forMe: Filter = create(FilterSchema, {
+  fieldPath: { fieldName: ["requester"] },
+  operator: Filter_Operator.EQUAL,
+  value: me,
+});
+
+/** Builds a subscription to the targets by a person in an organization, or in none if it is `null`. */
+export function watching(
+  targets: readonly Target[],
+  {
+    actor = "person-1",
+    organization = "acme",
+  }: { actor?: string; organization?: string | null } = {},
+): IncomingRequest {
+  return {
+    kind: "subscribe",
+    targets,
+    requestedContext: create(ActorContextSchema, {
+      actor: { value: actor },
+      ...(organization === null
+        ? {}
+        : { tenantId: { kind: { case: "value", value: organization } } }),
+    }),
+  } as IncomingRequest;
+}
+
+/** Builds a target for the read models of one kind kept under the given identifiers. */
+export function byId(schema: MessageSchema, ...ids: ReturnType<typeof AnyPacker.pack>[]) {
+  return create(TargetSchema, {
+    type: schema.typeName,
     criterion: { case: "filters", value: { idFilter: { id: ids } } },
   });
 }

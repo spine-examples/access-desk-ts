@@ -1,0 +1,226 @@
+/*
+ * Copyright 2026 CodeMatters, Lda.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file
+ * except in compliance with the License. You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+ * either express or implied. See the License for the specific language governing permissions
+ * and limitations under the License.
+ */
+
+.scroll {
+  container-type: inline-size;
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.table th,
+.table td {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--ad-divider);
+  text-align: left;
+  vertical-align: middle;
+}
+
+/* Beside an open panel the cells stand closer, so the last column stays in sight. */
+@container (max-width: 680px) {
+  .table th,
+  .table td {
+    padding-inline: 10px;
+  }
+}
+
+.table thead th {
+  color: var(--ad-text-muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* A heading that sorts the rows reads as the heading it is, with an arrow beside it. */
+.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sort:hover {
+  color: var(--ad-text);
+}
+
+.sort:hover .sortName {
+  text-decoration: underline;
+}
+
+.arrow {
+  display: inline-flex;
+  color: var(--ad-text);
+}
+
+/* The arrow of a heading that does not sort the rows now shows only while the pointer rests on it. */
+.arrowIdle {
+  color: var(--ad-text-muted);
+  opacity: 0;
+}
+
+.sort:hover .arrowIdle,
+.sort:focus-visible .arrowIdle {
+  opacity: 0.6;
+}
+
+.table tbody tr:last-child th,
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.table tbody tr {
+  cursor: pointer;
+}
+
+.table tbody tr:hover {
+  background: var(--ad-surface-hover);
+}
+
+.table tbody .picked,
+.table tbody .picked:hover {
+  background: var(--ad-surface-selected);
+}
+
+.rowTitle {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ad-text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.table tbody tr:hover .rowTitle {
+  color: var(--ad-primary);
+}
+
+.rowSubtitle {
+  display: block;
+  color: var(--ad-text-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+/* On a phone the rows stand as a list: the name and the line under it, the mark at the end, and what goes under both. */
+.items {
+  margin: 0 -8px;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 12px;
+  padding: 12px 8px;
+  border-bottom: 1px solid var(--ad-divider);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.item:last-child {
+  border-bottom: 0;
+}
+
+.item:active {
+  background: var(--ad-surface-hover);
+}
+
+.pickedItem,
+.pickedItem:active {
+  background: var(--ad-surface-selected);
+}
+
+.itemMain {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.itemName {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.itemLine {
+  color: var(--ad-text-muted);
+  font-size: 13px;
+}
+
+.itemAside {
+  justify-self: end;
+}
+
+.itemBelow {
+  grid-column: 1 / -1;
+  margin-top: 6px;
+}
+
+/* A row with nothing to show under it keeps no room for it. */
+.itemBelow:empty {
+  display: none;
+}
+
+/* The order of the list is chosen above it, in a line of its own. */
+.sortChoice {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 4px;
+  color: var(--ad-text-muted);
+  font-size: 13px;
+}
+
+.sortSelect {
+  padding: 4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ad-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sortDirection {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ad-text);
+  cursor: pointer;
+}
+
+.sortDirection:active {
+  background: var(--ad-surface-hover);
+}

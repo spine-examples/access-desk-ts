@@ -1,0 +1,105 @@
+/*
+ * Copyright 2026 CodeMatters, Lda.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file
+ * except in compliance with the License. You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+ * either express or implied. See the License for the specific language governing permissions
+ * and limitations under the License.
+ */
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.search {
+  flex: 0 1 320px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--ad-outline);
+  border-radius: var(--ad-radius-control);
+  background: var(--ad-surface);
+  color: var(--ad-text-muted);
+}
+
+.search:focus-within {
+  border-color: var(--ad-accent);
+  outline: var(--ad-focus-outline);
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ad-text);
+  font: inherit;
+}
+
+/* The field around the input shows the focus, so the input shows none of its own. */
+.search input:focus-visible {
+  outline: none;
+}
+
+.choice {
+  position: relative;
+  display: inline-flex;
+}
+
+.select {
+  height: 40px;
+  padding: 0 36px 0 12px;
+  border: 1px solid var(--ad-outline);
+  border-radius: var(--ad-radius-control);
+  background: var(--ad-surface);
+  color: var(--ad-text);
+  font: inherit;
+  font-weight: 500;
+  appearance: none;
+  cursor: pointer;
+}
+
+.select:focus-visible {
+  border-color: var(--ad-accent);
+}
+
+.selectOn {
+  border-color: var(--ad-primary);
+  background: var(--ad-surface-selected);
+  color: var(--ad-primary);
+}
+
+.arrow {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  display: flex;
+  color: var(--ad-text-muted);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.count {
+  margin-left: auto;
+  color: var(--ad-text-muted);
+  font-size: 13px;
+}
+
+/* The place in a text that holds the words typed into the search. */
+.mark {
+  padding: 0 1px;
+  border-radius: 3px;
+  background: var(--ad-highlight);
+  color: inherit;
+}
