@@ -647,6 +647,21 @@ describe("AccessRequestProcessManager should", () => {
         ),
       );
     });
+
+    it("reject an extension while a request for other access to the resource is pending ('RequestAlreadyPending')", async () => {
+      const box = await resourcesBlackBox(testClock());
+      const requester = await givenActiveGrant(box, "req-weaker", 10, twoLevels);
+      await submitAndAssign(box, requester, "req-stronger", "primary", {
+        accessLevel: { name: "Write", rank: 2 },
+      });
+
+      await expectRejection(box, requester, RequestAlreadyPendingSchema, () =>
+        requester.post(
+          SubmitAccessExtensionRequestSchema,
+          submitExtensionRequest("ext-beside-request", { grant: { uuid: "req-weaker" } }),
+        ),
+      );
+    });
   });
 
   describe("reject a 'SubmitAccessExtensionRequest'", () => {
