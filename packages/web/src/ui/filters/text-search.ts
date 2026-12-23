@@ -15,13 +15,13 @@
 /** The search of the words typed into a filter in the texts of a list. */
 export const TextSearch = {
   /**
-   * Checks whether a text holds the words typed into a search, ignoring case.
+   * Checks whether a text holds the words typed into a search, ignoring case and the spaces around them.
    *
    * @param text the text to search in
    * @param words the words typed into the search
    * @returns whether the text holds the words
    */
   holds(text: string, words: string): boolean {
-    return text.toLocaleLowerCase().includes(words.toLocaleLowerCase());
+    return text.toLocaleLowerCase().includes(words.trim().toLocaleLowerCase());
   },
 };

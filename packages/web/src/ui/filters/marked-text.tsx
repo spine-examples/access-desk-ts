@@ -31,7 +31,7 @@ interface MarkedTextProps {
  */
 export function MarkedText({ text, words }: MarkedTextProps): ReactElement {
   const lower = text.toLocaleLowerCase();
-  const sought = words.toLocaleLowerCase();
+  const sought = words.trim().toLocaleLowerCase();
   if (sought === "" || lower.length !== text.length) {
     return <>{text}</>;
   }

@@ -124,7 +124,7 @@ interface CatalogContentProps {
   readonly onPick: (key: string) => void;
 }
 
-/** Shows the resources that pass the filters, that none does, or that the catalog is still read. */
+/** Shows the resources that pass the filters, or why there are none to show. */
 function CatalogContent({ shown, find, picked, onPick }: CatalogContentProps): ReactElement {
   const catalog = useCatalog();
   const grants = useMyGrants();
@@ -132,6 +132,9 @@ function CatalogContent({ shown, find, picked, onPick }: CatalogContentProps): R
   const now = useNow();
   if (catalog.items === undefined) {
     return <UnreadList list="catalog" failed={catalog.failed} />;
+  }
+  if (catalog.items.length === 0) {
+    return <StatusLine>Your organization has no resources yet.</StatusLine>;
   }
   if (shown.length === 0) {
     return <StatusLine>No resource matches the filters.</StatusLine>;

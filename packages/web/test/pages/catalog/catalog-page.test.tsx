@@ -33,7 +33,7 @@ describe("CatalogPage should", () => {
     const router = await openAtMock("/catalog");
     expect(rowsShown()).toHaveLength(8);
 
-    await fillIn(document.body, "Filter by name or description", "customers");
+    await fillIn(document.body, "Filter by name or description", " customers ");
 
     expect(rowsShown()).toEqual([
       "Customer support desk",
@@ -41,7 +41,7 @@ describe("CatalogPage should", () => {
       "Production database",
     ]);
     expect(screen.getByRole("status").textContent).toBe("3 of 8 resources");
-    expect(router.state.location.search).toBe("?find=customers");
+    expect(router.state.location.search).toBe("?find=+customers+");
   });
 
   it("count one resource as one, and none until the catalog is read", async () => {
@@ -68,6 +68,12 @@ describe("CatalogPage should", () => {
 
     expect(rowsShown()).toHaveLength(8);
     expect(screen.getByLabelText<HTMLSelectElement>("Category").value).toBe("");
+  });
+
+  it("tell that the organization has no resources yet", async () => {
+    await openHolding("/catalog", {});
+
+    expect(screen.getByText("Your organization has no resources yet.")).toBeDefined();
   });
 
   it("tell that no resource matches the filters", async () => {
