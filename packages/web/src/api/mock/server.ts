@@ -43,6 +43,7 @@ import {
 } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/rejections_pb.js";
 import {
   AccessRequestIdSchema,
+  type AccessGrantId,
   type ResourceId,
 } from "@access-desk/resources-model/generated/accessdesk/resources/identifiers_pb.js";
 import { OrganizationViewSchema } from "@access-desk/resources-model/generated/accessdesk/resources/organization/organization_pb.js";
@@ -136,14 +137,10 @@ export class MockServer {
     }
   }
 
-  /** Starts the submission of a request for access, unless another one waits for the resource. */
+  /** Starts the submission of a request for access, unless an earlier one stands in its way. */
   #submit(command: SubmitAccessRequest): void {
     const { id, requester, resource, accessLevel, justification, period } = command;
-    const isAnotherPending = [...this.#requests.values()].some(
-      (other) =>
-        other.status === AccessRequestStatus.PENDING && other.resource?.uuid === resource?.uuid,
-    );
-    if (isAnotherPending) {
+    if (this.#isBlocked(resource)) {
       this.#subscriptions.sendEvent(RequestAlreadyPendingSchema, { id });
       return;
     }
@@ -160,9 +157,13 @@ export class MockServer {
     this.#subscriptions.sendEvent(AccessRequestSubmissionStartedSchema, { id });
   }
 
-  /** Starts the submission of a request to extend a grant. */
+  /** Starts the submission of a request to extend a grant, unless an earlier one stands in its way. */
   #extend(command: SubmitAccessExtensionRequest): void {
     const { id, requester, resource, grant, justification, duration } = command;
+    if (this.#isBlocked(resource, grant)) {
+      this.#subscriptions.sendEvent(RequestAlreadyPendingSchema, { id });
+      return;
+    }
     const end = this.#grants.get(grant?.uuid ?? "")?.end;
     const proposedEnd = later(end, Number(duration?.seconds ?? 0n));
     this.#start({
@@ -181,35 +182,67 @@ export class MockServer {
     });
   }
 
-  /** Lists a new request, which is pending after a pause and approved after another. */
+  /**
+   * Checks whether an earlier request keeps another one for the same resource from being sent.
+   *
+   * An extension of one grant does not stand in the way of an extension of
+   * another.
+   */
+  #isBlocked(resource: ResourceId | undefined, grant?: AccessGrantId): boolean {
+    return [...this.#requests.values()].some((earlier) => {
+      const { status } = earlier;
+      const kind = earlier.snapshot?.kind;
+      const extended = kind?.case === "extension" ? kind.value.grant?.uuid : undefined;
+      return (
+        (status === AccessRequestStatus.PENDING ||
+          status === AccessRequestStatus.APPROVAL_STARTED) &&
+        earlier.resource?.uuid === resource?.uuid &&
+        (grant === undefined || extended === undefined || extended === grant.uuid)
+      );
+    });
+  }
+
+  /** Lists a new request as pending after a pause, and approves it after another. */
   #start(request: MessageInitShape<typeof AccessRequestViewSchema>): void {
-    const started = create(AccessRequestViewSchema, {
+    const pending = create(AccessRequestViewSchema, {
       ...request,
-      status: AccessRequestStatus.SUBMISSION_STARTED,
+      status: AccessRequestStatus.PENDING,
       whenSubmitted: currentTime(),
     });
-    this.#putRequest(started);
     this.#later(this.#pace.step, () => {
-      this.#putRequest({ ...started, status: AccessRequestStatus.PENDING });
+      this.#putRequest(pending);
       this.#later(this.#pace.decision, () => {
-        this.#approve(uuidOf(started));
+        this.#approve(uuidOf(pending));
       });
     });
   }
 
-  /** Approves a request that still waits, and creates or extends the grant it asks for. */
+  /** Approves a request that still waits, and gives the access it asks for after a pause. */
   #approve(id: string): void {
     const request = this.#requests.get(id);
     if (request?.status !== AccessRequestStatus.PENDING) {
       return;
     }
-    const whenDecided = currentTime();
+    const approved = {
+      ...request,
+      status: AccessRequestStatus.APPROVAL_STARTED,
+      decidedBy: this.#managerOf(request.resource),
+      whenDecided: currentTime(),
+    };
+    this.#putRequest(approved);
+    this.#later(this.#pace.step, () => {
+      this.#grant(approved, approved.whenDecided);
+    });
+  }
+
+  /** Creates or extends the grant an approved request asks for. */
+  #grant(request: AccessRequestView, whenDecided: Timestamp): void {
     const kind = request.snapshot?.kind;
     if (kind?.case === "newRequest") {
       const { resource, accessLevel, period } = kind.value;
       this.#putGrant(
         create(AccessGrantViewSchema, {
-          id: { uuid: id },
+          id: { uuid: uuidOf(request) },
           grantee: request.requester,
           resource,
           accessLevel,
@@ -225,17 +258,15 @@ export class MockServer {
         this.#putGrant({
           ...extended,
           end: proposedEnd,
-          extension: [...extended.extension, create(AccessRequestIdSchema, { uuid: id })],
+          extension: [
+            ...extended.extension,
+            create(AccessRequestIdSchema, { uuid: uuidOf(request) }),
+          ],
           whenExtended: whenDecided,
         });
       }
     }
-    this.#putRequest({
-      ...request,
-      status: AccessRequestStatus.APPROVED,
-      decidedBy: this.#managerOf(request.resource),
-      whenDecided,
-    });
+    this.#putRequest({ ...request, status: AccessRequestStatus.APPROVED });
   }
 
   /** Finds the manager who decides the requests for a resource. */

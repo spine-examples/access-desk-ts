@@ -34,6 +34,8 @@ import {
   QUICK_DECISIONS,
   SOURCE_REPOSITORIES,
   SOURCE_REPOSITORIES_GRANT,
+  STAGING_CLUSTER,
+  STAGING_CLUSTER_GRANT,
   ask,
   cancellation,
   catalogOf,
@@ -102,6 +104,28 @@ describe("MockApi should", () => {
     expect(outcome.$typeName).toBe(RequestAlreadyPendingSchema.typeName);
   });
 
+  it("reject an extension while another request for the grant or its resource waits for a decision", async () => {
+    const visit = visitMock();
+    const waiting = await outcomeOf(
+      visit,
+      AccessCommands.extend,
+      extension(STAGING_CLUSTER_GRANT, STAGING_CLUSTER, 1),
+    );
+    expect(waiting.$typeName).toBe(RequestAlreadyPendingSchema.typeName);
+
+    const stronger = submission(SOURCE_REPOSITORIES, "Maintain", 3, 7);
+    await outcomeOf(visit, AccessCommands.submit, stronger);
+    await vi.waitFor(async () => {
+      expect(await requestOf(visit, stronger.id?.uuid)).toBeDefined();
+    });
+    const beside = await outcomeOf(
+      visit,
+      AccessCommands.extend,
+      extension(SOURCE_REPOSITORIES_GRANT, SOURCE_REPOSITORIES, 7),
+    );
+    expect(beside.$typeName).toBe(RequestAlreadyPendingSchema.typeName);
+  });
+
   it("cancel a pending request, and reject canceling it again", async () => {
     const visit = visitMock();
     const canceled = await outcomeOf(visit, AccessCommands.cancel, cancellation(PENDING_REQUEST));
@@ -111,14 +135,14 @@ describe("MockApi should", () => {
     expect(again.$typeName).toBe(RequestAlreadyDecidedSchema.typeName);
   });
 
-  it("bring a change of a request to a subscription", async () => {
+  it("bring a new request to a subscription once it is pending", async () => {
     const visit = visitMock();
     const request = submission(DESIGN_LIBRARY, "Viewer", 1, 30);
     const change = await firstChangeOfRequests(visit, () =>
       outcomeOf(visit, AccessCommands.submit, request),
     );
     expect(change.id?.uuid).toBe(request.id?.uuid);
-    expect(change.status).toBe(AccessRequestStatus.SUBMISSION_STARTED);
+    expect(change.status).toBe(AccessRequestStatus.PENDING);
   });
 
   it("let a manager approve a pending request after a pause, and grant the access", async () => {

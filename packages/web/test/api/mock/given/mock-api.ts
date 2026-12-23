@@ -52,6 +52,9 @@ export const ANALYTICS_WAREHOUSE = "b0000000-0000-4000-8000-000000000002";
 /** The ID of the resource John Doe holds a grant of 60 days out of 90 to. */
 export const SOURCE_REPOSITORIES = "b0000000-0000-4000-8000-000000000004";
 
+/** The ID of the resource John Doe waits for an extension of a grant to. */
+export const STAGING_CLUSTER = "b0000000-0000-4000-8000-000000000005";
+
 /** The ID of the resource closed for requests. */
 export const PAYROLL_RECORDS = "b0000000-0000-4000-8000-000000000007";
 
@@ -60,6 +63,9 @@ export const DESIGN_LIBRARY = "b0000000-0000-4000-8000-000000000008";
 
 /** The ID of the grant of John Doe to the source repositories. */
 export const SOURCE_REPOSITORIES_GRANT = "c0000000-0000-4000-8000-000000000002";
+
+/** The ID of the grant of John Doe to the staging cluster, which may last longer and whose extension waits for a manager. */
+export const STAGING_CLUSTER_GRANT = "c0000000-0000-4000-8000-000000000003";
 
 /** The ID of the pending request of John Doe for the analytics warehouse. */
 export const PENDING_REQUEST = "c0000000-0000-4000-8000-000000000001";
