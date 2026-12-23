@@ -149,23 +149,25 @@ export function useSubmission<Schema extends GenMessage<Message>, Ends extends O
 /**
  * Waits until the member's requests list a request, and finds whether it takes too long.
  *
- * The requests never list it while their live updates are stopped, so those
- * are started again first, once for each request.
+ * The requests never list it while their live updates are stopped, or once
+ * the read of them failed. So the updates start again first, and the requests
+ * are read again, once for each request sent.
  *
  * @param unlisted the ID of the request, or nothing while there is none to wait for
  * @returns whether the time to list the request is over
  */
 function useOverdue(unlisted: string | undefined): boolean {
   const { stale, reconnect } = useLiveUpdates();
+  const { failed } = useMyRequests();
   const reconnected = useRef<string>(undefined);
   const [overdue, setOverdue] = useState<string>();
 
   useEffect(() => {
-    if (unlisted !== undefined && stale && reconnected.current !== unlisted) {
+    if (unlisted !== undefined && (stale || failed) && reconnected.current !== unlisted) {
       reconnected.current = unlisted;
       reconnect();
     }
-  }, [unlisted, stale, reconnect]);
+  }, [unlisted, stale, failed, reconnect]);
 
   useEffect(() => {
     if (unlisted === undefined) {

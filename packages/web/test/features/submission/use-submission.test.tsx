@@ -91,6 +91,22 @@ describe("useSubmission should", () => {
     expect(panel.result.current.busy).toBe(false);
   });
 
+  it("read the requests again after a failed first read, and give way to the request they bring", async () => {
+    const { server, panel, open, submit } = await panelOnServer();
+    await connectLists(server, "failure");
+    await open();
+    await submit();
+    expect(server.subscriptions).toHaveLength(1);
+
+    await startSubmission(server);
+    expect(server.subscriptions).toHaveLength(2);
+    await connectLists(server);
+    await listRequest(server, AccessRequestStatus.PENDING);
+
+    expect(panel.result.current.step.kind).toBe("submitted");
+    expect(panel.result.current.busy).toBe(false);
+  });
+
   it("stop waiting for a request that is not listed in time, and give way to it later", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const { server, panel, open, submit } = await panelOnServer();

@@ -118,10 +118,17 @@ export async function panelOnServer() {
   return { server, ...shown };
 }
 
-/** Connects the last subscription of the lists to a server, and answers the reads of the lists with nothing. */
-export async function connectLists(server: ScriptedServer) {
+/** Connects the last subscription of the lists to a server, and answers the reads of the lists with nothing or a failure. */
+export async function connectLists(
+  server: ScriptedServer,
+  answer: "nothing" | "failure" = "nothing",
+) {
   await settle(() => server.subscriptions.at(-1)?.reach("connected"));
-  await answerReads(server);
+  if (answer === "nothing") {
+    await answerReads(server);
+  } else {
+    await failReads(server);
+  }
 }
 
 /** Stops the last subscription of the lists for good, and answers the reads that follow with nothing. */
@@ -135,6 +142,15 @@ function answerReads(server: ScriptedServer) {
   return settle(() => {
     for (const read of server.reads.splice(0)) {
       read.resolve(create(QueryResponseSchema));
+    }
+  });
+}
+
+/** Fails the reads of the lists a server got since the last time. */
+function failReads(server: ScriptedServer) {
+  return settle(() => {
+    for (const read of server.reads.splice(0)) {
+      read.reject(new Error("The server did not answer."));
     }
   });
 }
