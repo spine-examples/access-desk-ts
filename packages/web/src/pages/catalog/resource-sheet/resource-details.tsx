@@ -13,9 +13,11 @@
  */
 
 import type { ReactElement } from "react";
+import type { AccessRequestView } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/access_request_pb.js";
 import type { ResourceCatalogItem } from "@access-desk/resources-model/generated/accessdesk/resources/resource/resource_pb.js";
 import { Sensitivity } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 import { Resources } from "../../../domain/resources.js";
+import { BlockedSubmission } from "../../../features/submission/submission-notice.js";
 import { DetailList } from "../../../ui/list/detail-list.js";
 import { SheetSection } from "../../../ui/sheet/sheet-section.js";
 import { Notice } from "../../../ui/status/notice.js";
@@ -35,20 +37,16 @@ const SENSITIVITY_TONES: Readonly<Record<Sensitivity, Tone>> = {
 interface ResourceDetailsProps {
   /** The resource. */
   readonly item: ResourceCatalogItem;
+  /** The pending request that keeps the member from sending another one, when there is one. */
+  readonly blocking: AccessRequestView | undefined;
 }
 
 /** Shows what a resource is, the rules of access to it, and what the member holds or asked for there. */
-export function ResourceDetails({ item }: ResourceDetailsProps): ReactElement {
+export function ResourceDetails({ item, blocking }: ResourceDetailsProps): ReactElement {
   const classification = Resources.classification(item);
   return (
     <>
-      {item.policy?.openForRequests === true ? null : (
-        <Notice kind="warning">
-          This resource is closed for requests.
-          <br />
-          Its managers open it when it is ready.
-        </Notice>
-      )}
+      <RequestObstacle item={item} blocking={blocking} />
       <SheetSection title="Overview">
         <DetailList
           details={[
@@ -81,5 +79,21 @@ export function ResourceDetails({ item }: ResourceDetailsProps): ReactElement {
       </SheetSection>
       <ResourceRecords item={item} />
     </>
+  );
+}
+
+/** Says why access to a resource may not be requested, or shows nothing when it may. */
+function RequestObstacle({ item, blocking }: ResourceDetailsProps): ReactElement | null {
+  if (item.policy?.openForRequests !== true) {
+    return (
+      <Notice kind="warning">
+        This resource is closed for requests.
+        <br />
+        Its managers open it when it is ready.
+      </Notice>
+    );
+  }
+  return blocking === undefined ? null : (
+    <BlockedSubmission ahead blocking={blocking} resource={item.name} />
   );
 }

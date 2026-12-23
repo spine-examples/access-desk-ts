@@ -13,7 +13,7 @@
  */
 
 import { screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ANALYTICS_WAREHOUSE,
   DESIGN_LIBRARY,
@@ -32,10 +32,13 @@ import {
   stopMocks,
 } from "../../../app/given/workspace.js";
 import { settle } from "../../../given/scripted-server.js";
-import { openForm, pickLevel, submitButton } from "./given/resource-sheet.js";
+import { openForm, pickLevel, submitButton, submitToServer } from "./given/resource-sheet.js";
 
 describe("ResourceSheet should", () => {
-  afterEach(stopMocks);
+  afterEach(() => {
+    vi.useRealTimers();
+    stopMocks();
+  });
 
   it("submit a request, and show it once it awaits a manager", async () => {
     await openAtMock(`/catalog?resource=${DESIGN_LIBRARY}`);
@@ -73,18 +76,36 @@ describe("ResourceSheet should", () => {
     });
   });
 
-  it("lead to the pending request that stands in the way of another", async () => {
+  it("offer no form while a request for the resource waits for a manager, and lead to it", async () => {
     const router = await openAtMock(`/catalog?resource=${ANALYTICS_WAREHOUSE}`);
-    const form = await openForm();
-    await pickLevel(form, "Viewer");
-    await pressIn(form, "1 week");
-    await fillIn(form, /Justification/u, "Look at the shared dashboards.");
+    const details = await panel("Resource details");
+    expect(within(details).queryByRole("button", { name: "Request access" })).toBeNull();
 
-    await pressIn(form, "Submit request");
-    await followIn(form, "Open it");
+    await followIn(details, "Open it");
 
     expect(await panel("Request details")).toBeDefined();
     expect(router.state.location.search).toBe(`?request=${PENDING_REQUEST}`);
+  });
+
+  it("lead to the request sent from elsewhere that a new one was rejected for", async () => {
+    const { form, reject } = await submitToServer();
+
+    await reject();
+
+    expect(within(form).getByText(/^You already have a request for/u)).toBeDefined();
+    await followIn(form, "Open it");
+    expect(await panel("Request details")).toBeDefined();
+  });
+
+  it("lead to My requests once a sent request does not show in time", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { form, startUnlisted } = await submitToServer();
+
+    await startUnlisted();
+
+    expect(within(form).getByText(/^Your request was sent, but/u)).toBeDefined();
+    expect(within(form).getByRole("link", { name: "My requests" })).toBeDefined();
+    expect(submitButton(form).disabled).toBe(false);
   });
 
   it("tell at once that the member already holds the access", async () => {

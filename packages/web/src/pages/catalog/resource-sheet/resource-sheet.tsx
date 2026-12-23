@@ -21,7 +21,6 @@ import {
   ResourceNotOpenForRequestsSchema,
 } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/rejections_pb.js";
 import type { ResourceCatalogItem } from "@access-desk/resources-model/generated/accessdesk/resources/resource/resource_pb.js";
-import type { AccessRequestStatus } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 import { AccessCommands } from "../../../api/commands/access-commands.js";
 import type { Outcome } from "../../../api/commands/command.js";
 import { Requests } from "../../../domain/requests.js";
@@ -30,10 +29,13 @@ import { SendingNotice } from "../../../features/submission/sending-notice.js";
 import { SubmissionActions } from "../../../features/submission/submission-actions.js";
 import {
   BlockedSubmission,
-  FailedSubmission,
+  StartedSubmission,
   UncertainSubmission,
 } from "../../../features/submission/submission-notice.js";
-import { useSubmission } from "../../../features/submission/use-submission.js";
+import {
+  useSubmission,
+  type SubmissionCourse,
+} from "../../../features/submission/use-submission.js";
 import { useForm } from "../../../features/validation/use-form.js";
 import { Sheet } from "../../../ui/sheet/sheet.js";
 import { SheetIntro } from "../../../ui/sheet/sheet-section.js";
@@ -58,11 +60,12 @@ interface ResourceSheetProps {
 /**
  * Shows a resource, and the form that requests access to it.
  *
- * The head names the step, Resource details or Request access, and the content of
- * both opens with the resource's name and description. The form opens from
- * the details, and Cancel returns to them with its values kept. A resource
- * closed for requests shows its details alone. The request is sent once, with
- * an identifier of its own. How the sending goes shows above the buttons, and
+ * The head names the step, Resource details or Request access, and the
+ * content of both opens with the resource's name and description. The form
+ * opens from the details, and Cancel returns to them with its values kept. A
+ * resource closed for requests shows its details alone, and so does one whose
+ * earlier request stands in the way. The request is sent once, with an
+ * identifier of its own. How the sending goes shows above the buttons, and
  * the form stays locked until the server answers. Once the request awaits a
  * manager's decision, the form gives way to what was submitted.
  */
@@ -84,7 +87,8 @@ export function ResourceSheet({
   );
   const formId = useId();
   const { step } = submission;
-  const offered = item.policy?.openForRequests === true;
+  const blocking = Requests.blocking(asked);
+  const offered = item.policy?.openForRequests === true && blocking === undefined;
   return (
     <Sheet
       step={step.kind}
@@ -100,8 +104,8 @@ export function ResourceSheet({
             ended={(outcome) => (
               <RequestAccessEnded
                 outcome={outcome}
-                status={submission.sent?.status}
-                blocking={Requests.blocking(asked)}
+                submission={submission}
+                blocking={blocking}
                 resource={item.name}
                 level={form.values.level}
               />
@@ -121,7 +125,7 @@ export function ResourceSheet({
       }
     >
       <SheetIntro title={item.name} text={item.description} />
-      {step.kind === "details" ? <ResourceDetails item={item} /> : null}
+      {step.kind === "details" ? <ResourceDetails item={item} blocking={blocking} /> : null}
       {step.kind === "form" ? (
         <RequestAccessForm id={formId} item={item} form={form} submission={submission} />
       ) : null}
@@ -134,8 +138,8 @@ export function ResourceSheet({
 interface RequestAccessEndedProps {
   /** The outcome the request ended with. */
   readonly outcome: Outcome<typeof AccessCommands.submit.outcomes>;
-  /** The status of the request, or nothing until the member's requests list it. */
-  readonly status: AccessRequestStatus | undefined;
+  /** The submission of the request. */
+  readonly submission: SubmissionCourse;
   /** The pending request that stands in the way of this one, when there is one. */
   readonly blocking: AccessRequestView | undefined;
   /** The name of the resource. */
@@ -147,7 +151,7 @@ interface RequestAccessEndedProps {
 /** Shows the end of the request once the server answered, or nothing while it still checks it. */
 function RequestAccessEnded({
   outcome,
-  status,
+  submission,
   blocking,
   resource,
   level,
@@ -165,10 +169,10 @@ function RequestAccessEnded({
       return <BlockedSubmission blocking={blocking} resource={resource} />;
     case AccessRequestSubmissionStartedSchema.typeName:
       return (
-        <FailedSubmission status={status}>
+        <StartedSubmission submission={submission}>
           The request was not submitted: you already have this access for part of this time, or the
           period is too long.
-        </FailedSubmission>
+        </StartedSubmission>
       );
   }
 }

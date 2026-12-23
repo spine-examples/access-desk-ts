@@ -16,7 +16,10 @@ import { within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { AccessGrantViewSchema } from "@access-desk/resources-model/generated/accessdesk/resources/access/grant/resource_access_pb.js";
 import { AccessRequestStatus } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
-import { SOURCE_REPOSITORIES_GRANT } from "../../../api/mock/given/mock-api.js";
+import {
+  SOURCE_REPOSITORIES_GRANT,
+  STAGING_CLUSTER_GRANT,
+} from "../../../api/mock/given/mock-api.js";
 import {
   RESOURCE,
   extensionOf,
@@ -26,6 +29,7 @@ import {
 } from "../../../app/given/records.js";
 import {
   detailIn,
+  followIn,
   linesIn,
   openAtMock,
   panel,
@@ -33,7 +37,7 @@ import {
   stopMocks,
 } from "../../../app/given/workspace.js";
 import { settle } from "../../../given/scripted-server.js";
-import { STAGING_CLUSTER_GRANT, closedResource, extendBy, sentOn } from "./given/grant-sheet.js";
+import { closedResource, extendBy, sentOn } from "./given/grant-sheet.js";
 
 describe("GrantSheet should", () => {
   afterEach(stopMocks);
@@ -68,6 +72,24 @@ describe("GrantSheet should", () => {
 
     expect(within(details).queryByRole("button", { name: "Request extension" })).toBeNull();
     expect(within(details).getByRole("link", { name: /^Extension/u })).toBeDefined();
+  });
+
+  it("offer no extension while a request for the same resource waits for a manager, and lead to it", async () => {
+    const active = grantOf("Read", -1, 1);
+    const stronger = requestOf("Write");
+    await openHolding(`/access?grant=${active.id?.uuid ?? ""}`, {
+      resources: [RESOURCE],
+      grants: [active],
+      requests: [stronger],
+    });
+    const details = await panel("Access details");
+
+    expect(within(details).queryByRole("button", { name: "Request extension" })).toBeNull();
+    expect(
+      within(details).getByText(/^You already have a request for Production database/u),
+    ).toBeDefined();
+    await followIn(details, "Open it");
+    expect(detailIn(await panel("Request details"), "Access level")).toBe("Write");
   });
 
   it("offer no extension while the resource is closed for requests, and say so", async () => {

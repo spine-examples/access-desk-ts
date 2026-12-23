@@ -21,9 +21,6 @@ import { fillIn } from "../../../../app/given/workspace.js";
 import { openResource } from "../../../../domain/given/resources.js";
 import { settle } from "../../../../given/scripted-server.js";
 
-/** The ID of the grant of John Doe to the staging cluster, which may last longer and whose extension waits for a manager. */
-export const STAGING_CLUSTER_GRANT = "c0000000-0000-4000-8000-000000000003";
-
 /** Fills the form that extends a grant by days. */
 export async function extendBy(form: HTMLElement, days: string) {
   await fillIn(form, "Extend by unit", "days");

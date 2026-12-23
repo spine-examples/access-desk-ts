@@ -29,6 +29,7 @@ import {
 } from "../../../features/member/member-context.js";
 import { Paths } from "../../../features/member/paths.js";
 import { RequestStatusBadge } from "../../../features/requests/request-status-badge.js";
+import { BlockedSubmission } from "../../../features/submission/submission-notice.js";
 import { DetailList } from "../../../ui/list/detail-list.js";
 import { List, ListItem } from "../../../ui/list/list.js";
 import { SheetSection } from "../../../ui/sheet/sheet-section.js";
@@ -40,8 +41,8 @@ interface GrantDetailsProps {
   readonly grant: AccessGrantView;
   /** The resource of the grant, or nothing while the catalog does not list it. */
   readonly item: ResourceCatalogItem | undefined;
-  /** The extension request of the grant that waits for a check or a decision. */
-  readonly waiting: AccessRequestView | undefined;
+  /** The pending request that keeps the member from extending the grant, when there is one. */
+  readonly blocking: AccessRequestView | undefined;
   /** The seconds the grant may still grow by, or nothing when its resource sets no limit. */
   readonly room: number | undefined;
 }
@@ -54,7 +55,7 @@ interface GrantDetailsProps {
  * one that gave the access, then its extensions, in the order the member
  * sent them. Each links to its details.
  */
-export function GrantDetails({ grant, item, waiting, room }: GrantDetailsProps): ReactElement {
+export function GrantDetails({ grant, item, blocking, room }: GrantDetailsProps): ReactElement {
   const requests = useMyRequests();
   const now = useNow();
   const state = Grants.stateOf(grant, now);
@@ -87,8 +88,8 @@ export function GrantDetails({ grant, item, waiting, room }: GrantDetailsProps):
           ]}
         />
       </SheetSection>
-      {state === "active" && waiting === undefined && item !== undefined ? (
-        <ExtensionObstacle item={item} room={room} />
+      {state === "active" && item !== undefined ? (
+        <ExtensionObstacle item={item} room={room} blocking={blocking} />
       ) : null}
       {behind.length === 0 ? null : (
         <SheetSection title="Requests">
@@ -115,10 +116,20 @@ interface ExtensionObstacleProps {
   readonly item: ResourceCatalogItem;
   /** The seconds the grant may still grow by, or nothing when its resource sets no limit. */
   readonly room: number | undefined;
+  /** The pending request that keeps the member from extending the grant, when there is one. */
+  readonly blocking: AccessRequestView | undefined;
 }
 
-/** Says why active access may not be extended, or shows nothing when it may. */
-function ExtensionObstacle({ item, room }: ExtensionObstacleProps): ReactElement | null {
+/**
+ * Says why active access may not be extended, or shows nothing when it may.
+ *
+ * An extension that waits already shows nothing either, as the requests
+ * behind the grant list it.
+ */
+function ExtensionObstacle({ item, room, blocking }: ExtensionObstacleProps): ReactElement | null {
+  if (blocking !== undefined && Requests.isExtension(blocking)) {
+    return null;
+  }
   if (room === 0) {
     return (
       <Notice kind="warning">
@@ -126,10 +137,15 @@ function ExtensionObstacle({ item, room }: ExtensionObstacleProps): ReactElement
       </Notice>
     );
   }
-  return item.policy?.openForRequests === true ? null : (
-    <Notice kind="warning">
-      {item.name} is closed for requests, so this access cannot be extended now.
-    </Notice>
+  if (item.policy?.openForRequests !== true) {
+    return (
+      <Notice kind="warning">
+        {item.name} is closed for requests, so this access cannot be extended now.
+      </Notice>
+    );
+  }
+  return blocking === undefined ? null : (
+    <BlockedSubmission ahead blocking={blocking} resource={item.name} />
   );
 }
 

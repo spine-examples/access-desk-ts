@@ -20,7 +20,6 @@ import {
   RequestAlreadyPendingSchema,
   ResourceNotOpenForRequestsSchema,
 } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/rejections_pb.js";
-import type { AccessRequestStatus } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 import { AccessCommands } from "../../../api/commands/access-commands.js";
 import type { Outcome } from "../../../api/commands/command.js";
 import { Grants } from "../../../domain/grants.js";
@@ -31,10 +30,13 @@ import { SendingNotice } from "../../../features/submission/sending-notice.js";
 import { SubmissionActions } from "../../../features/submission/submission-actions.js";
 import {
   BlockedSubmission,
-  FailedSubmission,
+  StartedSubmission,
   UncertainSubmission,
 } from "../../../features/submission/submission-notice.js";
-import { useSubmission } from "../../../features/submission/use-submission.js";
+import {
+  useSubmission,
+  type SubmissionCourse,
+} from "../../../features/submission/use-submission.js";
 import { useForm } from "../../../features/validation/use-form.js";
 import { Sheet } from "../../../ui/sheet/sheet.js";
 import { SheetIntro } from "../../../ui/sheet/sheet-section.js";
@@ -62,10 +64,11 @@ interface GrantSheetProps {
  * The head names the step, Access details or Request extension, and the
  * content of both opens with the resource's name and description. The form
  * opens from the details of an active grant that may last longer, while its
- * resource is open for requests, and Cancel returns to them with its values
- * kept. How the sending goes shows above the buttons, and the form stays
- * locked until the server answers. Once the extension awaits a manager's
- * decision, the form gives way to what was submitted.
+ * resource is open for requests and no earlier request stands in the way.
+ * Cancel returns to the details with the values of the form kept. How the
+ * sending goes shows above the buttons, and the form stays locked until the
+ * server answers. Once the extension awaits a manager's decision, the form
+ * gives way to what was submitted.
  */
 export function GrantSheet({ grant, enters, leaving, onClose }: GrantSheetProps): ReactElement {
   const catalog = useCatalog();
@@ -75,8 +78,8 @@ export function GrantSheet({ grant, enters, leaving, onClose }: GrantSheetProps)
   const name = RecordNames.resourceName(catalog, grant);
   const active = Grants.stateOf(grant, now) === "active";
   const room = ExtensionModel.roomSeconds(grant, item);
-  const waiting = requests.openExtensionByGrant.get(grant.id?.uuid ?? "");
   const asked = requests.byResource.get(grant.resource?.uuid ?? "") ?? [];
+  const blocking = Requests.blocking(asked, grant);
   const form = useForm(ExtensionModel.of(grant, item));
   const submission = useSubmission(
     { command: AccessCommands.extend, started: AccessExtensionRequestSubmissionStartedSchema },
@@ -85,7 +88,7 @@ export function GrantSheet({ grant, enters, leaving, onClose }: GrantSheetProps)
   const formId = useId();
   const { step } = submission;
   const open = item?.policy?.openForRequests === true;
-  const extendable = active && open && waiting === undefined && room !== 0;
+  const extendable = active && open && blocking === undefined && room !== 0;
   const endedMeanwhile = !active && submission.sending.status === "idle";
   return (
     <Sheet
@@ -104,8 +107,8 @@ export function GrantSheet({ grant, enters, leaving, onClose }: GrantSheetProps)
             ended={(outcome) => (
               <ExtensionEnded
                 outcome={outcome}
-                status={submission.sent?.status}
-                blocking={Requests.blocking(asked, grant)}
+                submission={submission}
+                blocking={blocking}
                 resource={name}
               />
             )}
@@ -125,7 +128,7 @@ export function GrantSheet({ grant, enters, leaving, onClose }: GrantSheetProps)
     >
       <SheetIntro title={name} text={item?.description} />
       {step.kind === "details" ? (
-        <GrantDetails grant={grant} item={item} waiting={waiting} room={room} />
+        <GrantDetails grant={grant} item={item} blocking={blocking} room={room} />
       ) : null}
       {step.kind === "form" ? (
         <ExtensionForm id={formId} form={form} grant={grant} room={room} submission={submission} />
@@ -141,8 +144,8 @@ export function GrantSheet({ grant, enters, leaving, onClose }: GrantSheetProps)
 interface ExtensionEndedProps {
   /** The outcome the request ended with. */
   readonly outcome: Outcome<typeof AccessCommands.extend.outcomes>;
-  /** The status of the request, or nothing until the member's requests list it. */
-  readonly status: AccessRequestStatus | undefined;
+  /** The submission of the request. */
+  readonly submission: SubmissionCourse;
   /** The pending request that stands in the way of this one, when there is one. */
   readonly blocking: AccessRequestView | undefined;
   /** The name of the resource. */
@@ -152,17 +155,17 @@ interface ExtensionEndedProps {
 /** Shows the end of the extension request once the server answered, or nothing while it still checks it. */
 function ExtensionEnded({
   outcome,
-  status,
+  submission,
   blocking,
   resource,
 }: ExtensionEndedProps): ReactElement | null {
   switch (outcome.$typeName) {
     case AccessExtensionRequestSubmissionStartedSchema.typeName:
       return (
-        <FailedSubmission status={status}>
+        <StartedSubmission submission={submission}>
           The extension was not submitted: this access has ended, or the added time overlaps other
           access or is too long.
-        </FailedSubmission>
+        </StartedSubmission>
       );
     case ResourceNotOpenForRequestsSchema.typeName:
       return <Notice kind="error">{resource} is now closed for requests.</Notice>;

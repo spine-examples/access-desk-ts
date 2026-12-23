@@ -12,8 +12,15 @@
  * and limitations under the License.
  */
 
+import { create } from "@bufbuild/protobuf";
 import { fireEvent, within } from "@testing-library/react";
-import { panel, pressIn } from "../../../../app/given/workspace.js";
+import { AccessRequestViewSchema } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/access_request_pb.js";
+import type { SubmitAccessRequest } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/commands_pb.js";
+import { AccessRequestSubmissionStartedSchema } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/events_pb.js";
+import { RequestAlreadyPendingSchema } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/rejections_pb.js";
+import { RESOURCE, openHolding, requestOf } from "../../../../app/given/records.js";
+import { fillIn, panel, pressIn } from "../../../../app/given/workspace.js";
+import { passListingTime } from "../../../../features/submission/given/use-submission.js";
 import { settle } from "../../../../given/scripted-server.js";
 
 /** Opens the form that requests access from the panel of a resource. */
@@ -32,4 +39,35 @@ export async function pickLevel(form: HTMLElement, level: string) {
 /** Finds the button that submits the form. */
 export function submitButton(form: HTMLElement) {
   return within(form).getByRole<HTMLButtonElement>("button", { name: "Submit request" });
+}
+
+/** Submits a request for a resource the member asked for nothing yet, to a server that accepts it. */
+export async function submitToServer() {
+  const server = await openHolding(`/catalog?resource=${RESOURCE.id?.uuid ?? ""}`, {
+    resources: [RESOURCE],
+  });
+  const form = await openForm();
+  await pickLevel(form, "Read");
+  await pressIn(form, "1 day");
+  await fillIn(form, /Justification/u, "Look at the invoices.");
+  await pressIn(form, "Submit request");
+  const posting = server.postings[0];
+  await settle(() => posting?.accept());
+  return {
+    form,
+    /** Starts the submission of the request, and lets the time to list it pass. */
+    startUnlisted: async () => {
+      const { id } = posting?.command as SubmitAccessRequest;
+      await settle(() => posting?.end(create(AccessRequestSubmissionStartedSchema, { id })));
+      await passListingTime();
+    },
+    /** Rejects the request, as the member sent another one from elsewhere meanwhile. */
+    reject: async () => {
+      const { id } = posting?.command as SubmitAccessRequest;
+      await settle(() =>
+        server.subscriptions[0]?.bring(AccessRequestViewSchema, requestOf("Write")),
+      );
+      await settle(() => posting?.end(create(RequestAlreadyPendingSchema, { id })));
+    },
+  };
 }
