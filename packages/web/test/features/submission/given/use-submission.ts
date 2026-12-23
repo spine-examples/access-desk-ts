@@ -15,8 +15,8 @@
 import { create } from "@bufbuild/protobuf";
 import type { ClientRequest } from "@spine-event-engine/client-web";
 import { QueryResponseSchema } from "@spine-event-engine/proto/client";
-import { cleanup, renderHook, waitFor } from "@testing-library/react";
-import { expect } from "vitest";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { expect, vi } from "vitest";
 import { AccessRequestViewSchema } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/access_request_pb.js";
 import type { SubmitAccessRequest } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/commands_pb.js";
 import { AccessRequestSubmissionStartedSchema } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/events_pb.js";
@@ -118,23 +118,50 @@ export async function panelOnServer() {
   return { server, ...shown };
 }
 
-/** Starts the submission a panel sent to a server, and fails the server's check of the request. */
-export async function failCheck(server: ScriptedServer) {
-  await settle(() => server.subscriptions[0]?.reach("connected"));
-  await settle(() => {
-    for (const read of server.reads) {
+/** Connects the last subscription of the lists to a server, and answers the reads of the lists with nothing. */
+export async function connectLists(server: ScriptedServer) {
+  await settle(() => server.subscriptions.at(-1)?.reach("connected"));
+  await answerReads(server);
+}
+
+/** Stops the last subscription of the lists for good, and answers the reads that follow with nothing. */
+export async function stopLists(server: ScriptedServer) {
+  await settle(() => server.subscriptions.at(-1)?.fail());
+  await answerReads(server);
+}
+
+/** Answers the reads of the lists a server got since the last time with nothing. */
+function answerReads(server: ScriptedServer) {
+  return settle(() => {
+    for (const read of server.reads.splice(0)) {
       read.resolve(create(QueryResponseSchema));
     }
   });
+}
+
+/** Starts the submission a panel sent to a server. */
+export async function startSubmission(server: ScriptedServer) {
   const posting = server.postings[0];
-  const { id } = posting?.command as SubmitAccessRequest;
   await settle(() => posting?.accept());
-  await settle(() => posting?.end(create(AccessRequestSubmissionStartedSchema, { id })));
-  const failed = create(AccessRequestViewSchema, {
-    id,
-    status: AccessRequestStatus.SUBMISSION_FAILED,
-  });
-  await settle(() => server.subscriptions[0]?.bring(AccessRequestViewSchema, failed));
+  await settle(() =>
+    posting?.end(create(AccessRequestSubmissionStartedSchema, { id: sentTo(server) })),
+  );
+}
+
+/** Brings the request a panel sent to the lists, with the status it reached. */
+export async function listRequest(server: ScriptedServer, status: AccessRequestStatus) {
+  const request = create(AccessRequestViewSchema, { id: sentTo(server), status });
+  await settle(() => server.subscriptions.at(-1)?.bring(AccessRequestViewSchema, request));
+}
+
+/** Finds the ID of the request a panel sent to a server. */
+function sentTo(server: ScriptedServer) {
+  return (server.postings[0]?.command as SubmitAccessRequest).id;
+}
+
+/** Lets the time a panel waits for a request to be listed pass. */
+export async function passListingTime() {
+  await act(() => vi.advanceTimersByTimeAsync(10_000));
 }
 
 /** Takes the panels away, and then closes the mocks they talked to. */

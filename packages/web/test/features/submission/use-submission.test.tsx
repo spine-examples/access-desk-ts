@@ -12,19 +12,26 @@
  * and limitations under the License.
  */
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { AccessRequestStatus } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 import { settle } from "../../given/scripted-server.js";
 import {
-  failCheck,
+  connectLists,
   leavePanels,
+  listRequest,
   panelOfNewAccess,
   panelOnServer,
+  passListingTime,
+  startSubmission,
+  stopLists,
   waitForStep,
 } from "./given/use-submission.js";
 
 describe("useSubmission should", () => {
-  afterEach(leavePanels);
+  afterEach(async () => {
+    vi.useRealTimers();
+    await leavePanels();
+  });
 
   it("lead from the details to the form and back, with the form kept as filled in", async () => {
     const { panel, open, answer } = await panelOfNewAccess();
@@ -57,11 +64,50 @@ describe("useSubmission should", () => {
     const { server, panel, open, submit } = await panelOnServer();
     await open();
     await submit();
+    await connectLists(server);
+    await startSubmission(server);
 
-    await failCheck(server);
+    await listRequest(server, AccessRequestStatus.SUBMISSION_FAILED);
 
     expect(panel.result.current.step.kind).toBe("form");
     expect(panel.result.current.sent?.status).toBe(AccessRequestStatus.SUBMISSION_FAILED);
+  });
+
+  it("start the live updates again once they stopped, and give way to the request they bring", async () => {
+    const { server, panel, open, submit } = await panelOnServer();
+    await connectLists(server);
+    await stopLists(server);
+    await open();
+    await submit();
+    expect(server.subscriptions).toHaveLength(1);
+
+    await startSubmission(server);
+    expect(server.subscriptions).toHaveLength(2);
+    expect(panel.result.current.busy).toBe(true);
+    await connectLists(server);
+    await listRequest(server, AccessRequestStatus.PENDING);
+
+    expect(panel.result.current.step.kind).toBe("submitted");
+    expect(panel.result.current.busy).toBe(false);
+  });
+
+  it("stop waiting for a request that is not listed in time, and give way to it later", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { server, panel, open, submit } = await panelOnServer();
+    await connectLists(server);
+    await stopLists(server);
+    await open();
+    await submit();
+    await startSubmission(server);
+    await stopLists(server);
+    expect(panel.result.current).toMatchObject({ busy: true, overdue: false });
+
+    await passListingTime();
+
+    expect(panel.result.current).toMatchObject({ busy: false, overdue: true });
+    expect(server.subscriptions).toHaveLength(2);
+    await listRequest(server, AccessRequestStatus.PENDING);
+    expect(panel.result.current).toMatchObject({ overdue: false, step: { kind: "submitted" } });
   });
 
   it("forget that a sending failed once the member changes the form", async () => {

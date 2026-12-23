@@ -19,24 +19,36 @@ import { AccessRequestStatus } from "@access-desk/resources-model/generated/acce
 import { Requests } from "../../domain/requests.js";
 import { Notice } from "../../ui/status/notice.js";
 import { Paths } from "../member/paths.js";
+import type { SubmissionCourse } from "./use-submission.js";
 
-/** The props of the notice of a request that failed its checks. */
-interface FailedSubmissionProps {
-  /** The status of the request, or nothing until the member's requests list it. */
-  readonly status: AccessRequestStatus | undefined;
-  /** The words of the notice. */
+/** The props of the notice of a request the server started to check. */
+interface StartedSubmissionProps {
+  /** The submission of the request. */
+  readonly submission: SubmissionCourse;
+  /** The words of the notice of a request that failed its checks. */
   readonly children: ReactNode;
 }
 
 /**
- * Shows why a request the server started failed its checks.
+ * Shows why a request the server started failed its checks, or that it does not show in time.
  *
  * While the server still checks the request, the button that sent it spins
  * and this shows nothing. Once the request awaits a manager, the panel shows
  * the request in place of the form.
  */
-export function FailedSubmission({ status, children }: FailedSubmissionProps): ReactElement | null {
-  return status === AccessRequestStatus.SUBMISSION_FAILED ? (
+export function StartedSubmission({
+  submission,
+  children,
+}: StartedSubmissionProps): ReactElement | null {
+  if (submission.overdue) {
+    return (
+      <Notice kind="waiting">
+        Your request was sent, but it does not show here yet. Look for it in{" "}
+        <Link to="/requests">My requests</Link> before sending it again.
+      </Notice>
+    );
+  }
+  return submission.sent?.status === AccessRequestStatus.SUBMISSION_FAILED ? (
     <Notice kind="error">{children}</Notice>
   ) : null;
 }
@@ -49,17 +61,20 @@ interface BlockedSubmissionProps {
   readonly resource: string;
   /** Whether the new request asks for an extension of a grant. */
   readonly extending?: boolean;
+  /** Whether the notice stands in place of the button that opens the form, not after a sending. */
+  readonly ahead?: boolean;
 }
 
-/** Shows that an earlier request awaits a manager, so a new one was not sent, with the way to it. */
+/** Shows that an earlier request awaits a manager, so a new one is not sent, with the way to it. */
 export function BlockedSubmission({
   blocking,
   resource,
   extending = false,
+  ahead = false,
 }: BlockedSubmissionProps): ReactElement {
   const extension = extending && blocking !== undefined && Requests.isExtension(blocking);
   return (
-    <Notice kind="error">
+    <Notice kind={ahead ? "warning" : "error"}>
       You already have {extension ? "an extension of this access" : `a request for ${resource}`}{" "}
       waiting for a manager.{" "}
       {blocking === undefined ? (

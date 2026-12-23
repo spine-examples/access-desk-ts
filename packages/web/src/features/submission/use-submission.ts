@@ -14,12 +14,12 @@
 
 import type { Message, MessageShape } from "@bufbuild/protobuf";
 import type { GenMessage } from "@bufbuild/protobuf/codegenv2";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { AccessRequestView } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/access_request_pb.js";
 import { AccessRequestStatus } from "@access-desk/resources-model/generated/accessdesk/resources/values_pb.js";
 import type { CommandKind, Outcomes, Sending } from "../../api/commands/command.js";
 import { useCommand } from "../../api/commands/use-command.js";
-import { useMyRequests } from "../member/member-context.js";
+import { useLiveUpdates, useMyRequests } from "../member/member-context.js";
 import type { Form } from "../validation/use-form.js";
 
 /**
@@ -33,6 +33,9 @@ export type SubmissionStep =
   | { readonly kind: "details" }
   | { readonly kind: "form" }
   | { readonly kind: "submitted"; readonly request: AccessRequestView };
+
+/** The time the member's requests may take to list a request the server started. */
+const LISTING_MS = 10_000;
 
 /** The views of a panel that submits a request: the thing the request is about, or the form. */
 type SubmissionView = "details" | "form";
@@ -59,6 +62,10 @@ export interface SubmissionCourse {
   readonly step: SubmissionStep;
   /** Whether the request is on its way or still checked, so the form waits. */
   readonly busy: boolean;
+  /** The request sent, once the member's requests list it. */
+  readonly sent: AccessRequestView | undefined;
+  /** Whether the server started the submission, but the member's requests did not list it in time. */
+  readonly overdue: boolean;
   /** Opens the form, its values kept. */
   readonly openForm: () => void;
   /** Returns from the form to the details, its values kept. */
@@ -74,8 +81,6 @@ export interface Submission<
 > extends SubmissionCourse {
   /** The stage the sending of the form as it stands reached. */
   readonly sending: Sending<Ends>;
-  /** The request sent, once the member's requests list it. */
-  readonly sent: AccessRequestView | undefined;
   /** Sends the command a function builds from the ID of the new request. */
   readonly send: (build: (id: string) => MessageShape<Schema>) => void;
 }
@@ -86,10 +91,13 @@ export interface Submission<
  * 1. The panel shows the details, and the form opens from them. Returning
  *    to the details keeps the values of the form.
  * 2. The request is sent once, with an ID of its own.
- * 3. Once the server started the submission, the form waits while the
- *    request is checked.
+ * 3. Once the server started the submission, the form waits until the
+ *    member's requests list the request, as they do once it is checked.
  * 4. A request that passed the checks awaits a manager's decision, and the
  *    form gives way to it.
+ *
+ * The form waits ten seconds for the request to be listed. It is free again
+ * then, and gives way to the request all the same once it is listed later.
  *
  * How a sending ended says nothing about a form changed since, so a change
  * of the form forgets it.
@@ -110,17 +118,16 @@ export function useSubmission<Schema extends GenMessage<Message>, Ends extends O
   const sending: Sending<Ends> = current === undefined ? { status: "idle" } : command.sending;
   const sent = current === undefined ? undefined : requests.byId.get(current.id);
   const started = sending.status === "ended" && sending.outcome.$typeName === kind.started.typeName;
-  const checking =
-    started && (sent === undefined || sent.status === AccessRequestStatus.SUBMISSION_STARTED);
+  const unlisted = started && sent === undefined ? current?.id : undefined;
+  const overdue = useOverdue(unlisted);
   const submitted =
-    started && !checking && sent?.status !== AccessRequestStatus.SUBMISSION_FAILED
-      ? sent
-      : undefined;
+    started && sent?.status !== AccessRequestStatus.SUBMISSION_FAILED ? sent : undefined;
   return {
     step: stepOf(view, submitted),
-    busy: sending.status === "sending" || checking,
+    busy: sending.status === "sending" || (unlisted !== undefined && !overdue),
     sending,
     sent,
+    overdue,
     send: (build) => {
       const id = crypto.randomUUID();
       setLast({ id, values: form.values });
@@ -137,6 +144,42 @@ export function useSubmission<Schema extends GenMessage<Message>, Ends extends O
       setView("details");
     },
   };
+}
+
+/**
+ * Waits until the member's requests list a request, and finds whether it takes too long.
+ *
+ * The requests never list it while their live updates are stopped, so those
+ * are started again first, once for each request.
+ *
+ * @param unlisted the ID of the request, or nothing while there is none to wait for
+ * @returns whether the time to list the request is over
+ */
+function useOverdue(unlisted: string | undefined): boolean {
+  const { stale, reconnect } = useLiveUpdates();
+  const reconnected = useRef<string>(undefined);
+  const [overdue, setOverdue] = useState<string>();
+
+  useEffect(() => {
+    if (unlisted !== undefined && stale && reconnected.current !== unlisted) {
+      reconnected.current = unlisted;
+      reconnect();
+    }
+  }, [unlisted, stale, reconnect]);
+
+  useEffect(() => {
+    if (unlisted === undefined) {
+      return undefined;
+    }
+    const timer = setTimeout(() => {
+      setOverdue(unlisted);
+    }, LISTING_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [unlisted]);
+
+  return unlisted !== undefined && overdue === unlisted;
 }
 
 /** Finds the step a panel shows: the details, the form, or the request once it awaits a manager. */
