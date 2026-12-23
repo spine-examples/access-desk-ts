@@ -15,7 +15,7 @@
 import { generateKeyPairSync } from "node:crypto";
 import { create, type Message, type MessageShape } from "@bufbuild/protobuf";
 import type { GenMessage } from "@bufbuild/protobuf/codegenv2";
-import { Client } from "@spine-event-engine/client-web";
+import { Client, event } from "@spine-event-engine/client-web";
 import { AnyPacker } from "@spine-event-engine/core";
 import { EmailAddressSchema, UserIdSchema } from "@spine-event-engine/proto";
 import {
@@ -371,6 +371,44 @@ export async function post<Schema extends GenMessage<Message>>(
   const client = browserClient(running, as);
   try {
     return (await client.onBehalfOf(as.person).post(schema, command)).kind;
+  } catch (error) {
+    return error instanceof Error ? `refused: ${error.message}` : "refused";
+  } finally {
+    await client.close();
+  }
+}
+
+/**
+ * Sends a command through the gateway as a page does, watching how it ends.
+ *
+ * Answers with the name of the event or rejection the command ended with, or
+ * `undefined` when nothing came within fifteen seconds. An answer that starts
+ * with `refused` says that the gateway refused the subscription or the command.
+ */
+export async function postAndWatch<Schema extends GenMessage<Message>>(
+  running: Running,
+  as: Acting,
+  schema: Schema,
+  command: MessageShape<Schema>,
+  outcomes: readonly [GenMessage<Message>, ...GenMessage<Message>[]],
+): Promise<string | undefined> {
+  const client = browserClient(running, as);
+  const received: string[] = [];
+  try {
+    const watched = event(...outcomes).observe((outcome) => {
+      received.push(outcome.$typeName.split(".").pop() ?? "");
+    });
+    const posted = await client
+      .onBehalfOf(as.person)
+      .postAndSubscribe(schema, command, [watched], { activationTimeoutMs: 5_000 });
+    if (posted.kind !== "accepted") {
+      return "refused";
+    }
+    const [first] = await eventually(
+      () => Promise.resolve(received),
+      (names) => names.length > 0,
+    );
+    return first;
   } catch (error) {
     return error instanceof Error ? `refused: ${error.message}` : "refused";
   } finally {

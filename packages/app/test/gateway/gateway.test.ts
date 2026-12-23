@@ -55,6 +55,7 @@ import {
   registerOversizedResource,
   registerResource,
   submitRequest,
+  submitRequestAndWatch,
   watchCatalog,
 } from "./given/resources.js";
 import {
@@ -392,6 +393,21 @@ describe("The gateway should", () => {
       expect(requests).toMatchObject([
         { id: { uuid: "req-1" }, snapshot: { requester: { uuid: maya.person } } },
       ]);
+    });
+
+    it("let a member watch how submitting their request ends", async () => {
+      const running = await givenGateway();
+      const noah = await givenOpenResource(running);
+      const maya = await givenMaya(running, noah);
+
+      expect(await submitRequestAndWatch(running, maya, "req-1")).toBe(
+        "AccessRequestSubmissionStarted",
+      );
+      await eventually(
+        () => readRequests(running, maya),
+        (views) => views !== "refused" && views.length === 1,
+      );
+      expect(await submitRequestAndWatch(running, maya, "req-2")).toBe("RequestAlreadyPending");
     });
 
     it("show a member their own requests, and nobody else's", async () => {

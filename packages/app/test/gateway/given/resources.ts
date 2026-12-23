@@ -24,6 +24,8 @@ import {
 } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/access_request_pb.js";
 import { AccessRequestViewQuery } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/access_request_query.js";
 import { SubmitAccessRequestSchema } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/commands_pb.js";
+import { AccessRequestSubmissionStartedSchema } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/events_pb.js";
+import { RequestAlreadyPendingSchema } from "@access-desk/resources-model/generated/accessdesk/resources/access/request/rejections_pb.js";
 import {
   AuditEntrySchema,
   type AuditEntry,
@@ -54,6 +56,7 @@ import {
   everything,
   organizationId,
   post,
+  postAndWatch,
   read,
   tenant,
   type Asking,
@@ -261,7 +264,7 @@ export function openForRequests(running: Running, as: Signed, resource: string):
   );
 }
 
-/** Has somebody ask for an hour of read access to payroll. */
+/** Has somebody ask for a minute of read access to payroll. */
 export function submitRequest(
   running: Running,
   as: { readonly token?: string; readonly person: string },
@@ -272,15 +275,40 @@ export function submitRequest(
     running,
     { ...as, organization: claimed.organization ?? "acme" },
     SubmitAccessRequestSchema,
-    create(SubmitAccessRequestSchema, {
-      id: { uuid: id },
-      requester: { uuid: claimed.requester ?? as.person },
-      resource: { uuid: "payroll" },
-      accessLevel: { name: "Read", rank: 1 },
-      justification: "Need payroll review",
-      period: { kind: { case: "immediateDuration", value: { seconds: 60n } } },
-    }),
+    submission(id, claimed.requester ?? as.person),
   );
+}
+
+/**
+ * Has a member of Acme ask for a minute of read access to payroll, and waits
+ * until the server starts to check the request or rejects it.
+ *
+ * Answers as {@link postAndWatch} does.
+ */
+export function submitRequestAndWatch(
+  running: Running,
+  as: Signed,
+  id: string,
+): Promise<string | undefined> {
+  return postAndWatch(
+    running,
+    { ...as, organization: "acme" },
+    SubmitAccessRequestSchema,
+    submission(id, as.person),
+    [AccessRequestSubmissionStartedSchema, RequestAlreadyPendingSchema],
+  );
+}
+
+/** Builds the command that asks for a minute of read access to payroll. */
+function submission(id: string, requester: string) {
+  return create(SubmitAccessRequestSchema, {
+    id: { uuid: id },
+    requester: { uuid: requester },
+    resource: { uuid: "payroll" },
+    accessLevel: { name: "Read", rank: 1 },
+    justification: "Need payroll review",
+    period: { kind: { case: "immediateDuration", value: { seconds: 60n } } },
+  });
 }
 
 /** Reads a request of an organization, as the application server holds it. */
